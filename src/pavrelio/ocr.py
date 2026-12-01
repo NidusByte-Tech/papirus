@@ -11,7 +11,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import lru_cache
@@ -23,6 +22,7 @@ from pypdf import PdfReader, PdfWriter, Transformation
 from .errors import PdfToolError
 from .pdf_service import _reader, _write
 from .preview import PDFIUM_LOCK
+from .spool import workdir as spool_workdir
 
 OCR_DPI = 300
 PAGE_TIMEOUT = 180
@@ -184,7 +184,7 @@ def ocr_pdf(
     if not targets:
         return document, 0, len(reader.pages)
 
-    with tempfile.TemporaryDirectory(prefix="pav-ocr-") as workdir:
+    with spool_workdir() as workdir:  # page images live in the private temp folder
         images: dict[int, Path] = {}
         with PDFIUM_LOCK:
             pdf = pdfium.PdfDocument(document)

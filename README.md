@@ -42,7 +42,7 @@
 | **Privacy** | Every file is processed on your own machine. Nothing is uploaded, nothing is tracked. |
 | **Simplicity** | One window, one tool at a time, sensible defaults. |
 | **Independence** | Works offline on Windows, macOS and Linux, with every engine bundled. |
-| **Performance** | Fast native engines today; parallel and memory-efficient processing on the roadmap. |
+| **Performance** | Fast native engines, every CPU core, and large files (up to 2 GB each) streamed through temporary disk files instead of memory. |
 
 ## ✨ Features
 
@@ -88,8 +88,10 @@
 
 - The back end listens on `127.0.0.1` only; other devices on the network cannot reach it
 - `Host` header validation protects against DNS-rebinding attacks
-- Documents are kept in memory and are gone when the app closes; OCR's temporary page images are
-  deleted as soon as it finishes
+- Files up to 64 MB are kept in memory only. Larger ones are spooled to a private temporary folder
+  (owner-only, random file names) that each file leaves as soon as it is no longer needed and that
+  is removed when the app closes; leftovers of a crashed run are cleaned up at the next start.
+  OCR's temporary page images are deleted as soon as it finishes
 - Excel output is protected against formula injection
 - No external fonts, CDNs, analytics or telemetry
 - The only network request is the optional update check: it reads the latest version number from
@@ -263,9 +265,9 @@ English (Turkish is the default).
 | Method | Path | Form fields | Description |
 |---|---|---|---|
 | `GET` | `/api/health` | — | Status, version and mode |
-| `POST` | `/api/documents` | `file` | Keeps a PDF in memory for previews; returns its id, page count and metadata |
+| `POST` | `/api/documents` | `file` | Registers a PDF for previews (in memory, or in a private temp file when large); returns its id, page count and metadata |
 | `GET` | `/api/documents/{id}/pages/{n}/thumbnail?width=` | — | Page thumbnail (JPEG) |
-| `DELETE` | `/api/documents/{id}` | — | Drops a preview document from memory |
+| `DELETE` | `/api/documents/{id}` | — | Drops a preview document (and its temp file, if any) |
 | `POST` | `/api/page-count` | `file` | Page count |
 | `POST` | `/api/merge` | `files` | Merges PDFs in upload order |
 | `POST` | `/api/split` | `file`, `groups` | Returns groups such as `1-3; 4,6; 5` in a ZIP |
@@ -320,7 +322,8 @@ pavrelio/
 │   ├── updates.py                           # GitHub release check
 │   ├── i18n.py                              # English API messages
 │   ├── fonts.py                             # Unicode font lookup for stamps
-│   ├── store.py                             # Size-limited in-memory store
+│   ├── spool.py                             # Large-file spooling: RAM below 64 MB, private temp files above
+│   ├── store.py                             # Size-limited store for previews and saved results
 │   ├── ranges.py                            # Page range parsing
 │   └── errors.py                            # User-safe error type
 ├── tests/
@@ -352,6 +355,13 @@ uv run pavrelio --browser       # inspect the UI with browser dev tools
 
 ## ⚠️ Known limitations
 
+- Files can be up to 2 GB each. Merge, split, organize, compress, passwords, document info,
+  page count, previews, PDF → images and images → PDF stream through temporary files. Page numbers
+  / watermark, OCR and Word / Excel conversion still work on the whole file in memory, so they
+  accept files up to 256 MB.
+- QPDF copies the page data it merges or splits into memory, so merging, page editing and splitting use
+  roughly as much RAM as the pages being combined (the largest part when splitting), not the whole
+  upload twice over as before. Merging two 500 MB files therefore still needs about 1 GB of free memory.
 - Word and Excel conversion don't run OCR themselves: pages without a text layer become images.
   Run **Text recognition (OCR)** first for scanned documents.
 - Other tools reject password-protected PDFs; remove the password with **Remove password** first.

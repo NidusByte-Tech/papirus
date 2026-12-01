@@ -22,7 +22,7 @@ The engine work everything else builds on: security, a stronger PDF core, and sc
 | 1 | PDF encryption (password protection) | pypdf / pikepdf | Very high | ✅ |
 | 2 | PDF password removal | pypdf / pikepdf | Very high | ✅ |
 | 3 | Advanced PDF processing engine | pikepdf / QPDF | Very high | ✅ |
-| 4 | Memory optimisation for large files | Python / streaming / disk spooling | Very high | ⬜ |
+| 4 | Memory optimisation for large files | Python / streaming / disk spooling | Very high | ✅ |
 | 5 | Multi-core parallel processing | ProcessPoolExecutor | High | 🟨 |
 
 ### Notes on P0
@@ -31,6 +31,19 @@ The engine work everything else builds on: security, a stronger PDF core, and sc
   metadata writing. It recovers damaged files (broken xref tables) and writes object streams, so
   merged text PDFs come out up to ~45% smaller. Page numbers / watermark, the OCR text layer and
   metadata reading still use pypdf.
+- **#4 large files:** the per-file limit is now 2 GB (was 100 MB). Uploads and results up to 64 MB
+  stay in RAM exactly as before; larger ones are spooled to a private temporary folder (`spool.py`:
+  per-run `pavrelio-<pid>-…` folder, random file names, files deleted as soon as they are not
+  needed, folder removed on exit, stale folders of crashed runs cleaned up at start). Uploads are
+  copied in chunks with the limit enforced on the way, pikepdf/QPDF and PDFium open files by path,
+  and merge, split, organize, compress, passwords, document info, previews, PDF → images and
+  images → PDF write their output straight to disk (ZIPs are streamed). The store budgets count
+  RAM only (256 MB each) plus a disk cap. Measured with a 1 GB PDF: registering a document
+  2.1 GB → 0.19 GB peak memory, split 4.5 GB → 0.7 GB, compress 1.9 GB → 0.7 GB, merge of 2 × 500 MB
+  4.0 GB → 1.2 GB. QPDF still copies the pages it merges into memory (merge ≈ size of the inputs;
+  split peaks at the largest part). Page numbers / watermark, OCR and Word / Excel conversion
+  still work on the whole file in memory and accept up to 256 MB. Open: streaming versions of
+  those tools and a lazier merge.
 - **#5 multi-core:** a shared process pool (`cpu_count - 1`, max 8; `PAVRELIO_WORKERS` overrides)
   runs compression and PDF → images in parallel: about 3× faster on a 200-page scan, about 5× on
   1 GB. Inputs under 8 pages stay serial. Split showed no gain and OCR already runs Tesseract in

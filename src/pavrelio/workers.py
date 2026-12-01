@@ -47,12 +47,31 @@ def should_parallelize(items: int) -> bool:
     return not _broken and worker_count() >= 2 and items >= MIN_PARALLEL_ITEMS
 
 
+def _exit_with_parent() -> None:
+    """Worker initializer: end this worker as soon as the app process is gone.
+
+    A normal exit shuts the pool down, but if the app crashes or is killed (Task Manager,
+    ``kill -9``) the OS does not stop child processes, so idle workers would linger forever.
+    """
+    parent = multiprocessing.parent_process()
+    if parent is None:
+        return
+
+    def watch() -> None:
+        parent.join()  # returns when the parent's sentinel is signalled (it exited)
+        os._exit(0)
+
+    threading.Thread(target=watch, name="pavrelio-parent-watch", daemon=True).start()
+
+
 def _get_executor() -> ProcessPoolExecutor:
     global _executor
     with _lock:
         if _executor is None:
             _executor = ProcessPoolExecutor(
-                max_workers=worker_count(), mp_context=multiprocessing.get_context("spawn")
+                max_workers=worker_count(),
+                mp_context=multiprocessing.get_context("spawn"),
+                initializer=_exit_with_parent,
             )
         return _executor
 

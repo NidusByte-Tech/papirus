@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-import tempfile
+from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import datetime
 from io import BytesIO
@@ -13,10 +13,12 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from pypdf import PdfReader, PdfWriter
 
 from . import engine
+from . import spool as spool_module
 from .errors import PdfToolError
 from .fonts import drawable_text, unicode_font
-from .pdf_service import _reader, _write
+from .pdf_service import _reader, _write, close_reader
 from .ranges import parse_page_range
+from .spool import Source
 
 # ───────────── Page numbers & watermark ─────────────
 
@@ -159,8 +161,15 @@ def _pdf_date(value) -> str | None:
     return None
 
 
-def read_metadata(document: bytes) -> dict[str, object]:
+def read_metadata(document: Source) -> dict[str, object]:
     reader = _reader(document)
+    try:
+        return _metadata_of(reader)
+    finally:
+        close_reader(reader)
+
+
+def _metadata_of(reader) -> dict[str, object]:
     info = reader.metadata or {}
     result: dict[str, object] = {}
     for key, pdf_key in METADATA_FIELDS.items():
@@ -176,7 +185,7 @@ def read_metadata(document: bytes) -> dict[str, object]:
     return result
 
 
-def write_metadata(document: bytes, values: dict[str, str]) -> bytes:
+def write_metadata(document: Source, values: dict[str, str], *, spool: bool = False):
     with engine.open_pdf(document) as pdf:
         info = pdf.docinfo
         for key, pdf_key in METADATA_FIELDS.items():
@@ -188,7 +197,7 @@ def write_metadata(document: bytes, values: dict[str, str]) -> bytes:
             elif pdf_key in info:
                 del info[pdf_key]
         info["/ModDate"] = datetime.now().strftime("D:%Y%m%d%H%M%S")
-        return engine.save_pdf(pdf)
+        return engine.save_pdf(pdf, spool=spool)
 
 
 # ───────────── Images → PDF ─────────────
@@ -198,14 +207,14 @@ MARGINS = {"none": 0.0, "small": 20.0, "large": 48.0}
 MAX_IMAGE_PIXELS = 120_000_000
 
 
-def _load_image(data: bytes, name: str) -> tuple[Image.Image, bool]:
+def _load_image(data: Source, name: str) -> tuple[Image.Image, bool]:
     try:
-        image = Image.open(BytesIO(data))
+        image = Image.open(BytesIO(data) if spool_module.is_memory(data) else os.fspath(data))
+        if image.width * image.height > MAX_IMAGE_PIXELS:  # checked before decoding
+            raise PdfToolError(f"{name} çok büyük bir görsel.")
         image.load()
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise PdfToolError(f"{name} okunabilir bir görsel değil.") from exc
-    if image.width * image.height > MAX_IMAGE_PIXELS:
-        raise PdfToolError(f"{name} çok büyük bir görsel.")
     is_jpeg = image.format == "JPEG"
     transposed = ImageOps.exif_transpose(image)
     rotated = transposed is not image
@@ -221,14 +230,13 @@ def _load_image(data: bytes, name: str) -> tuple[Image.Image, bool]:
 
 
 def images_to_pdf(
-    images: list[tuple[str, bytes]],
+    images: list[tuple[str, Source]],
     page_size: str = "fit",
     orientation: str = "auto",
     margin: str = "small",
-) -> bytes:
-    from reportlab.lib.utils import ImageReader
-    from reportlab.pdfgen import canvas
-
+    *,
+    spool: bool = False,
+):
     if not images:
         raise PdfToolError("En az bir görsel seçin.")
     if page_size not in PAGE_SIZES or margin not in MARGINS:
@@ -236,7 +244,18 @@ def images_to_pdf(
     if orientation not in {"auto", "portrait", "landscape"}:
         raise PdfToolError("Geçersiz sayfa ayarı.")
 
-    buffer = BytesIO()
+    buffer = spool_module.make_sink(spool)
+    try:
+        return _draw_images(images, page_size, orientation, margin, buffer)
+    except BaseException:
+        spool_module.discard_sink(buffer)
+        raise
+
+
+def _draw_images(images, page_size, orientation, margin, buffer):
+    from reportlab.lib.utils import ImageReader
+    from reportlab.pdfgen import canvas
+
     sheet = canvas.Canvas(buffer)
     sheet.setTitle("")
     pad = MARGINS[margin]
@@ -262,7 +281,8 @@ def images_to_pdf(
             draw_w, draw_h = natural_w * fit, natural_h * fit
 
         if passthrough:
-            source = ImageReader(BytesIO(data))  # embeds the original JPEG untouched
+            # embeds the original JPEG untouched
+            source = ImageReader(BytesIO(data) if spool_module.is_memory(data) else os.fspath(data))
         elif image.mode == "CMYK" or (image_w * image_h > 4_000_000 and image.mode == "RGB"):
             encoded = BytesIO()
             image.convert("RGB").save(encoded, format="JPEG", quality=92)
@@ -276,7 +296,7 @@ def images_to_pdf(
         )
         sheet.showPage()
     sheet.save()
-    return buffer.getvalue()
+    return spool_module.finish_sink(buffer)
 
 
 # ───────────── PDF → images ─────────────
@@ -285,9 +305,18 @@ IMAGE_FORMATS = {"png": "PNG", "jpg": "JPEG"}
 
 
 def pdf_to_images(
-    document: bytes, image_format: str = "png", dpi: int = 150, pages: str = "all"
-) -> tuple[bytes, str]:
-    """Render pages to images. Returns (data, extension): one image or a ZIP."""
+    document: Source,
+    image_format: str = "png",
+    dpi: int = 150,
+    pages: str = "all",
+    *,
+    spool: bool = False,
+):
+    """Render pages to images. Returns (data, extension): one image or a ZIP.
+
+    For a document stored in a file, pages are rendered into a private scratch folder and
+    streamed into the ZIP, so even thousands of pages never pile up in memory.
+    """
     from . import parallel_tasks, workers
     from .preview import PDFIUM_LOCK
 
@@ -298,31 +327,42 @@ def pdf_to_images(
     page_count = engine.page_count(document)
     indexes = list(dict.fromkeys(parse_page_range(pages or "all", page_count)))
     digits = max(2, len(str(page_count)))
+    on_disk = not spool_module.is_memory(document)
 
     parallel = workers.should_parallelize(len(indexes))
     chunks = workers.split_chunks(indexes, workers.worker_count() if parallel else 1)
-    if parallel:
-        # Child processes read the document from a temp file instead of getting a copy each.
-        with tempfile.TemporaryDirectory(prefix="pav-pdf-") as workdir:
-            path = os.path.join(workdir, "source.pdf")
-            with open(path, "wb") as handle:
-                handle.write(document)
-            batches = workers.run_chunks(
-                parallel_tasks.render_pages, chunks, path, image_format, dpi, digits,
-                serial_lock=PDFIUM_LOCK,
-            )
-    else:
+    with ExitStack() as stack:
+        out_dir = str(stack.enter_context(spool_module.workdir())) if on_disk else None
+        if parallel:
+            # Child processes read the document from a file instead of getting a copy each.
+            source = str(stack.enter_context(spool_module.as_path(document)))
+        else:
+            source = document if not on_disk else str(document)
         batches = workers.run_chunks(
-            parallel_tasks.render_pages, chunks, document, image_format, dpi, digits,
-            parallel=False, serial_lock=PDFIUM_LOCK,
+            parallel_tasks.render_pages, chunks, source, image_format, dpi, digits, out_dir,
+            parallel=parallel, serial_lock=PDFIUM_LOCK,
         )
-    rendered_by_page = {index: (name, data) for batch in batches for index, name, data in batch}
-    rendered = [rendered_by_page[index] for index in indexes]
+        rendered_by_page = {
+            index: (name, data) for batch in batches for index, name, data in batch
+        }
+        rendered = [rendered_by_page[index] for index in indexes]
 
-    if len(rendered) == 1:
-        return rendered[0][1], image_format
-    archive = BytesIO()
-    with ZipFile(archive, "w", compression=ZIP_DEFLATED) as zip_file:
-        for name, data in rendered:
-            zip_file.writestr(name, data)
-    return archive.getvalue(), "zip"
+        if len(rendered) == 1:
+            data = rendered[0][1]
+            if isinstance(data, str):
+                with open(data, "rb") as handle:
+                    data = handle.read()
+            return (spool_module.Blob.from_bytes(data) if spool else data), image_format
+        archive = spool_module.make_sink(spool)
+        try:
+            with ZipFile(archive, "w", compression=ZIP_DEFLATED) as zip_file:
+                for name, data in rendered:
+                    if isinstance(data, str):
+                        zip_file.write(data, name)
+                        os.unlink(data)  # keep the scratch folder small
+                    else:
+                        zip_file.writestr(name, data)
+        except BaseException:
+            spool_module.discard_sink(archive)
+            raise
+        return spool_module.finish_sink(archive), "zip"

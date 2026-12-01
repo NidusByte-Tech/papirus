@@ -1088,7 +1088,9 @@ form.addEventListener("submit", async (event) => {
     const resultId = response.headers.get("x-result-id");
     const detail = resultDetail(response);
     if (desktopApi() && resultId) {
-      await response.arrayBuffer(); // drain; the desktop shell keeps its own copy
+      // The desktop shell keeps its own copy: drop the body instead of loading it (GBs).
+      if (response.body) await response.body.cancel();
+      else await response.arrayBuffer();
       showResult({ filename, detail, resultId });
       await saveDesktopResult(resultId, filename, detail);
     } else {

@@ -1,12 +1,14 @@
 """Top-level, picklable task functions executed by ``workers`` (in a child process or inline).
 
 Every task takes its chunk of work first and reads the document from ``source`` - either
-raw bytes (inline) or the path of a temporary file (child processes, so the document is
-not pickled once per worker). Keep imports lazy and never import the GUI modules here.
+raw bytes (inline) or the path of a file (child processes and large documents, so the
+document is not pickled once per worker nor loaded into memory). Keep imports lazy and never
+import the GUI modules here.
 """
 
 from __future__ import annotations
 
+import os
 from io import BytesIO
 
 
@@ -50,9 +52,18 @@ def resample_images(
 
 
 def render_pages(
-    indexes: list[int], source: bytes | str, image_format: str, dpi: int, digits: int
-) -> list[tuple[int, str, bytes]]:
-    """Render pages (0-based ``indexes``) with PDFium. Returns (index, file name, data)."""
+    indexes: list[int],
+    source: bytes | str,
+    image_format: str,
+    dpi: int,
+    digits: int,
+    out_dir: str | None = None,
+) -> list[tuple[int, str, bytes | str]]:
+    """Render pages (0-based ``indexes``) with PDFium. Returns (index, file name, data).
+
+    With ``out_dir`` every image is written there and the third item is its path instead of
+    the bytes, so a document with thousands of pages never piles up in memory.
+    """
     import pypdfium2 as pdfium
 
     formats = {"png": "PNG", "jpg": "JPEG"}
@@ -69,10 +80,16 @@ def render_pages(
                     bitmap.close()
             finally:
                 page.close()
-            output = BytesIO()
+            name = f"{index + 1:0{digits}d}.{image_format}"
             save_args = {"quality": 90, "optimize": True} if image_format == "jpg" else {}
+            if out_dir is not None:
+                target = os.path.join(out_dir, name)
+                image.save(target, format=formats[image_format], dpi=(dpi, dpi), **save_args)
+                rendered.append((index, name, target))
+                continue
+            output = BytesIO()
             image.save(output, format=formats[image_format], dpi=(dpi, dpi), **save_args)
-            rendered.append((index, f"{index + 1:0{digits}d}.{image_format}", output.getvalue()))
+            rendered.append((index, name, output.getvalue()))
     finally:
         pdf.close()
     return rendered

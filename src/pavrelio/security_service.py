@@ -8,6 +8,7 @@ import pikepdf
 
 from . import engine
 from .errors import PdfToolError
+from .spool import Source
 
 MAX_PASSWORD_LENGTH = 128
 
@@ -18,13 +19,15 @@ def _check_length(password: str) -> None:
 
 
 def encrypt_pdf(
-    document: bytes,
+    document: Source,
     user_password: str,
     owner_password: str = "",
     allow_print: bool = True,
     allow_copy: bool = True,
     allow_modify: bool = True,
-) -> bytes:
+    *,
+    spool: bool = False,
+):
     """Encrypt with AES-256. ``user_password`` opens the file; the owner password
     controls the permissions and defaults to a random one nobody needs to remember."""
     if not user_password:
@@ -54,23 +57,21 @@ def encrypt_pdf(
                 R=6,  # AES-256
                 allow=permissions,
             )
-            return engine.save_pdf(pdf, encryption=encryption)
+            return engine.save_pdf(pdf, encryption=encryption, spool=spool)
         except PdfToolError:
             raise
         except Exception as exc:
             raise PdfToolError("PDF parola ile korunamadı.") from exc
 
 
-def decrypt_pdf(document: bytes, password: str = "") -> bytes:
+def decrypt_pdf(document: Source, password: str = "", *, spool: bool = False):
     """Return an unprotected copy of a password-protected PDF."""
-    if not document:
-        raise PdfToolError("PDF dosyası boş.")
     _check_length(password)
     try:
         with engine.open_pdf(document, password, allow_encrypted=True) as pdf:
             if not pdf.is_encrypted:
                 raise PdfToolError("Bu PDF parola korumalı değil.")
-            return engine.save_pdf(pdf)
+            return engine.save_pdf(pdf, spool=spool)
     except PdfToolError:
         raise
     except Exception as exc:

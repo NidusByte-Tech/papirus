@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 30 November 2026 · applies to Pavrelio 1.1.3 and later_
+_Last updated: 2 December 2026 · applies to Pavrelio 1.1.3 and later_
 
 Pavrelio is a desktop application that works entirely on your own computer. This policy
 explains what the app does — and does not do — with your data.
@@ -12,9 +12,35 @@ explains what the app does — and does not do — with your data.
 - The app runs a small web server that listens only on `127.0.0.1` (your own computer). Other
   devices on your network cannot reach it.
 - Documents are kept in memory while you work with them and are discarded when the app closes.
-  The only files the app writes are the results you choose to save — plus, during text
-  recognition (OCR), temporary page images in your system's temporary folder, which are deleted
-  as soon as the OCR run finishes.
+  Large files are the exception: see [Temporary files](#temporary-files) below. Apart from that,
+  the only files the app writes are the results you choose to save.
+
+## Temporary files
+
+To work with very large PDFs (up to 2 GB per file) without exhausting your memory, Pavrelio
+writes some data to disk temporarily:
+
+- **When:** a PDF you open or a result the app produces that is larger than 64 MB is kept in a
+  temporary file instead of in memory. Smaller files never touch the disk this way. Some tools
+  also write short-lived scratch files while they work: page images during text recognition
+  (OCR), rendered pages for PDF → images, and a copy of the document that the parallel worker
+  processes read.
+- **Where:** in a private folder named `pavrelio-<number>-<random>` inside your system's
+  temporary folder (on Windows that is under your user profile, `%TEMP%`). The folder is created
+  the first time you open a file, is readable only by your user account on
+  macOS and Linux (permissions `0700`; on Windows it inherits your profile's access rules), and
+  every file in it has a random name.
+- **When it is deleted:** each file is deleted as soon as it is no longer needed — when the
+  request finishes, when the result has been downloaded or saved, when a preview document is
+  closed or replaced by newer ones. The whole folder is removed when the app closes. If the app
+  crashes or is killed, the next start removes the leftover folder; it only ever removes
+  folders that Pavrelio itself created (recognised by their name and a marker file) and whose
+  process is gone or that have been idle for more than a day.
+- Temporary files are never uploaded or shared; like everything else, they stay on your computer.
+  They are ordinary files, not encrypted: anyone with access to your user account can read them
+  while the app is working, and deleted files may remain recoverable from the disk until
+  overwritten, as with any file you delete. Turn on disk encryption (BitLocker, FileVault,
+  LUKS) if that matters to you.
 
 ## What the app does not do
 
@@ -68,8 +94,12 @@ Questions or concerns: open an issue at
 ## Gizlilik Politikası (Türkçe özet)
 
 - Tüm işlemler bilgisayarınızda yapılır; **belgeleriniz hiçbir sunucuya yüklenmez.**
-- Belgeler çalışırken bellekte tutulur. Uygulama yalnızca sizin kaydettiğiniz sonuçları ve OCR
-  sırasında sistemin geçici klasörüne sayfa görüntülerini yazar; bunlar OCR biter bitmez silinir.
+- Belgeler çalışırken bellekte tutulur. 64 MB'ı aşan büyük dosyalar (dosya başına en fazla 2 GB),
+  belleği doldurmamak için sistemin geçici klasöründe yalnızca sizin hesabınızın okuyabildiği,
+  rastgele adlı özel bir klasöre (`pavrelio-…`) yazılır. Her geçici dosya işi bittiği anda, tüm
+  klasör ise uygulama kapanırken silinir; uygulama çökerse sonraki açılışta temizlenir. OCR ve
+  görsel dönüşümü sırasında oluşan geçici sayfa görüntüleri de aynı şekilde silinir. Bunun dışında
+  yalnızca sizin kaydettiğiniz sonuçlar diske yazılır.
 - Hesap, analiz, reklam, takip veya telemetri yoktur.
 - Tek ağ isteği, kenar çubuğundan kapatılabilen güncelleme denetimidir: `api.github.com`'dan
   yalnızca son sürüm numarası okunur; belge, dosya adı veya kişisel veri gönderilmez. Bu sırada

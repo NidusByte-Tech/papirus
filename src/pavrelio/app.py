@@ -12,8 +12,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 
-from . import __version__, workers
+from . import __version__, spool, workers
 from .conversion_service import pdf_to_docx, pdf_to_xlsx
 from .errors import PdfToolError
 from .i18n import language, suffix, translate
@@ -21,6 +22,7 @@ from .ocr import find_tesseract, ocr_pdf, ocr_status
 from .pdf_service import compose_pdfs, compress_pdf, merge_pdfs, page_count, split_pdf
 from .preview import PDFIUM_LOCK, render_thumbnail
 from .security_service import decrypt_pdf, encrypt_pdf
+from .spool import Blob
 from .store import MemoryStore
 from .third_party import load_inventory
 from .tools_service import (
@@ -33,7 +35,9 @@ from .tools_service import (
 )
 from .updates import check_for_update
 
-MAX_FILE_SIZE = 100 * 1024 * 1024
+MAX_FILE_SIZE = 2 * 1024 * 1024 * 1024  # per uploaded file; large ones are spooled to disk
+MEMORY_BOUND_LIMIT = 256 * 1024 * 1024  # tools that still work on the whole file in RAM
+MAX_REQUEST_FILES_FACTOR = 4  # total body of a multi-file request, in multiples of the limit
 MAX_IMAGES = 100
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -47,6 +51,7 @@ IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "zip": ZIP_TYPE}
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     yield
     workers.shutdown()  # stop the shared process pool (it is created lazily on first use)
+    _release_everything()  # temp files are also removed at exit (atexit), e.g. in desktop mode
 
 
 app = FastAPI(
@@ -64,12 +69,29 @@ app.add_middleware(
 )
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+spool.remove_stale()  # temp folders of crashed earlier runs (only ours, only if abandoned)
+spool.install_upload_hooks()  # Starlette's multipart temp files go to our private folder too
+
 app.state.desktop = False
 app.state.startup_files = []  # PDFs passed on the command line ("Open with…")
-documents = MemoryStore(max_bytes=600 * 1024 * 1024, max_items=40)
-results = MemoryStore(max_bytes=800 * 1024 * 1024, max_items=12)
+# Byte budgets count RAM only (a blob above spool.SPOOL_THRESHOLD lives on disk); the disk
+# budgets cap the spool folder. The newest item is always kept, however large.
+documents = MemoryStore(
+    max_bytes=256 * 1024 * 1024, max_items=40, max_disk_bytes=6 * 1024 * 1024 * 1024
+)
+results = MemoryStore(
+    max_bytes=256 * 1024 * 1024, max_items=12, max_disk_bytes=6 * 1024 * 1024 * 1024
+)
 thumbnails = MemoryStore(max_bytes=64 * 1024 * 1024, max_items=4000)
 _thumbnail_keys: dict[tuple[str, int, int], str] = {}
+
+
+def _release_everything() -> None:
+    documents.clear()
+    results.clear()
+    thumbnails.clear()
+    _thumbnail_keys.clear()
+    spool.cleanup()
 
 
 def lang(request: Request) -> str:
@@ -96,28 +118,91 @@ async def security_headers(request: Request, call_next: Callable) -> Response:
     return response
 
 
-async def _read_limited(file: UploadFile) -> bytes:
-    chunks: list[bytes] = []
-    total = 0
-    while chunk := await file.read(1024 * 1024):
-        total += len(chunk)
-        if total > MAX_FILE_SIZE:
-            raise PdfToolError("Dosya boyutu 100 MB sınırını aşıyor.")
-        chunks.append(chunk)
-    return b"".join(chunks)
+def _too_big(limit: int) -> Callable[[], PdfToolError]:
+    def error() -> PdfToolError:
+        if limit < MAX_FILE_SIZE:
+            return PdfToolError(
+                f"Bu araç en fazla {limit // (1024 * 1024)} MB boyutundaki dosyalarla çalışır."
+            )
+        return PdfToolError("Dosya boyutu 2 GB sınırını aşıyor.")
+
+    return error
 
 
-async def read_upload(file: UploadFile) -> bytes:
-    if file.content_type not in {PDF_TYPE, "application/octet-stream", "", None}:
-        raise PdfToolError(f"{file.filename or 'Dosya'} bir PDF gibi görünmüyor.")
-    return await _read_limited(file)
+class Uploads:
+    """The uploads of one request. Each is copied in chunks into a Blob (RAM below the spool
+    threshold, a private temp file above it); whatever is still owned here when the request
+    finishes is deleted, so no upload outlives its request unless a store keeps it."""
+
+    def __init__(self) -> None:
+        self._blobs: list[Blob] = []
+
+    async def _store(self, file: UploadFile, limit: int | None) -> Blob:
+        limit = min(limit or MAX_FILE_SIZE, MAX_FILE_SIZE)
+        blob = await spool.store_upload(file, limit, _too_big(limit))
+        self._blobs.append(blob)
+        return blob
+
+    async def pdf(self, file: UploadFile, limit: int | None = None) -> Blob:
+        if file.content_type not in {PDF_TYPE, "application/octet-stream", "", None}:
+            raise PdfToolError(f"{file.filename or 'Dosya'} bir PDF gibi görünmüyor.")
+        return await self._store(file, limit)
+
+    async def pdf_bytes(self, file: UploadFile) -> bytes:
+        """For the tools that still need the whole file in memory (lower size limit)."""
+        blob = await self.pdf(file, MEMORY_BOUND_LIMIT)
+        data = blob.read()
+        self.release(blob)
+        return data
+
+    async def image(self, file: UploadFile) -> Blob:
+        content_type = file.content_type or ""
+        if not (
+            content_type.startswith("image/") or content_type in {"application/octet-stream", ""}
+        ):
+            raise PdfToolError(f"{file.filename or 'Dosya'} bir görsel gibi görünmüyor.")
+        return await self._store(file, None)
+
+    def keep(self, blob: Blob) -> None:
+        """Hand a blob over to a store: it is no longer deleted when the request ends."""
+        self._blobs.remove(blob)
+
+    def release(self, blob: Blob) -> None:
+        self._blobs.remove(blob)
+        blob.close()
+
+    def close(self) -> None:
+        for blob in self._blobs:
+            blob.close()
+        self._blobs.clear()
 
 
-async def read_image_upload(file: UploadFile) -> bytes:
-    content_type = file.content_type or ""
-    if not (content_type.startswith("image/") or content_type in {"application/octet-stream", ""}):
-        raise PdfToolError(f"{file.filename or 'Dosya'} bir görsel gibi görünmüyor.")
-    return await _read_limited(file)
+@asynccontextmanager
+async def uploads() -> AsyncIterator[Uploads]:
+    scope = Uploads()
+    try:
+        yield scope
+    finally:
+        scope.close()
+
+
+MULTI_FILE_PATHS = {"/api/merge", "/api/organize", "/api/images-to-pdf"}
+
+
+@app.middleware("http")
+async def limit_request_size(request: Request, call_next: Callable) -> Response:
+    """Refuse oversized uploads from the Content-Length header, before anything is written to
+    disk (the per-file limit is enforced again, chunk by chunk, while the upload is copied)."""
+    if request.method == "POST" and request.url.path.startswith("/api/"):
+        factor = MAX_REQUEST_FILES_FACTOR if request.url.path in MULTI_FILE_PATHS else 1
+        allowed = MAX_FILE_SIZE * factor + 1024 * 1024  # form fields and multipart framing
+        declared = request.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > allowed:
+            message = "Dosya boyutu 2 GB sınırını aşıyor."
+            return JSONResponse(
+                status_code=422, content={"detail": translate(message, lang(request))}
+            )
+    return await call_next(request)
 
 
 def output_name(source: str | None, tag: str, extension: str, language_code: str = "tr") -> str:
@@ -136,11 +221,15 @@ def _ascii_fallback(filename: str) -> str:
 
 
 def download(
-    data: bytes,
+    data: bytes | Blob,
     media_type: str,
     filename: str,
     extra_headers: dict[str, str] | None = None,
 ) -> Response:
+    """Send a result. Small ones go out from memory as before; spooled ones are streamed from
+    their temp file, which is deleted once the response is done (or, in the desktop app, once
+    the save dialog has handed the file over)."""
+    blob = data if isinstance(data, Blob) else Blob.from_bytes(data)
     headers = {
         "Content-Disposition": (
             f'attachment; filename="{_ascii_fallback(filename)}"; '
@@ -149,10 +238,19 @@ def download(
         "Cache-Control": "no-store",
     }
     headers.update(extra_headers or {})
+    owned_by_store = False
     if app.state.desktop:
         # The desktop shell saves results through a native dialog; keep a copy for it.
-        headers["X-Result-Id"] = results.put(data, filename)
-    return Response(content=data, media_type=media_type, headers=headers)
+        headers["X-Result-Id"] = results.put(blob, filename)
+        owned_by_store = True
+    if blob.in_memory:
+        return Response(content=blob.read(), media_type=media_type, headers=headers)
+    return FileResponse(
+        blob.path,
+        media_type=media_type,
+        headers=headers,
+        background=None if owned_by_store else BackgroundTask(blob.close),
+    )
 
 
 # ───────────── App & housekeeping ─────────────
@@ -240,8 +338,13 @@ async def startup_file(request: Request, index: int) -> Response:
         return not_found(request, "Dosya bulunamadı.")
     path = files[index]
     try:
-        if path.stat().st_size > MAX_FILE_SIZE:
-            raise PdfToolError(f"{path.name}: dosya boyutu 100 MB sınırını aşıyor.")
+        size = path.stat().st_size
+        if size > MAX_FILE_SIZE:
+            raise PdfToolError(f"{path.name}: dosya boyutu 2 GB sınırını aşıyor.")
+        if size > spool.threshold():  # the user's own file: stream it, no copy
+            return FileResponse(
+                path, media_type=PDF_TYPE, headers={"Cache-Control": "no-store"}
+            )
         data = await run_in_threadpool(path.read_bytes)
     except OSError as exc:
         raise PdfToolError(f"{path.name} okunamadı.") from exc
@@ -252,21 +355,26 @@ async def startup_file(request: Request, index: int) -> Response:
 
 @app.post("/api/page-count")
 async def count_pages(file: UploadFile = File(...)) -> dict[str, int]:
-    data = await read_upload(file)
-    return {"pages": await run_in_threadpool(page_count, data)}
+    async with uploads() as up:
+        blob = await up.pdf(file)
+        return {"pages": await run_in_threadpool(page_count, blob.source)}
 
 
 @app.post("/api/documents")
 async def register_document(file: UploadFile = File(...)) -> dict[str, object]:
-    """Keep a PDF in memory for previews; return page count and metadata."""
-    data = await read_upload(file)
-    metadata = await run_in_threadpool(read_metadata, data)
-    key = documents.put(data, file.filename or "belge.pdf", pages=metadata["pages"])
+    """Keep a PDF for previews (in memory, or in a temp file when large); return its page
+    count and metadata."""
+    async with uploads() as up:
+        blob = await up.pdf(file)
+        metadata = await run_in_threadpool(read_metadata, blob.source)
+        size = blob.size
+        key = documents.put(blob, file.filename or "belge.pdf", pages=metadata["pages"])
+        up.keep(blob)  # the store owns it now
     return {
         "id": key,
         "pages": metadata["pages"],
         "name": file.filename,
-        "size": len(data),
+        "size": size,
         "metadata": metadata,
     }
 
@@ -286,7 +394,7 @@ async def page_thumbnail(
         document = documents.get(document_id)
         if document is None:
             return not_found(request, "Belge önizlemesi bulunamadı.")
-        image = await run_in_threadpool(render_thumbnail, document.data, page_number, width)
+        image = await run_in_threadpool(render_thumbnail, document.blob.source, page_number, width)
         _thumbnail_keys[cache_key] = thumbnails.put(image, "thumb.jpg")
     else:
         image = cached.data
@@ -311,8 +419,11 @@ async def forget_document(document_id: str) -> Response:
 async def merge(request: Request, files: list[UploadFile] = File(...)) -> Response:
     if len(files) > 30:
         raise PdfToolError("Tek seferde en fazla 30 PDF birleştirilebilir.")
-    data = [await read_upload(file) for file in files]
-    result = await run_in_threadpool(merge_pdfs, data)
+    async with uploads() as up:
+        blobs = [await up.pdf(file) for file in files]
+        result = await run_in_threadpool(
+            lambda: merge_pdfs([blob.source for blob in blobs], spool=True)
+        )
     name = output_name(files[0].filename, "birlestirilmis", "pdf", lang(request))
     return download(result, PDF_TYPE, name)
 
@@ -323,8 +434,11 @@ async def organize(
 ) -> Response:
     if len(files) > 10:
         raise PdfToolError("Sayfa düzenleyicide en fazla 10 PDF kullanılabilir.")
-    data = [await read_upload(file) for file in files]
-    result = await run_in_threadpool(compose_pdfs, data, pages)
+    async with uploads() as up:
+        blobs = [await up.pdf(file) for file in files]
+        result = await run_in_threadpool(
+            lambda: compose_pdfs([blob.source for blob in blobs], pages, spool=True)
+        )
     name = output_name(files[0].filename, "duzenlenmis", "pdf", lang(request))
     return download(result, PDF_TYPE, name)
 
@@ -333,9 +447,12 @@ async def organize(
 async def split(
     request: Request, file: UploadFile = File(...), groups: str = Form(...)
 ) -> Response:
-    data = await read_upload(file)
     stem = Path(output_name(file.filename, "", "pdf", lang(request))).stem
-    result = await run_in_threadpool(split_pdf, data, groups, stem)
+    async with uploads() as up:
+        blob = await up.pdf(file)
+        result = await run_in_threadpool(
+            lambda: split_pdf(blob.source, groups, stem, spool=True)
+        )
     return download(result, ZIP_TYPE, output_name(file.filename, "bolumler", "zip", lang(request)))
 
 
@@ -343,16 +460,22 @@ async def split(
 async def compress(
     request: Request, file: UploadFile = File(...), level: str = Form("balanced")
 ) -> Response:
-    document = await read_upload(file)
-    result = await run_in_threadpool(compress_pdf, document, level)
-    saved_percent = max(0, round((1 - len(result) / len(document)) * 100)) if document else 0
+    async with uploads() as up:
+        document = await up.pdf(file)
+        original_size = document.size
+        result = await run_in_threadpool(
+            lambda: compress_pdf(document.source, level, spool=True)
+        )
+    saved_percent = (
+        max(0, round((1 - result.size / original_size) * 100)) if original_size else 0
+    )
     return download(
         result,
         PDF_TYPE,
         output_name(file.filename, "sikistirilmis", "pdf", lang(request)),
         {
-            "X-Original-Size": str(len(document)),
-            "X-Output-Size": str(len(result)),
+            "X-Original-Size": str(original_size),
+            "X-Output-Size": str(result.size),
             "X-Saved-Percent": str(saved_percent),
         },
     )
@@ -375,7 +498,8 @@ async def stamp(
     watermark_color: str = Form("#d93a28"),
     pages: str = Form("all"),
 ) -> Response:
-    data = await read_upload(file)
+    async with uploads() as up:
+        data = await up.pdf_bytes(file)
     options = StampOptions(
         page_numbers=page_numbers,
         position=position,
@@ -405,12 +529,15 @@ async def update_metadata(
     keywords: str = Form(""),
     creator: str = Form(""),
 ) -> Response:
-    data = await read_upload(file)
     values = {
         "title": title, "author": author, "subject": subject,
         "keywords": keywords, "creator": creator,
     }
-    result = await run_in_threadpool(write_metadata, data, values)
+    async with uploads() as up:
+        blob = await up.pdf(file)
+        result = await run_in_threadpool(
+            lambda: write_metadata(blob.source, values, spool=True)
+        )
     return download(result, PDF_TYPE, output_name(file.filename, "", "pdf", lang(request)))
 
 
@@ -421,7 +548,8 @@ async def ocr(
     languages: str = Form("tur+eng"),
     mode: str = Form("skip-text"),
 ) -> Response:
-    data = await read_upload(file)
+    async with uploads() as up:
+        data = await up.pdf_bytes(file)
     codes = [
         code for code in re.split(r"[+,\s]+", languages) if re.fullmatch(r"[a-z_]{3,10}", code)
     ]
@@ -449,10 +577,14 @@ async def protect(
     allow_copy: bool = Form(True),
     allow_modify: bool = Form(True),
 ) -> Response:
-    data = await read_upload(file)
-    result = await run_in_threadpool(
-        encrypt_pdf, data, user_password, owner_password, allow_print, allow_copy, allow_modify
-    )
+    async with uploads() as up:
+        blob = await up.pdf(file)
+        result = await run_in_threadpool(
+            lambda: encrypt_pdf(
+                blob.source, user_password, owner_password, allow_print, allow_copy,
+                allow_modify, spool=True,
+            )
+        )
     return download(result, PDF_TYPE, output_name(file.filename, "korumali", "pdf", lang(request)))
 
 
@@ -460,8 +592,9 @@ async def protect(
 async def unlock(
     request: Request, file: UploadFile = File(...), password: str = Form("")
 ) -> Response:
-    data = await read_upload(file)
-    result = await run_in_threadpool(decrypt_pdf, data, password)
+    async with uploads() as up:
+        blob = await up.pdf(file)
+        result = await run_in_threadpool(lambda: decrypt_pdf(blob.source, password, spool=True))
     return download(result, PDF_TYPE, output_name(file.filename, "parolasiz", "pdf", lang(request)))
 
 
@@ -476,14 +609,16 @@ def _locked_docx(data: bytes, mode: str) -> bytes:
 async def convert_word(
     request: Request, file: UploadFile = File(...), mode: str = Form("editable")
 ) -> Response:
-    data = await read_upload(file)
+    async with uploads() as up:
+        data = await up.pdf_bytes(file)
     result = await run_in_threadpool(_locked_docx, data, mode)
     return download(result, DOCX_TYPE, output_name(file.filename, "", "docx", lang(request)))
 
 
 @app.post("/api/convert/excel")
 async def convert_excel(request: Request, file: UploadFile = File(...)) -> Response:
-    data = await read_upload(file)
+    async with uploads() as up:
+        data = await up.pdf_bytes(file)
     result = await run_in_threadpool(pdf_to_xlsx, data)
     return download(result, XLSX_TYPE, output_name(file.filename, "", "xlsx", lang(request)))
 
@@ -496,8 +631,11 @@ async def convert_images(
     dpi: int = Form(150),
     pages: str = Form("all"),
 ) -> Response:
-    data = await read_upload(file)
-    result, extension = await run_in_threadpool(pdf_to_images, data, format, dpi, pages)
+    async with uploads() as up:
+        blob = await up.pdf(file)
+        result, extension = await run_in_threadpool(
+            lambda: pdf_to_images(blob.source, format, dpi, pages, spool=True)
+        )
     tag = "gorseller" if extension == "zip" else "gorsel"
     return download(
         result, IMAGE_TYPES[extension], output_name(file.filename, tag, extension, lang(request))
@@ -514,7 +652,13 @@ async def convert_images_to_pdf(
 ) -> Response:
     if len(files) > MAX_IMAGES:
         raise PdfToolError(f"Tek seferde en fazla {MAX_IMAGES} görsel kullanılabilir.")
-    images = [(file.filename or "görsel", await read_image_upload(file)) for file in files]
-    result = await run_in_threadpool(images_to_pdf, images, page_size, orientation, margin)
+    async with uploads() as up:
+        images = [(file.filename or "görsel", await up.image(file)) for file in files]
+        result = await run_in_threadpool(
+            lambda: images_to_pdf(
+                [(name, blob.source) for name, blob in images],
+                page_size, orientation, margin, spool=True,
+            )
+        )
     name = output_name(files[0].filename, "gorsellerden", "pdf", lang(request))
     return download(result, PDF_TYPE, name)

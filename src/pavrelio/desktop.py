@@ -74,10 +74,10 @@ class DesktopApi:
         if extension and target.suffix.lower() != f".{extension}":
             target = target.with_name(f"{target.name}.{extension}")
         try:
-            target.write_bytes(item.data)
+            item.blob.copy_to(target)  # large results are copied from their temp file
         except OSError as exc:
             return {"saved": False, "error": f"Dosya kaydedilemedi: {exc.strerror or exc}"}
-        results.pop(result_id)
+        results.pop(result_id)  # also deletes the temp file, if any
         self._last_dir = target.parent
         self._saved_paths.add(str(target))
         return {"saved": True, "path": str(target), "name": target.name}

@@ -13,8 +13,10 @@ SUPPORTED = {"tr", "en"}
 # (Turkish pattern, English replacement). Patterns are full matches.
 _ERRORS: list[tuple[str, str]] = [
     (r"(.+) bir PDF gibi görünmüyor\.", r"\1 does not look like a PDF."),
-    (r"Dosya boyutu 100 MB sınırını aşıyor\.", "The file is larger than the 100 MB limit."),
-    (r"(.+): dosya boyutu 100 MB sınırını aşıyor\.", r"\1: the file is larger than 100 MB."),
+    (r"Dosya boyutu 2 GB sınırını aşıyor\.", "The file is larger than the 2 GB limit."),
+    (r"(.+): dosya boyutu 2 GB sınırını aşıyor\.", r"\1: the file is larger than 2 GB."),
+    (r"Bu araç en fazla (\d+) MB boyutundaki dosyalarla çalışır\.",
+     r"This tool works with files up to \1 MB."),
     (r"Tek seferde en fazla (\d+) PDF birleştirilebilir\.", r"You can merge at most \1 PDFs."),
     (r"Sayfa düzenleyicide en fazla (\d+) PDF kullanılabilir\.",
      r"The page editor supports at most \1 PDFs."),

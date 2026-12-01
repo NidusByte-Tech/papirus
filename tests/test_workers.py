@@ -127,3 +127,49 @@ def test_pool_shuts_down_cleanly(force_parallel):
     workers.shutdown(wait=True)
     assert workers._executor is None
 
+
+
+_ORPHAN_SCRIPT = """
+import os, sys, time
+from pavrelio import workers
+
+if __name__ == "__main__":
+    os.environ["PAVRELIO_WORKERS"] = "2"
+    pids = workers.run_chunks(workers_pid, [[0], [1], [2], [3]])
+    print(",".join(str(p) for p in sorted({p for chunk in pids for p in chunk})), flush=True)
+    time.sleep(120)  # killed by the test long before this
+"""
+
+
+def test_workers_exit_when_the_app_is_killed(tmp_path):
+    """A crashed/killed app must not leave idle worker processes behind."""
+    import subprocess
+    import sys
+    import time
+
+    from pavrelio.spool import _pid_alive
+
+    script = tmp_path / "orphan.py"
+    script.write_text(
+        "from tests_helpers_orphan import workers_pid\n" + _ORPHAN_SCRIPT, encoding="utf-8"
+    )
+    (tmp_path / "tests_helpers_orphan.py").write_text(
+        "import os\n\ndef workers_pid(chunk):\n    return [os.getpid() for _ in chunk]\n",
+        encoding="utf-8",
+    )
+    app = subprocess.Popen(
+        [sys.executable, str(script)], cwd=tmp_path, stdout=subprocess.PIPE, text=True,
+        env={**__import__("os").environ, "PYTHONPATH": str(tmp_path)},
+    )
+    try:
+        line = app.stdout.readline().strip()
+        worker_pids = [int(pid) for pid in line.split(",") if pid]
+        assert worker_pids and app.pid not in worker_pids
+        assert all(_pid_alive(pid) for pid in worker_pids)
+    finally:
+        app.kill()  # like Task Manager / kill -9: no atexit, no pool shutdown
+        app.wait()
+    deadline = time.monotonic() + 15
+    while any(_pid_alive(pid) for pid in worker_pids) and time.monotonic() < deadline:
+        time.sleep(0.2)
+    assert not any(_pid_alive(pid) for pid in worker_pids), "worker processes outlived the app"

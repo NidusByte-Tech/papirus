@@ -159,7 +159,7 @@ const MESSAGES = {
 
     "drop.or": "veya",
     "drop.browse": "bilgisayarından seç",
-    "drop.limit": "dosya başına en fazla 100 MB",
+    "drop.limit": "dosya başına en fazla 2 GB",
     "drop.overlay": "Bırak, gerisini biz hallederiz",
     "summary.empty": "Henüz dosya yok",
     "summary.files": "{count} dosya · {size}",
@@ -506,7 +506,7 @@ const MESSAGES = {
 
     "drop.or": "or",
     "drop.browse": "choose from your computer",
-    "drop.limit": "up to 100 MB per file",
+    "drop.limit": "up to 2 GB per file",
     "drop.overlay": "Drop it, we’ll handle the rest",
     "summary.empty": "No files yet",
     "summary.files": "{count} files · {size}",
