@@ -169,35 +169,44 @@ jobs:
         run: |
           $p = Start-Process -FilePath "dist\Pavrelio\Pavrelio.exe" -ArgumentList "--version" -PassThru -Wait
           if ($p.ExitCode -ne 0) { exit 1 }
+          $env:PAVRELIO_WORKERS = "2"  # force the multi-core path on small CI machines
           $s = Start-Process -FilePath "dist\Pavrelio\Pavrelio.exe" -ArgumentList "--no-browser","--port","8765" -PassThru
           Start-Sleep -Seconds 8
           $health = Invoke-RestMethod http://127.0.0.1:8765/api/health
           $ocr = Invoke-RestMethod http://127.0.0.1:8765/api/ocr/status
-          Stop-Process -Id $s.Id
-          if ($health.status -ne "ok") { exit 1 }
-          if (-not $ocr.available) { Write-Error "Bundled Tesseract OCR is not available"; exit 1 }
+          if ($health.status -ne "ok") { Stop-Process -Id $s.Id; exit 1 }
+          if (-not $ocr.available) { Stop-Process -Id $s.Id; Write-Error "Bundled Tesseract OCR is not available"; exit 1 }
           Write-Host "OCR: $($ocr.version) / $($ocr.languages.code -join ', ')"
+          # Real PDFs through the bundled pikepdf engine and the worker processes.
+          uv run python scripts/smoke_api.py --port 8765
+          $code = $LASTEXITCODE
+          Stop-Process -Id $s.Id
+          if ($code -ne 0) { exit $code }
 
       - name: Smoke test (macOS)
         if: runner.os == 'macOS'
         run: |
           brew uninstall --ignore-dependencies tesseract  # prove the app uses its own copy
-          "dist/Pavrelio.app/Contents/MacOS/Pavrelio" --no-browser --port 8765 &
+          PAVRELIO_WORKERS=2 "dist/Pavrelio.app/Contents/MacOS/Pavrelio" --no-browser --port 8765 &
           sleep 8
           curl --fail http://127.0.0.1:8765/api/health
           curl --fail -s http://127.0.0.1:8765/api/ocr/status | tee ocr.json
           grep -q '"available":true' ocr.json
+          # Real PDFs through the bundled pikepdf engine and the worker processes.
+          uv run python scripts/smoke_api.py --port 8765
           kill %1
 
       - name: Smoke test (Linux)
         if: runner.os == 'Linux'
         run: |
           if command -v tesseract; then echo "system tesseract must not be installed"; exit 1; fi
-          dist/pavrelio/pavrelio --no-browser --port 8765 &
+          PAVRELIO_WORKERS=2 dist/pavrelio/pavrelio --no-browser --port 8765 &
           sleep 8
           curl --fail http://127.0.0.1:8765/api/health
           curl --fail -s http://127.0.0.1:8765/api/ocr/status | tee ocr.json
           grep -q '"available":true' ocr.json
+          # Real PDFs through the bundled pikepdf engine and the worker processes.
+          uv run python scripts/smoke_api.py --port 8765
           kill %1
           # The desktop window must start with the system libraries of the host.
           xvfb-run -a dist/pavrelio/pavrelio --port 8766 > window.log 2>&1 &

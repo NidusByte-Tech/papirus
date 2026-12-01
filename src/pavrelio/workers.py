@@ -27,6 +27,7 @@ MIN_PARALLEL_ITEMS = 8  # fewer pages/images than this are always processed seri
 _lock = threading.Lock()
 _executor: ProcessPoolExecutor | None = None
 _broken = False
+_parallel_jobs = 0  # jobs that actually ran in worker processes (diagnostics / smoke tests)
 
 
 def worker_count() -> int:
@@ -35,6 +36,11 @@ def worker_count() -> int:
     if override.isdigit():
         return min(int(override), MAX_WORKERS)
     return max(1, min(MAX_WORKERS, (os.cpu_count() or 2) - 1))
+
+
+def status() -> dict[str, object]:
+    """Pool state for /api/health: lets packaged-app smoke tests prove processes really ran."""
+    return {"workers": worker_count(), "broken": _broken, "parallel_jobs": _parallel_jobs}
 
 
 def should_parallelize(items: int) -> bool:
@@ -82,12 +88,14 @@ def run_chunks(
     in this process instead (under ``serial_lock`` when given, e.g. for PDFium).
     Errors raised by ``func`` itself propagate unchanged.
     """
-    global _broken
+    global _broken, _parallel_jobs
     if parallel and len(chunks) > 1 and not _broken and worker_count() >= 2:
         try:
             executor = _get_executor()
             futures = [executor.submit(func, chunk, *args) for chunk in chunks]
-            return [future.result() for future in futures]
+            results = [future.result() for future in futures]
+            _parallel_jobs += 1
+            return results
         except (BrokenProcessPool, OSError, RuntimeError, NotImplementedError, ImportError):
             _broken = True
             shutdown()

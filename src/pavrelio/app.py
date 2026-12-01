@@ -205,7 +205,12 @@ def _cached_inventory() -> dict[str, object]:
 
 @app.get("/api/health")
 async def health() -> dict[str, object]:
-    return {"status": "ok", "version": __version__, "desktop": bool(app.state.desktop)}
+    return {
+        "status": "ok",
+        "version": __version__,
+        "desktop": bool(app.state.desktop),
+        "parallel": workers.status(),
+    }
 
 
 @app.get("/api/update-check")

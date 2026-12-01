@@ -1,0 +1,155 @@
+"""End-to-end smoke test against a running (packaged) Pavrelio.
+
+Used by CI after each platform build, with the frozen app listening on ``--port``:
+
+    uv run python scripts/smoke_api.py --port 8765
+
+It sends real PDFs through the pikepdf engine (merge, add/remove password) and the
+multi-core worker pool (compress, PDF -> images), then checks via /api/health that the
+work really ran in worker processes. In a frozen app this proves that the bundled
+pikepdf/QPDF libraries load and that spawned workers start without relaunching the GUI.
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+import zipfile
+
+import pikepdf
+from PIL import Image, ImageDraw
+
+TIMEOUT = 240  # seconds per request; a hanging worker pool must fail, not stall the job
+
+
+def make_pdf(pages: int, label: str, size: tuple[int, int] = (1400, 1000)) -> bytes:
+    """A PDF with one large photo-like JPEG per page (gives compress something to do)."""
+    images = []
+    for number in range(pages):
+        image = Image.radial_gradient("L").resize(size).convert("RGB")
+        draw = ImageDraw.Draw(image)
+        for step in range(0, size[0], 40):
+            draw.line((step, 0, size[0] - step, size[1]), fill=(step % 255, 90, 160), width=6)
+        draw.text((40, 40), f"{label} {number + 1}", fill=(255, 255, 255))
+        images.append(image)
+    buffer = io.BytesIO()
+    images[0].save(buffer, "PDF", save_all=True, append_images=images[1:], quality=95)
+    return buffer.getvalue()
+
+
+def request(base: str, path: str, fields=None, files=None) -> bytes:
+    """GET (no fields/files) or multipart POST; raises with the server's message on errors."""
+    url = base + path
+    if fields is None and files is None:
+        req = urllib.request.Request(url)
+    else:
+        boundary = uuid.uuid4().hex
+        body = io.BytesIO()
+        for name, value in (fields or {}).items():
+            body.write(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n'
+                       f"{value}\r\n".encode())
+        for name, filename, data in files or []:
+            body.write(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; '
+                       f'filename="{filename}"\r\nContent-Type: application/pdf\r\n\r\n'.encode())
+            body.write(data + b"\r\n")
+        body.write(f"--{boundary}--\r\n".encode())
+        req = urllib.request.Request(url, data=body.getvalue(), method="POST", headers={
+            "Content-Type": f"multipart/form-data; boundary={boundary}", "X-Lang": "en"})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as response:  # noqa: S310 - localhost
+            return response.read()
+    except urllib.error.HTTPError as error:
+        raise SystemExit(f"{path} failed with HTTP {error.code}: {error.read()[:500]!r}") from None
+
+
+def health(base: str) -> dict:
+    return json.loads(request(base, "/api/health"))
+
+
+def wait_until_ready(base: str, seconds: int = 90) -> dict:
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            return health(base)
+        except (urllib.error.URLError, ConnectionError, OSError):
+            if time.monotonic() > deadline:
+                raise SystemExit(f"app did not answer on {base} within {seconds}s") from None
+            time.sleep(1)
+
+
+def pages_of(data: bytes) -> int:
+    with pikepdf.open(io.BytesIO(data)) as pdf:
+        return len(pdf.pages)
+
+
+def step(name: str, started: float) -> None:
+    print(f"  ok  {name} ({time.monotonic() - started:.1f}s)", flush=True)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    base = f"http://127.0.0.1:{args.port}"
+
+    info = wait_until_ready(base)
+    print(f"Pavrelio {info['version']} is up; worker pool: {info.get('parallel')}", flush=True)
+    if info["parallel"]["workers"] < 2:
+        raise SystemExit("smoke test needs at least 2 workers (set PAVRELIO_WORKERS=2)")
+
+    first, second = make_pdf(12, "A"), make_pdf(4, "B")
+
+    started = time.monotonic()
+    inputs = [("files", "a.pdf", first), ("files", "b.pdf", second)]
+    merged = request(base, "/api/merge", files=inputs)
+    assert pages_of(merged) == 16, "merge lost pages"
+    step("merge (pikepdf engine)", started)
+
+    started = time.monotonic()
+    protect = {"user_password": "smoke-test", "allow_copy": "false"}
+    locked = request(base, "/api/protect", fields=protect, files=[("file", "merged.pdf", merged)])
+    with pikepdf.open(io.BytesIO(locked), password="smoke-test") as pdf:
+        assert pdf.is_encrypted and pdf.encryption.R == 6, "expected AES-256 (R6)"
+    unlocked = request(base, "/api/unlock", fields={"password": "smoke-test"},
+                       files=[("file", "locked.pdf", locked)])
+    with pikepdf.open(io.BytesIO(unlocked)) as pdf:
+        assert not pdf.is_encrypted and len(pdf.pages) == 16, "unlock failed"
+    step("add and remove password (AES-256)", started)
+
+    jobs_before = health(base)["parallel"]["parallel_jobs"]
+
+    started = time.monotonic()
+    compressed = request(base, "/api/compress", fields={"level": "strong"},
+                         files=[("file", "merged.pdf", merged)])
+    assert pages_of(compressed) == 16, "compress lost pages"
+    assert len(compressed) <= len(merged), "compressed file is larger than the input"
+    step(f"compress, 16 images ({len(merged) // 1024} KB -> {len(compressed) // 1024} KB)", started)
+
+    started = time.monotonic()
+    archive = request(base, "/api/convert/images", fields={"format": "jpg", "dpi": "72"},
+                      files=[("file", "merged.pdf", merged)])
+    with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+        names = zipped.namelist()
+        assert len(names) == 16, f"expected 16 page images, got {len(names)}"
+        for name in names:
+            Image.open(io.BytesIO(zipped.read(name))).verify()
+    step("PDF -> images, 16 pages", started)
+
+    pool = health(base)["parallel"]
+    print(f"Worker pool after the parallel steps: {pool}", flush=True)
+    if pool["broken"]:
+        raise SystemExit("worker processes failed to start; the app fell back to a single process")
+    if pool["parallel_jobs"] < jobs_before + 2:
+        raise SystemExit("compress / PDF -> images did not run in worker processes")
+    print("Smoke test passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
