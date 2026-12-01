@@ -3,20 +3,13 @@
 from __future__ import annotations
 
 import secrets
-from io import BytesIO
 
-from pypdf import PdfReader, PdfWriter
-from pypdf.constants import UserAccessPermissions as Access
-from pypdf.errors import PdfReadError
+import pikepdf
 
+from . import engine
 from .errors import PdfToolError
-from .pdf_service import _reader, _write
 
 MAX_PASSWORD_LENGTH = 128
-
-_PRINT = Access.PRINT | Access.PRINT_TO_REPRESENTATION
-_COPY = Access.EXTRACT | Access.EXTRACT_TEXT_AND_GRAPHICS
-_MODIFY = Access.MODIFY | Access.ADD_OR_MODIFY | Access.FILL_FORM_FIELDS | Access.ASSEMBLE_DOC
 
 
 def _check_length(password: str) -> None:
@@ -38,22 +31,34 @@ def encrypt_pdf(
         raise PdfToolError("Açma parolası boş olamaz.")
     _check_length(user_password)
     _check_length(owner_password)
-    reader = _reader(document)  # rejects empty, unreadable and already encrypted files
-    permissions = Access.all()
-    for allowed, flags in ((allow_print, _PRINT), (allow_copy, _COPY), (allow_modify, _MODIFY)):
-        if not allowed:
-            permissions &= ~flags
-    try:
-        writer = PdfWriter(clone_from=reader)
-        writer.encrypt(
-            user_password,
-            owner_password or secrets.token_urlsafe(24),
-            permissions_flag=permissions,
-            algorithm="AES-256",
+    # Rejects empty, unreadable and already encrypted files.
+    with engine.open_pdf(document) as pdf:
+        # Permission semantics (kept from the original pypdf bit masks):
+        #   print  -> low-quality (bit 3) and high-quality (bit 12) printing
+        #   copy   -> text/graphics extraction (bit 5) and accessibility extraction (bit 10)
+        #   modify -> modify contents (4), annotations (6), forms (9) and assembly (11)
+        permissions = pikepdf.Permissions(
+            print_lowres=allow_print,
+            print_highres=allow_print,
+            extract=allow_copy,
+            accessibility=allow_copy,
+            modify_other=allow_modify,
+            modify_annotation=allow_modify,
+            modify_form=allow_modify,
+            modify_assembly=allow_modify,
         )
-        return _write(writer)
-    except Exception as exc:
-        raise PdfToolError("PDF parola ile korunamadı.") from exc
+        try:
+            encryption = pikepdf.Encryption(
+                user=user_password,
+                owner=owner_password or secrets.token_urlsafe(24),
+                R=6,  # AES-256
+                allow=permissions,
+            )
+            return engine.save_pdf(pdf, encryption=encryption)
+        except PdfToolError:
+            raise
+        except Exception as exc:
+            raise PdfToolError("PDF parola ile korunamadı.") from exc
 
 
 def decrypt_pdf(document: bytes, password: str = "") -> bytes:
@@ -62,18 +67,11 @@ def decrypt_pdf(document: bytes, password: str = "") -> bytes:
         raise PdfToolError("PDF dosyası boş.")
     _check_length(password)
     try:
-        reader = PdfReader(BytesIO(document))
-        if not reader.is_encrypted:
-            raise PdfToolError("Bu PDF parola korumalı değil.")
-        if not reader.decrypt(password):
-            raise PdfToolError("Parola yanlış. Lütfen tekrar deneyin.")
-        if not reader.pages:
-            raise PdfToolError("PDF dosyasında sayfa bulunamadı.")
-        writer = PdfWriter(clone_from=reader)
-        return _write(writer)
+        with engine.open_pdf(document, password, allow_encrypted=True) as pdf:
+            if not pdf.is_encrypted:
+                raise PdfToolError("Bu PDF parola korumalı değil.")
+            return engine.save_pdf(pdf)
     except PdfToolError:
         raise
-    except (PdfReadError, OSError, ValueError) as exc:
-        raise PdfToolError("Dosya geçerli veya okunabilir bir PDF değil.") from exc
     except Exception as exc:
         raise PdfToolError("PDF parolası kaldırılamadı.") from exc

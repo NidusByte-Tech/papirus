@@ -21,9 +21,21 @@ The engine work everything else builds on: security, a stronger PDF core, and sc
 |---:|---|---|---|:---:|
 | 1 | PDF encryption (password protection) | pypdf / pikepdf | Very high | ✅ |
 | 2 | PDF password removal | pypdf / pikepdf | Very high | ✅ |
-| 3 | Advanced PDF processing engine | pikepdf / QPDF | Very high | ⬜ |
+| 3 | Advanced PDF processing engine | pikepdf / QPDF | Very high | ✅ |
 | 4 | Memory optimisation for large files | Python / streaming / disk spooling | Very high | ⬜ |
-| 5 | Multi-core parallel processing | ProcessPoolExecutor | High | ⬜ |
+| 5 | Multi-core parallel processing | ProcessPoolExecutor | High | 🟨 |
+
+### Notes on P0
+
+- **#3 engine:** pikepdf/QPDF now handles merge, split, organize, page count, passwords and
+  metadata writing. It recovers damaged files (broken xref tables) and writes object streams, so
+  merged text PDFs come out up to ~45% smaller. Page numbers / watermark, the OCR text layer and
+  metadata reading still use pypdf.
+- **#5 multi-core:** a shared process pool (`cpu_count - 1`, max 8; `PAVRELIO_WORKERS` overrides)
+  runs compression and PDF → images in parallel: about 3× faster on a 200-page scan, about 5× on
+  1 GB. Inputs under 8 pages stay serial. Split showed no gain and OCR already runs Tesseract in
+  parallel threads. Open: batch processing (#15) will reuse the same pool.
+- **Follow-ups:** expose linearised ("fast web view") output, tune Flate compression level.
 
 ## P1 · Core tools
 

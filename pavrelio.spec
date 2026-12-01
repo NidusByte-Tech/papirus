@@ -7,6 +7,7 @@ Produces a windowed, one-folder build on every platform:
   Linux    dist/pavrelio/pavrelio       (packaged into an AppImage)
 """
 
+import platform
 import re
 import sys
 from pathlib import Path
@@ -37,8 +38,12 @@ hiddenimports = collect_submodules("uvicorn") + collect_submodules(
     "webview.platforms", filter=lambda name: name.rsplit(".", 1)[-1] not in {"android", "cef"}
 )
 
+# Worker-pool task module is imported by name in child processes; XMP support needs lxml.
+hiddenimports += ["pavrelio.parallel_tasks", "pavrelio.workers", "lxml.etree"]
+
 for package in (
-    "pypdfium2", "pypdfium2_raw", "docx", "multipart", "python_multipart", "reportlab"
+    "pypdfium2", "pypdfium2_raw", "docx", "multipart", "python_multipart", "reportlab",
+    "pikepdf",  # compiled _core module + the QPDF shared library in pikepdf.libs / .dylibs
 ):
     try:
         package_datas, package_binaries, package_imports = collect_all(package)
@@ -167,7 +172,8 @@ if IS_MAC:
             "CFBundleShortVersionString": VERSION,
             "CFBundleVersion": VERSION,
             "LSApplicationCategoryType": "public.app-category.productivity",
-            "LSMinimumSystemVersion": "11.0",
+            # pikepdf wheels: macOS 14+ on Apple Silicon, 15+ on Intel.
+            "LSMinimumSystemVersion": "14.0" if platform.machine() == "arm64" else "15.0",
             "NSHighResolutionCapable": True,
             "NSHumanReadableCopyright": "MIT License · Pavrelio contributors",
             "NSRequiresAquaSystemAppearance": False,

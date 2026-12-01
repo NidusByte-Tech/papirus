@@ -106,6 +106,15 @@ def python_override(name: str) -> tuple[str, list[str]] | None:
     return None
 
 
+# License files a wheel ships for components that are not in the build we redistribute.
+# pikepdf's GPL-3.0 text belongs to the GCC runtime libraries of its *musllinux* wheels
+# (GPL-3.0 WITH GCC Runtime Library Exception); Windows, macOS and manylinux wheels contain
+# no GPL code, and the app never ships musllinux wheels. Any GCC runtime library that does
+# end up in a package is still inventoried (and allowed) by its file name below.
+PYTHON_TEXT_EXCLUDES: dict[str, set[str]] = {
+    "pikepdf": {"GPL-3.0.txt", "GCC-exception-3.1.txt"},
+}
+
 # Packages that ship a license file but no license field in their metadata.
 LICENSE_NAMES = {"clr-loader": "MIT"}
 
@@ -142,6 +151,8 @@ def python_component(dist) -> Component:
             except OSError:
                 continue
             texts.append({"title": Path(path).name, "text": text})
+    skipped = PYTHON_TEXT_EXCLUDES.get(_normal(name), set())
+    texts = [text for text in texts if text["title"] not in skipped]
     license_name = license_name or LICENSE_NAMES.get(_normal(name), "")
     override = python_override(name)
     if not texts and override:
@@ -179,6 +190,9 @@ NATIVE_LIBRARIES: list[tuple[str, dict]] = [
     (r"^(lib)?lept", _native("Leptonica", "BSD-2-Clause",
      "http://www.leptonica.org/", ["BSD-2-Clause"])),
     (r"^lib[Ll]erc", _native("LERC", "Apache-2.0", "https://github.com/Esri/lerc", ["Apache-2.0"])),
+    (r"^(lib)?qpdf", _native("QPDF", "Apache-2.0", "https://github.com/qpdf/qpdf",
+     ["Apache-2.0"], "Bundled by pikepdf; the Windows build statically links OpenSSL "
+     "(Apache-2.0) and zlib (Zlib).")),
     (r"^libarchive", _native("libarchive", "BSD-2-Clause",
      "https://www.libarchive.org/", ["BSD-2-Clause"])),
     (r"^libb2", _native("libb2 (BLAKE2)", "CC0-1.0", "https://github.com/BLAKE2/libb2",

@@ -15,6 +15,12 @@ dependencies = [
   "openpyxl>=3.1,<4",
   "Pillow>=10,<13",
   "pdfplumber>=0.11,<1",
+  # Structural PDF engine (QPDF): fast merge/split, repairs damaged files, writes compact output.
+  # 10.x ships wheels for Windows x64, macOS arm64/x86_64 and Linux x86_64 (CPython 3.11-3.14).
+  # PDF engine. Its macOS wheels need macOS 14+ (Apple Silicon) / 15+ (Intel); 10.14+ raised
+  # Apple Silicon to macOS 15, so macOS stays on 10.13.x to keep supporting Sonoma.
+  "pikepdf>=10,<11; sys_platform != 'darwin'",
+  "pikepdf>=10,<10.14; sys_platform == 'darwin'",
   "pypdf>=5,<7",
   "pypdfium2>=4.30,<6",
   "python-docx>=1.1,<2",
@@ -87,4 +93,4 @@ ignore = ["B008"]  # FastAPI's File()/Form() defaults are idiomatic
 [tool.uv]
 # Always use prebuilt cryptography wheels. Newer releases have no Intel-macOS wheel;
 # a source build links Homebrew's OpenSSL and clashes with Python's own in the app bundle.
-no-build-package = ["cryptography"]
+no-build-package = ["cryptography", "pikepdf"]

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import tempfile
 from dataclasses import dataclass
 from datetime import datetime
 from io import BytesIO
@@ -9,8 +11,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import NameObject
 
+from . import engine
 from .errors import PdfToolError
 from .fonts import drawable_text, unicode_font
 from .pdf_service import _reader, _write
@@ -175,21 +177,18 @@ def read_metadata(document: bytes) -> dict[str, object]:
 
 
 def write_metadata(document: bytes, values: dict[str, str]) -> bytes:
-    reader = _reader(document)
-    writer = PdfWriter(clone_from=reader)
-    current = dict(writer.metadata or {})
-    for key, pdf_key in METADATA_FIELDS.items():
-        if key not in values:
-            continue
-        value = values[key].strip()[:1000]
-        if value:
-            current[pdf_key] = value
-        else:
-            current.pop(pdf_key, None)
-    current["/ModDate"] = datetime.now().strftime("D:%Y%m%d%H%M%S")
-    # The setter replaces the whole info dictionary, so cleared fields disappear.
-    writer.metadata = {NameObject(key): value for key, value in current.items()}
-    return _write(writer)
+    with engine.open_pdf(document) as pdf:
+        info = pdf.docinfo
+        for key, pdf_key in METADATA_FIELDS.items():
+            if key not in values:
+                continue
+            value = values[key].strip()[:1000]
+            if value:
+                info[pdf_key] = value
+            elif pdf_key in info:
+                del info[pdf_key]
+        info["/ModDate"] = datetime.now().strftime("D:%Y%m%d%H%M%S")
+        return engine.save_pdf(pdf)
 
 
 # ───────────── Images → PDF ─────────────
@@ -289,37 +288,36 @@ def pdf_to_images(
     document: bytes, image_format: str = "png", dpi: int = 150, pages: str = "all"
 ) -> tuple[bytes, str]:
     """Render pages to images. Returns (data, extension): one image or a ZIP."""
-    import pypdfium2 as pdfium
-
+    from . import parallel_tasks, workers
     from .preview import PDFIUM_LOCK
 
     if image_format not in IMAGE_FORMATS:
         raise PdfToolError("Geçersiz görsel biçimi.")
     if dpi not in {72, 96, 150, 200, 300}:
         raise PdfToolError("Geçersiz çözünürlük.")
-    page_count = len(_reader(document).pages)
-    indexes = parse_page_range(pages or "all", page_count)
+    page_count = engine.page_count(document)
+    indexes = list(dict.fromkeys(parse_page_range(pages or "all", page_count)))
     digits = max(2, len(str(page_count)))
-    rendered: list[tuple[str, bytes]] = []
-    with PDFIUM_LOCK:
-        pdf = pdfium.PdfDocument(document)
-        try:
-            for index in dict.fromkeys(indexes):
-                page = pdf[index]
-                try:
-                    bitmap = page.render(scale=dpi / 72, draw_annots=True)
-                    try:
-                        image = bitmap.to_pil().convert("RGB")
-                    finally:
-                        bitmap.close()
-                finally:
-                    page.close()
-                output = BytesIO()
-                save_args = {"quality": 90, "optimize": True} if image_format == "jpg" else {}
-                image.save(output, format=IMAGE_FORMATS[image_format], dpi=(dpi, dpi), **save_args)
-                rendered.append((f"{index + 1:0{digits}d}.{image_format}", output.getvalue()))
-        finally:
-            pdf.close()
+
+    parallel = workers.should_parallelize(len(indexes))
+    chunks = workers.split_chunks(indexes, workers.worker_count() if parallel else 1)
+    if parallel:
+        # Child processes read the document from a temp file instead of getting a copy each.
+        with tempfile.TemporaryDirectory(prefix="pav-pdf-") as workdir:
+            path = os.path.join(workdir, "source.pdf")
+            with open(path, "wb") as handle:
+                handle.write(document)
+            batches = workers.run_chunks(
+                parallel_tasks.render_pages, chunks, path, image_format, dpi, digits,
+                serial_lock=PDFIUM_LOCK,
+            )
+    else:
+        batches = workers.run_chunks(
+            parallel_tasks.render_pages, chunks, document, image_format, dpi, digits,
+            parallel=False, serial_lock=PDFIUM_LOCK,
+        )
+    rendered_by_page = {index: (name, data) for batch in batches for index, name, data in batch}
+    rendered = [rendered_by_page[index] for index in indexes]
 
     if len(rendered) == 1:
         return rendered[0][1], image_format

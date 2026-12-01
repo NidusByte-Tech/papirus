@@ -51,7 +51,7 @@
 | **Merge** | Combine several PDFs into one, ordered by drag and drop (up to 30 files). |
 | **Split** | Split every page, every N pages, after chosen pages, or into custom groups. Results are saved as a ZIP. |
 | **Organize pages** | Visual editor with page thumbnails: delete, **rotate**, duplicate, reorder, replace pages, and insert pages from other PDFs (up to 10 sources). |
-| **Compress** | Resample images at light / balanced / strong levels. Text and structure are kept, and the file never gets bigger. |
+| **Compress** | Resample images at light / balanced / strong levels, using every CPU core on large files. Text and structure are kept, and the file never gets bigger. |
 | **Page numbers & watermark** | Page numbers with a choice of position, format (`1`, `1 / 10`, `Page 1`…) and start number; a text watermark with adjustable colour, opacity, size and angle. Full Unicode support. |
 | **Document info** | Edit title, author, subject, keywords and creator. |
 | **PDF → Word** | Produce a DOCX that either *keeps the layout* (exact page images) or contains *editable* text, tables and images. |
@@ -108,8 +108,8 @@ page. Python is not required.
 |---|---|---|
 | 🪟 Windows 10/11 (x64) | `Pavrelio-<version>-windows-x64-setup.exe` | Installer; no admin rights needed |
 | 🪟 Windows (portable) | `Pavrelio-<version>-windows-x64-portable.zip` | No installation |
-| 🍎 macOS 11+ Apple Silicon | `Pavrelio-<version>-macos-arm64.dmg` | M1–M4 |
-| 🍎 macOS 11+ Intel | `Pavrelio-<version>-macos-x86_64.dmg` | Intel Macs |
+| 🍎 macOS 14+ Apple Silicon | `Pavrelio-<version>-macos-arm64.dmg` | M1–M4 |
+| 🍎 macOS 15+ Intel | `Pavrelio-<version>-macos-x86_64.dmg` | Intel Macs |
 | 🐧 Linux x86_64 | `Pavrelio-<version>-linux-x86_64.AppImage` | Runs on most distributions |
 | 🐧 Linux x86_64 | `Pavrelio-<version>-linux-x86_64.tar.gz` | Run from the extracted folder |
 
@@ -308,6 +308,9 @@ pavrelio/
 │   ├── __main__.py                          # Command line and start-up modes
 │   ├── desktop.py                           # Native window and save-dialog bridge
 │   ├── app.py                               # FastAPI endpoints
+│   ├── engine.py                            # pikepdf/QPDF engine: open, save, page assembly
+│   ├── workers.py                           # Shared multi-core worker pool
+│   ├── parallel_tasks.py                    # Per-page tasks run in worker processes
 │   ├── pdf_service.py                       # Merge, split, organize, compress
 │   ├── conversion_service.py                # Word and Excel conversion
 │   ├── tools_service.py                     # Numbers, watermark, metadata, image conversion
@@ -339,6 +342,7 @@ uv run pavrelio --browser       # inspect the UI with browser dev tools
 |---|---|
 | Desktop window | pywebview (WebView2 / WebKit / Qt WebEngine) |
 | Local API | FastAPI, Uvicorn |
+| PDF engine | pikepdf / QPDF (structure, passwords, repair-tolerant reading) |
 | PDF reading/writing | pypdf, pdfplumber |
 | Page rendering | pypdfium2, Pillow |
 | Numbers, watermark, images → PDF | ReportLab |
