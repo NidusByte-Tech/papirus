@@ -1,0 +1,78 @@
+# Privacy Policy
+
+_Last updated: 30 November 2026 · applies to Pavrelio 1.1.3 and later_
+
+Pavrelio is a desktop application that works entirely on your own computer. This policy
+explains what the app does — and does not do — with your data.
+
+## Your documents
+
+- All processing (merging, splitting, compressing, OCR, conversions…) happens locally on your
+  device. **Your files are never uploaded to any server.**
+- The app runs a small web server that listens only on `127.0.0.1` (your own computer). Other
+  devices on your network cannot reach it.
+- Documents are kept in memory while you work with them and are discarded when the app closes.
+  The only files the app writes are the results you choose to save — plus, during text
+  recognition (OCR), temporary page images in your system's temporary folder, which are deleted
+  as soon as the OCR run finishes.
+
+## What the app does not do
+
+- No account or sign-up.
+- No analytics, tracking, advertising or telemetry.
+- No crash reports or usage statistics are sent anywhere.
+
+## Network access
+
+The app makes **one** kind of network request, and you can turn it off:
+
+| Request | When | What is sent | Purpose |
+|---|---|---|---|
+| Update check to `api.github.com` | On start-up (at most every 6 hours) while *Check for updates automatically* is enabled under Settings → Updates, and whenever you press *Check now* there | A standard HTTPS request with the app version in the `User-Agent` header. No documents, file names or personal data. | Show a notice when a newer version is released |
+
+As with any website, GitHub receives your IP address when this request is made. GitHub's handling
+of that data is described in the
+[GitHub Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+
+Links you click yourself — for example *Buy me a coffee*, *Source code* or the update download
+link — open in your web browser and are subject to the privacy policies of those websites.
+
+## Data stored on your computer
+
+The app stores a few preferences locally (theme, language, the *Check for updates* setting and
+webview storage) in your user profile:
+
+- Windows: `%LOCALAPPDATA%\Pavrelio`
+- macOS: `~/Library/Application Support/Pavrelio`
+- Linux: `~/.local/share/pavrelio`
+
+A diagnostic log file (`pavrelio.log`) may also be written there. It never leaves your
+computer. Delete the folder to remove all of this data.
+
+## Children
+
+The app collects no personal data from anyone, including children.
+
+## Changes
+
+Changes to this policy are published in this file in the
+[project repository](https://github.com/berksemerci/pavrelio) together with a new app release.
+
+## Contact
+
+Questions or concerns: open an issue at
+<https://github.com/berksemerci/pavrelio/issues>.
+
+---
+
+## Gizlilik Politikası (Türkçe özet)
+
+- Tüm işlemler bilgisayarınızda yapılır; **belgeleriniz hiçbir sunucuya yüklenmez.**
+- Belgeler çalışırken bellekte tutulur. Uygulama yalnızca sizin kaydettiğiniz sonuçları ve OCR
+  sırasında sistemin geçici klasörüne sayfa görüntülerini yazar; bunlar OCR biter bitmez silinir.
+- Hesap, analiz, reklam, takip veya telemetri yoktur.
+- Tek ağ isteği, kenar çubuğundan kapatılabilen güncelleme denetimidir: `api.github.com`'dan
+  yalnızca son sürüm numarası okunur; belge, dosya adı veya kişisel veri gönderilmez. Bu sırada
+  GitHub, her web isteğinde olduğu gibi IP adresinizi görür.
+- Tema, dil ve güncelleme tercihi yalnızca bilgisayarınızda saklanır (yukarıdaki klasörler).
+- Sorular için: <https://github.com/berksemerci/pavrelio/issues>

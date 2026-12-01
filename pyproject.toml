@@ -1,0 +1,90 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pavrelio"
+dynamic = ["version"]
+description = "Free, open-source and fully offline desktop PDF toolbox: merge, split, organize, compress, OCR and convert PDFs."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "Pavrelio contributors" }]
+dependencies = [
+  "fastapi>=0.115,<1",
+  "openpyxl>=3.1,<4",
+  "Pillow>=10,<13",
+  "pdfplumber>=0.11,<1",
+  "pypdf>=5,<7",
+  "pypdfium2>=4.30,<6",
+  "python-docx>=1.1,<2",
+  "python-multipart>=0.0.18,<1",
+  "reportlab>=4.2,<5",
+  # AES-256 PDF encryption (pypdf) needs cryptography.
+  "cryptography>=42",
+  # cryptography (also pulled in by pdfminer) stopped shipping Intel-macOS wheels after 48.x.
+  "cryptography<49; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+  "pywebview>=5.3",
+  # Linux desktop window uses Qt WebEngine (LGPL PySide6); Windows/macOS use the OS webview.
+  "pywebview[pyside6]>=5.3; sys_platform == 'linux'",
+  "uvicorn[standard]>=0.34,<1",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: MacOS X",
+  "Environment :: Win32 (MS Windows)",
+  "Environment :: X11 Applications :: Qt",
+  "Intended Audience :: End Users/Desktop",
+  "License :: OSI Approved :: MIT License",
+  "Natural Language :: English",
+  "Natural Language :: Turkish",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Office/Business",
+]
+
+[project.urls]
+Homepage = "https://github.com/berksemerci/pavrelio"
+Issues = "https://github.com/berksemerci/pavrelio/issues"
+Releases = "https://github.com/berksemerci/pavrelio/releases"
+
+[project.optional-dependencies]
+dev = [
+  "httpx>=0.28,<1",
+  "pytest>=8,<10",
+  "ruff>=0.11,<1",
+]
+build = [
+  "pyinstaller>=6.11,<7",
+]
+
+[project.scripts]
+pavrelio = "pavrelio.__main__:main"
+
+[project.gui-scripts]
+pavrelio-gui = "pavrelio.__main__:main"
+
+[tool.hatch.version]
+path = "src/pavrelio/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pavrelio"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["B008"]  # FastAPI's File()/Form() defaults are idiomatic
+
+[tool.uv]
+# Always use prebuilt cryptography wheels. Newer releases have no Intel-macOS wheel;
+# a source build links Homebrew's OpenSSL and clashes with Python's own in the app bundle.
+no-build-package = ["cryptography"]
