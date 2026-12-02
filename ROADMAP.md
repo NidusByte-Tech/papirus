@@ -59,14 +59,18 @@ The tools people expect from a complete document toolkit.
 | 6 | Word → PDF | LibreOffice headless | Very high | ⬜ |
 | 7 | Excel → PDF | LibreOffice headless | Very high | ⬜ |
 | 8 | PowerPoint → PDF | LibreOffice headless | Very high | ⬜ |
-| 9 | PDF repair | QPDF | High | ⬜ |
+| 9 | PDF repair | QPDF | High | ✅ |
 | 10 | Crop pages | pypdf | High | ⬜ |
-| 11 | Extract images from PDF | pypdf / pikepdf | High | ⬜ |
-| 12 | Extract text from PDF | pdfplumber | High | ⬜ |
-| 13 | Extract tables from PDF | pdfplumber | High | ⬜ |
+| 11 | Extract images from PDF | pypdf / pikepdf | High | ✅ |
+| 12 | Extract text from PDF | pdfplumber | High | ✅ |
+| 13 | Extract tables from PDF | pdfplumber | High | ✅ |
 | 14 | Redaction of sensitive data | Secure PDF redaction engine | Very high | ⬜ |
 | 15 | Batch processing | Python / ProcessPoolExecutor | Very high | ⬜ |
 | 16 | Advanced compression | QPDF / Pillow | High | ⬜ |
+
+### Notes on P1
+
+- **#9, #11, #12, #13, #21:** "Repair PDF" (`/api/repair`, QPDF recovery plus a full rewrite, report in the `X-Pavrelio-Repair` header) and "Extract content" (`/api/extract`: text / images / tables, covering #11–#13 and the PDF → TXT item #21) are in. Images stream from disk into a spooled ZIP; text and tables still load the whole file (256 MB limit).
 
 ## P2 · Pro tools
 
@@ -78,7 +82,7 @@ Professional workflows: signatures, archiving, forms and scan clean-up.
 | 18 | Certificate-based digital signatures | pyHanko | High | ⬜ |
 | 19 | Digital signature verification | pyHanko | High | ⬜ |
 | 20 | PDF → PowerPoint | python-pptx / PDFium | Medium | ⬜ |
-| 21 | PDF → TXT | pdfplumber | Medium | ⬜ |
+| 21 | PDF → TXT | pdfplumber | Medium | ✅ |
 | 22 | PDF → PDF/A | Compliant PDF/A conversion engine | High | ⬜ |
 | 23 | Compare PDFs | PDFium / Pillow / difflib | High | ⬜ |
 | 24 | Fill PDF forms | pypdf | High | ⬜ |

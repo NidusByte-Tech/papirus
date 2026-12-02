@@ -67,6 +67,13 @@ _ERRORS: list[tuple[str, str]] = [
     (r"Tesseract için yüklü dil paketi bulunamadı\.",
      "No Tesseract language data is installed."),
     (r"Metin tanıma başarısız oldu: (.+)", r"Text recognition failed: \1"),
+    (r"Geçersiz çıkarma modu seçildi\.", "Invalid extraction mode."),
+    (r"Bu PDF'te çıkarılacak görsel yok\.", "This PDF has no images to extract."),
+    (r"Bu PDF'te çıkarılacak tablo yok\.", "This PDF has no tables to extract."),
+    (r"Metin ve tablo çıkarma en fazla (\d+) MB dosyalarla çalışır; "
+     r"görsel çıkarma 2 GB'a kadar çalışır\.",
+     r"Text and table extraction works with files up to \1 MB; "
+     "image extraction works up to 2 GB."),
     (r"Dosya bulunamadı\.", "File not found."),
     (r"Belge önizlemesi bulunamadı\.", "Document preview not found."),
     # Generic patterns last so the specific messages above win.
@@ -87,6 +94,9 @@ _SUFFIXES = {
     "gorsellerden": "from-images",
     "korumali": "protected",
     "parolasiz": "unlocked",
+    "onarildi": "repaired",
+    "metin": "text",
+    "tablolar": "tables",
 }
 
 

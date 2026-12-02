@@ -60,6 +60,8 @@
 | **Images → PDF** | Turn JPG, PNG, WebP, TIFF… images into one ordered PDF with fit-to-image, A4 or Letter pages, orientation and margins. JPEGs are embedded without recompression. |
 | **Add password** | Encrypt a PDF with AES-256: an open password, an optional owner password, and allow or block printing, copying and editing. |
 | **Remove password** | Save an unprotected copy of a PDF you know the password for. |
+| **Repair PDF** | Rebuild a damaged PDF (broken cross-reference table, missing or truncated trailer, stray bytes) with QPDF. Pages are kept, a fresh clean file is written, and a short report says what had to be fixed. |
+| **Extract content** | One tool, three modes: **text** as a UTF-8 TXT with a separator line per page (optionally keeping the layout), **images** as a ZIP of the embedded pictures in their original form (JPEGs untouched, the rest PNG), and **tables** as a ZIP of CSV files that open in Excel with Turkish characters intact. Optional page range. |
 | **Text recognition (OCR)** | Add an invisible text layer to scanned PDFs so they can be searched and copied; the look doesn't change. Uses the built-in Tesseract OCR engine (English + Turkish). |
 
 **Desktop experience**
@@ -280,6 +282,8 @@ English (Turkish is the default).
 | `POST` | `/api/convert/images` | `file`, `format`, `dpi`, `pages` | Pages as PNG/JPG (ZIP for several pages) |
 | `POST` | `/api/images-to-pdf` | `files`, `page_size`, `orientation`, `margin` | PDF from images |
 | `POST` | `/api/ocr` | `file`, `languages`, `mode` | Searchable PDF (`tur+eng`, `skip-text`/`all`) |
+| `POST` | `/api/repair` | `file` | Rebuilt PDF; the `X-Pavrelio-Repair` header carries a JSON report (`pages`, `recovered`, `warning_count`, `warnings`) |
+| `POST` | `/api/extract` | `file`, `mode`, `layout`, `pages` | `mode` is `text` (TXT), `images` (ZIP) or `tables` (ZIP of CSV); `layout` keeps the page layout (text only); `pages` e.g. `1-3,5` |
 | `POST` | `/api/protect` | `file`, `user_password`, `owner_password`, `allow_print`, `allow_copy`, `allow_modify` | AES-256 encrypted PDF |
 | `POST` | `/api/unlock` | `file`, `password` | Unprotected copy of an encrypted PDF |
 | `GET` | `/api/ocr/status` | — | Tesseract status and installed languages |

@@ -25,6 +25,8 @@
       <symbol id="i-ocr" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5"/></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2.5"/></symbol>
       <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 7.5-1.9M12 14.5v2.5"/></symbol>
+      <symbol id="i-repair" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9.5 15.5 11 17l3.5-4"/></symbol>
+      <symbol id="i-extract" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 16.5h4"/></symbol>
       <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
       <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></symbol>
       <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 7.9 7.5 9.5 4.3-1.6 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
@@ -67,12 +69,14 @@
           <button id="tool-compress" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="compress"><svg class="i"><use href="#i-compress" /></svg><span data-i18n="tool.compress">Sıkıştır</span><kbd>4</kbd></button>
           <button id="tool-stamp" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="stamp"><svg class="i"><use href="#i-stamp" /></svg><span data-i18n="tool.stamp">Numara &amp; filigran</span><kbd>5</kbd></button>
           <button id="tool-metadata" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="metadata"><svg class="i"><use href="#i-info" /></svg><span data-i18n="tool.metadata">Belge bilgileri</span><kbd>6</kbd></button>
+          <button id="tool-repair" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="repair"><svg class="i"><use href="#i-repair" /></svg><span data-i18n="tool.repair">PDF’i onar</span></button>
           <p class="nav-group" data-i18n="nav.convert">Dönüştür</p>
           <button id="tool-word" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="word"><svg class="i"><use href="#i-word" /></svg><span data-i18n="tool.word">PDF → Word</span><kbd>7</kbd></button>
           <button id="tool-excel" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="excel"><svg class="i"><use href="#i-excel" /></svg><span data-i18n="tool.excel">PDF → Excel</span><kbd>8</kbd></button>
           <button id="tool-images" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="images"><svg class="i"><use href="#i-image" /></svg><span data-i18n="tool.images">PDF → Görsel</span><kbd>9</kbd></button>
           <button id="tool-fromimages" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="fromimages"><svg class="i"><use href="#i-fromimage" /></svg><span data-i18n="tool.fromimages">Görsel → PDF</span></button>
           <button id="tool-ocr" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="ocr"><svg class="i"><use href="#i-ocr" /></svg><span data-i18n="tool.ocr">Metin tanıma (OCR)</span></button>
+          <button id="tool-extract" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="extract"><svg class="i"><use href="#i-extract" /></svg><span data-i18n="tool.extract">İçerik çıkar</span></button>
           <p class="nav-group" data-i18n="nav.security">Koruma</p>
           <button id="tool-protect" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="protect"><svg class="i"><use href="#i-lock" /></svg><span data-i18n="tool.protect">Parola koy</span></button>
           <button id="tool-unlock" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="unlock"><svg class="i"><use href="#i-unlock" /></svg><span data-i18n="tool.unlock">Parolayı kaldır</span></button>
@@ -271,6 +275,28 @@
                   <button type="button" class="segment" data-value="skip-text"><b data-i18n="ocr.skipText"></b><small data-i18n="ocr.skipTextHelp"></small></button>
                   <button type="button" class="segment" data-value="all"><b data-i18n="ocr.all"></b><small data-i18n="ocr.allHelp"></small></button>
                 </div>
+              </div>
+            </section>
+
+            <!-- Repair -->
+            <section class="section" data-tools="repair" hidden>
+              <div class="section-head"><div><h2 data-i18n="repair.section"></h2><p data-i18n="repair.sectionHelp"></p></div></div>
+            </section>
+
+            <!-- Extract content -->
+            <section class="section" data-tools="extract" hidden>
+              <div class="section-head"><div><h2 data-i18n="extract.mode"></h2></div></div>
+              <div class="segmented" data-setting="extractMode">
+                <button type="button" class="segment" data-value="text"><b data-i18n="extract.text"></b><small data-i18n="extract.textHelp"></small></button>
+                <button type="button" class="segment" data-value="images"><b data-i18n="extract.images"></b><small data-i18n="extract.imagesHelp"></small></button>
+                <button type="button" class="segment" data-value="tables"><b data-i18n="extract.tables"></b><small data-i18n="extract.tablesHelp"></small></button>
+              </div>
+              <div class="form-grid">
+                <label class="field wide"><span data-i18n="extract.pages"></span><input id="extract-pages" type="text" data-i18n-placeholder="extract.pagesPlaceholder" autocomplete="off" /></label>
+                <label class="check-row wide" data-extract-only="text"><input id="extract-layout" type="checkbox" /><span data-i18n="extract.layout"></span></label>
+                <p class="muted wide" data-extract-only="text" data-i18n="extract.ocrHint"></p>
+                <p class="muted wide" data-extract-only="images" data-i18n="extract.imagesNote" hidden></p>
+                <p class="muted wide" data-extract-only="tables" data-i18n="extract.tablesNote" hidden></p>
               </div>
             </section>
 

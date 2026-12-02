@@ -15,6 +15,9 @@ const configs = {
   fromimages: { group: "nav.convert", endpoint: "/api/images-to-pdf", kind: "image", multiple: true, maxFiles: 100, queue: "fromimages" },
   ocr: { group: "nav.convert", endpoint: "/api/ocr", kind: "pdf", multiple: false, queue: "single", drop: "single" },
   // Protection tools come last so the Ctrl/Cmd+1-9 shortcuts of the tools above stay unchanged.
+  // Repair and extract are new: appended here (not placed after "metadata"/"ocr") for the same reason.
+  repair: { group: "nav.edit", endpoint: "/api/repair", kind: "pdf", multiple: false, queue: "single", drop: "single" },
+  extract: { group: "nav.convert", endpoint: "/api/extract", kind: "pdf", multiple: false, queue: "single", drop: "single" },
   protect: { group: "nav.security", endpoint: "/api/protect", kind: "pdf", multiple: false, queue: "single", drop: "single" },
   unlock: { group: "nav.security", endpoint: "/api/unlock", kind: "pdf", multiple: false, queue: "single", drop: "single", offline: true },
 };
@@ -68,6 +71,7 @@ const state = {
     orientation: "auto",
     margin: "small",
     ocrMode: "skip-text",
+    extractMode: "text",
   },
   ocrLanguages: new Set(["tur", "eng"]),
 };
@@ -472,6 +476,14 @@ function syncSettings() {
       button.classList.toggle("active", active);
       button.setAttribute("aria-pressed", String(active));
     });
+  });
+  syncExtractPanel();
+}
+
+// Hints and the layout switch of "Extract content" follow the chosen mode.
+function syncExtractPanel() {
+  document.querySelectorAll("[data-extract-only]").forEach((node) => {
+    node.hidden = node.dataset.extractOnly !== state.settings.extractMode;
   });
 }
 document.querySelectorAll("[data-setting]").forEach((group) => {
@@ -1008,6 +1020,11 @@ function buildRequest() {
     case "metadata":
       metaFields.forEach((field) => data.append(field, $(`#meta-${field}`).value));
       break;
+    case "extract":
+      data.append("mode", s.extractMode);
+      data.append("layout", String(s.extractMode === "text" && $("#extract-layout").checked));
+      data.append("pages", $("#extract-pages").value.trim() || "all");
+      break;
     case "images":
       data.append("format", s.imageFormat);
       data.append("dpi", s.imageDpi);
@@ -1047,6 +1064,14 @@ function setBusy(value) {
   updateSubmitState();
 }
 
+function repairDetail(response) {
+  let report = null;
+  try { report = JSON.parse(response.headers.get("x-pavrelio-repair") || ""); } catch { /* no report */ }
+  if (!report) return "";
+  if (!report.recovered) return t("repair.healthy", { pages: report.pages });
+  return t("repair.fixed", { pages: report.pages, count: report.warning_count });
+}
+
 function resultDetail(response) {
   if (currentTool === "compress") {
     const saved = Number(response.headers.get("x-saved-percent") || 0);
@@ -1056,6 +1081,7 @@ function resultDetail(response) {
       ? t("compress.saved", { percent: saved, before: formatBytes(before), after: formatBytes(after) })
       : t("compress.already");
   }
+  if (currentTool === "repair") return repairDetail(response);
   if (currentTool === "ocr") {
     const recognised = Number(response.headers.get("x-pages-recognised") || 0);
     const skipped = Number(response.headers.get("x-pages-skipped") || 0);

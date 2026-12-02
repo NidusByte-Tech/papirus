@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 from collections.abc import AsyncIterator, Callable
@@ -17,10 +18,12 @@ from starlette.background import BackgroundTask
 from . import __version__, spool, workers
 from .conversion_service import pdf_to_docx, pdf_to_xlsx
 from .errors import PdfToolError
+from .extract_service import extract_content
 from .i18n import language, suffix, translate
 from .ocr import find_tesseract, ocr_pdf, ocr_status
 from .pdf_service import compose_pdfs, compress_pdf, merge_pdfs, page_count, split_pdf
 from .preview import PDFIUM_LOCK, render_thumbnail
+from .repair_service import repair_pdf
 from .security_service import decrypt_pdf, encrypt_pdf
 from .spool import Blob
 from .store import MemoryStore
@@ -45,6 +48,7 @@ PDF_TYPE = "application/pdf"
 ZIP_TYPE = "application/zip"
 DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+TEXT_TYPE = "text/plain; charset=utf-8"
 IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "zip": ZIP_TYPE}
 
 @asynccontextmanager
@@ -137,16 +141,26 @@ class Uploads:
     def __init__(self) -> None:
         self._blobs: list[Blob] = []
 
-    async def _store(self, file: UploadFile, limit: int | None) -> Blob:
+    async def _store(
+        self,
+        file: UploadFile,
+        limit: int | None,
+        too_big: Callable[[], PdfToolError] | None = None,
+    ) -> Blob:
         limit = min(limit or MAX_FILE_SIZE, MAX_FILE_SIZE)
-        blob = await spool.store_upload(file, limit, _too_big(limit))
+        blob = await spool.store_upload(file, limit, too_big or _too_big(limit))
         self._blobs.append(blob)
         return blob
 
-    async def pdf(self, file: UploadFile, limit: int | None = None) -> Blob:
+    async def pdf(
+        self,
+        file: UploadFile,
+        limit: int | None = None,
+        too_big: Callable[[], PdfToolError] | None = None,
+    ) -> Blob:
         if file.content_type not in {PDF_TYPE, "application/octet-stream", "", None}:
             raise PdfToolError(f"{file.filename or 'Dosya'} bir PDF gibi görünmüyor.")
-        return await self._store(file, limit)
+        return await self._store(file, limit, too_big)
 
     async def pdf_bytes(self, file: UploadFile) -> bytes:
         """For the tools that still need the whole file in memory (lower size limit)."""
@@ -564,6 +578,21 @@ async def ocr(
     )
 
 
+@app.post("/api/repair")
+async def repair(request: Request, file: UploadFile = File(...)) -> Response:
+    """Rebuild a damaged PDF. What QPDF had to fix is reported in ``X-Pavrelio-Repair``
+    (ASCII-only JSON: pages, recovered, warning_count, warnings)."""
+    async with uploads() as up:
+        blob = await up.pdf(file)
+        result, report = await run_in_threadpool(lambda: repair_pdf(blob.source, spool=True))
+    return download(
+        result,
+        PDF_TYPE,
+        output_name(file.filename, "onarildi", "pdf", lang(request)),
+        {"X-Pavrelio-Repair": json.dumps(report, ensure_ascii=True, separators=(",", ":"))},
+    )
+
+
 # ───────────── Protection ─────────────
 # Passwords travel only in POST form fields (never the URL) and are never logged or echoed.
 
@@ -640,6 +669,43 @@ async def convert_images(
     return download(
         result, IMAGE_TYPES[extension], output_name(file.filename, tag, extension, lang(request))
     )
+
+
+def _extract_too_big() -> PdfToolError:
+    limit = MEMORY_BOUND_LIMIT // (1024 * 1024)
+    message = f"Metin ve tablo çıkarma en fazla {limit} MB dosyalarla çalışır; "
+    return PdfToolError(message + "görsel çıkarma 2 GB'a kadar çalışır.")
+
+
+@app.post("/api/extract")
+async def extract(
+    request: Request,
+    file: UploadFile = File(...),
+    mode: str = Form("text"),
+    layout: bool = Form(False),
+    pages: str = Form("all"),
+) -> Response:
+    """Text (TXT), embedded images (ZIP) or tables (ZIP of CSV). Images stream from a file;
+    text and tables read the whole document, so they are bounded by MEMORY_BOUND_LIMIT."""
+    if mode not in {"text", "images", "tables"}:
+        raise PdfToolError("Geçersiz çıkarma modu seçildi.")
+    code = lang(request)
+    async with uploads() as up:
+        if mode == "images":
+            blob = await up.pdf(file)
+            source = blob.source
+        else:
+            blob = await up.pdf(file, MEMORY_BOUND_LIMIT, _extract_too_big)
+            source = blob.read()
+            up.release(blob)
+        result, extension = await run_in_threadpool(
+            lambda: extract_content(
+                source, mode, pages=pages, layout=layout, language=code, spool=True
+            )
+        )
+    tag = {"text": "metin", "images": "gorseller", "tables": "tablolar"}[mode]
+    media_type = TEXT_TYPE if extension == "txt" else ZIP_TYPE
+    return download(result, media_type, output_name(file.filename, tag, extension, code))
 
 
 @app.post("/api/images-to-pdf")
