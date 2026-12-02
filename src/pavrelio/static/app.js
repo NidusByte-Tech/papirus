@@ -18,13 +18,24 @@ const configs = {
   // Repair and extract are new: appended here (not placed after "metadata"/"ocr") for the same reason.
   repair: { group: "nav.edit", endpoint: "/api/repair", kind: "pdf", multiple: false, queue: "single", drop: "single" },
   extract: { group: "nav.convert", endpoint: "/api/extract", kind: "pdf", multiple: false, queue: "single", drop: "single" },
+  // Office -> PDF needs an installed LibreOffice; appended last so the Ctrl/Cmd+1-9 shortcuts stay unchanged.
+  office: { group: "nav.convert", endpoint: "/api/convert/office", kind: "office", multiple: true, maxFiles: 30, queue: "office" },
   protect: { group: "nav.security", endpoint: "/api/protect", kind: "pdf", multiple: false, queue: "single", drop: "single" },
   unlock: { group: "nav.security", endpoint: "/api/unlock", kind: "pdf", multiple: false, queue: "single", drop: "single", offline: true },
+  // Crop is the newest tool: appended last so the Ctrl/Cmd+1-9 shortcuts stay unchanged.
+  crop: { group: "nav.edit", endpoint: "/api/crop", kind: "pdf", multiple: false, queue: "single", drop: "single" },
+  // Redaction is newer still: appended last, in the protection group, so the Ctrl/Cmd+1-9 shortcuts stay unchanged.
+  redact: { group: "nav.security", endpoint: "/api/redact", kind: "pdf", multiple: false, queue: "single" },
+  // Batch is the newest tool and starts the "Otomasyon" group; the file kind follows the chosen operation.
+  batch: { group: "nav.automation", endpoint: "/api/batch", kind: "pdf", multiple: true, maxFiles: 200, queue: "batch", drop: "batch", offline: true },
 };
 const toolOrder = Object.keys(configs);
 
 const sourceColors = ["#1a7f70", "#3b82f6", "#16a34a", "#a855f7", "#f59e0b", "#ec4899", "#0ea5e9", "#84cc16", "#6366f1", "#14b8a6"];
 const IMAGE_EXTENSIONS = /\.(jpe?g|png|webp|gif|bmp|tiff?)$/i;
+const OFFICE_EXTENSIONS = /\.(docx?|odt|rtf|xlsx?|ods|csv|pptx?|odp)$/i;
+const OFFICE_MACRO_EXTENSIONS = /\.(docm|dotm|xlsm|xltm|xlam|pptm|potm|ppsm)$/i;
+const OFFICE_ACCEPT = ".doc,.docx,.odt,.rtf,.xls,.xlsx,.ods,.csv,.ppt,.pptx,.odp";
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 /* ───────────── Elements ───────────── */
@@ -55,7 +66,23 @@ let busy = false;
 let lastSaved = null;
 let lastResult = null;
 let ocrInfo = null;
+let officeInfo = null; // { available, version, path, source, configured_path? } from the server
 let messageKey = null;
+// Batch processing state and elements; declared early because updateSubmitState (which redraws the batch panel) can run during start-up.
+const batchState = {
+  op: "compress",
+  jobId: null, // the job shown in the progress panel
+  status: null, // last answer of GET /api/batch/{id}, or { state: "lost" }
+  starting: false, // files are being uploaded
+  cancelling: false,
+  timer: null,
+  polling: false,
+  unseenDone: false, // a job ended while another tool was open
+};
+const BATCH_FINAL = new Set(["done", "cancelled", "failed", "lost"]);
+const batchOpSelect = $("#batch-op");
+const batchPanel = $("#batch-progress");
+const batchBadge = $("#batch-badge");
 const state = {
   files: [],
   metadata: new Map(), // id -> { status, pages, docId, error, info, objectUrl }
@@ -72,7 +99,11 @@ const state = {
     margin: "small",
     ocrMode: "skip-text",
     extractMode: "text",
+    cropMode: "margins",
+    redactMode: "search",
+    redactFill: "black",
   },
+  compressCustom: false, // true once an advanced compression field was edited (preset label "Özel")
   ocrLanguages: new Set(["tur", "eng"]),
 };
 
@@ -116,11 +147,19 @@ function fileKey(file) {
 }
 
 function config() {
-  return configs[currentTool];
+  return toolConfig(currentTool);
 }
 
 function isImageFile(file) {
   return file.type.startsWith("image/") || IMAGE_EXTENSIONS.test(file.name);
+}
+
+function isOfficeFile(file) {
+  return OFFICE_EXTENSIONS.test(file.name);
+}
+
+function fileFilter(kind) {
+  return kind === "image" ? isImageFile : kind === "office" ? isOfficeFile : isPdfFile;
 }
 
 function isPdfFile(file) {
@@ -191,7 +230,7 @@ toolButtons.forEach((button, index) => {
 function selectTool(tool) {
   if (busy || !configs[tool]) return;
   const previous = currentTool;
-  const cfg = configs[tool];
+  const cfg = toolConfig(tool);
   currentTool = tool;
   toolButtons.forEach((button) => {
     const active = button.dataset.tool === tool;
@@ -201,9 +240,9 @@ function selectTool(tool) {
   });
   form.setAttribute("aria-labelledby", `tool-${tool}`);
   fileInput.multiple = cfg.multiple;
-  fileInput.accept = cfg.kind === "image" ? "image/*" : "application/pdf,.pdf";
+  fileInput.accept = cfg.kind === "image" ? "image/*" : cfg.kind === "office" ? OFFICE_ACCEPT : "application/pdf,.pdf";
   document.querySelectorAll("[data-tools]").forEach((section) => {
-    section.hidden = !section.dataset.tools.split(" ").includes(tool);
+    section.hidden = !section.dataset.tools.split(" ").some((name) => visibleTools(tool).includes(name));
   });
   applyToolText();
   hideResult();
@@ -212,7 +251,7 @@ function selectTool(tool) {
   // Keep compatible files when switching tools instead of throwing them away.
   if (previous !== tool && state.files.length) {
     // Locked PDFs cannot be previewed, so the unlock tool never registers its files.
-    if (configs[previous].kind !== cfg.kind || Boolean(configs[previous].offline) !== Boolean(cfg.offline)) {
+    if (toolConfig(previous).kind !== cfg.kind || Boolean(toolConfig(previous).offline) !== Boolean(cfg.offline)) {
       clearFiles(false);
     } else {
       const limit = cfg.multiple ? cfg.maxFiles || Infinity : 1;
@@ -226,6 +265,8 @@ function selectTool(tool) {
   if (previous !== tool) clearPasswords();
   if (tool === "metadata") fillMetadataForm();
   if (tool === "ocr") loadOcrStatus();
+  if (tool === "office") loadOfficeStatus();
+  if (tool === "batch") onBatchSelected();
   renderAll();
 }
 
@@ -262,17 +303,20 @@ window.addEventListener("drop", (event) => {
   dropOverlay.hidden = true;
   if (busy) return;
   const files = [...event.dataTransfer.files];
-  // Dropping images on a PDF tool (or the reverse) switches to the matching tool.
-  if (config().kind === "pdf" && files.length && files.every(isImageFile)) selectTool("fromimages");
-  else if (config().kind === "image" && files.length && files.every(isPdfFile)) selectTool("merge");
+  // Dropping images, PDFs or Office documents on a tool for another kind switches to the matching tool.
+  const kind = config().kind;
+  if (currentTool === "batch") { /* dropped files stay in the batch tool */ } else if (files.length && kind !== "image" && files.every(isImageFile)) selectTool("fromimages");
+  else if (files.length && kind !== "office" && files.every(isOfficeFile)) selectTool("office");
+  else if (files.length && kind !== "pdf" && files.every(isPdfFile)) selectTool("merge");
   addFiles(files);
 });
 
 function addFiles(incoming) {
   const cfg = config();
-  const accepted = incoming.filter(cfg.kind === "image" ? isImageFile : isPdfFile);
+  const accepted = incoming.filter(fileFilter(cfg.kind));
   if (!accepted.length) {
-    showMessage(cfg.kind === "image" ? "files.onlyImages" : "files.onlyPdf");
+    if (cfg.kind === "office" && incoming.some((file) => OFFICE_MACRO_EXTENSIONS.test(file.name))) showMessage("files.officeMacro");
+    else showMessage(cfg.kind === "image" ? "files.onlyImages" : cfg.kind === "office" ? "files.onlyOffice" : "files.onlyPdf");
     return;
   }
   const known = cfg.multiple ? new Set(state.files.map(({ file }) => fileKey(file))) : new Set();
@@ -289,8 +333,8 @@ function addFiles(incoming) {
   entries.forEach((entry) => {
     if (cfg.kind === "image") {
       state.metadata.set(entry.id, { status: "ready", objectUrl: URL.createObjectURL(entry.file) });
-    } else if (cfg.offline) {
-      state.metadata.set(entry.id, { status: "ready" });
+    } else if (cfg.offline || cfg.kind === "office") {
+      state.metadata.set(entry.id, { status: "ready" }); // no PDF preview for Office files
     } else {
       loadDocument(entry);
     }
@@ -386,6 +430,9 @@ function renderAll() {
   renderSequence();
   updateSplitPreview();
   updateSummary();
+  syncCompressPanel();
+  renderCropPreview();
+  renderRedact();
   updateSubmitState();
 }
 
@@ -402,7 +449,9 @@ function renderFiles() {
 
     const grip = el("span", "grip");
     grip.append(icon("grip"));
-    const preview = meta?.status === "ready" ? thumbnail(entry.id, 1, 44) : el("span", "thumb");
+    const preview = cfg.kind === "office"
+      ? el("span", "thumb ext", (entry.file.name.split(".").pop() || "").slice(0, 4).toUpperCase())
+      : meta?.status === "ready" ? thumbnail(entry.id, 1, 44) : el("span", "thumb");
     if (meta?.status === "error") preview.classList.add("failed");
 
     const info = el("span", "file-info");
@@ -411,7 +460,7 @@ function renderFiles() {
     name.append(entry.file.name);
     name.title = entry.file.name;
     const detail = el("small");
-    if (cfg.kind === "image") detail.textContent = formatBytes(entry.file.size);
+    if (cfg.kind === "image" || cfg.kind === "office") detail.textContent = formatBytes(entry.file.size);
     else if (meta?.status === "ready" && !meta.pages) detail.textContent = formatBytes(entry.file.size);
     else if (meta?.status === "ready") detail.textContent = t("files.pages", { pages: meta.pages, size: formatBytes(entry.file.size) });
     else if (meta?.status === "error") {
@@ -478,6 +527,9 @@ function syncSettings() {
     });
   });
   syncExtractPanel();
+  syncCompressPanel();
+  syncCropPanel();
+  syncRedactPanel();
 }
 
 // Hints and the layout switch of "Extract content" follow the chosen mode.
@@ -491,11 +543,638 @@ document.querySelectorAll("[data-setting]").forEach((group) => {
   group.querySelectorAll("[data-value]").forEach((button) => {
     button.addEventListener("click", () => {
       state.settings[group.dataset.setting] = button.dataset.value;
+      if (group.dataset.setting === "compressionLevel") {
+        state.compressCustom = false;
+        fillCompressFields();
+      }
       syncSettings();
     });
   });
 });
 
+/* ───────────── Compress: advanced settings ───────────── */
+// Picking a preset fills the advanced fields; editing any of them switches to "Özel" / "Custom".
+const COMPRESS_PRESETS = {
+  light: { quality: 84, dpi: "300" },
+  balanced: { quality: 68, dpi: "200" },
+  strong: { quality: 46, dpi: "150" },
+};
+const compressFields = ["#compress-quality", "#compress-dpi", "#compress-gray", "#compress-lossless", "#compress-strip-metadata", "#compress-strip-extras"];
+
+function fillCompressFields() {
+  const preset = COMPRESS_PRESETS[state.settings.compressionLevel];
+  $("#compress-quality").value = preset.quality;
+  $("#compress-dpi").value = preset.dpi;
+  $("#compress-gray").checked = false;
+  $("#compress-lossless").checked = false;
+  $("#compress-strip-metadata").checked = false;
+  $("#compress-strip-extras").checked = false;
+}
+
+function syncCompressPanel() {
+  const custom = state.compressCustom;
+  $("#compress-preset-label").textContent = custom ? t("compress.custom") : t(`compress.${state.settings.compressionLevel}`);
+  $("#compress-quality-out").textContent = $("#compress-quality").value;
+  if (custom) {
+    document.querySelectorAll('[data-setting="compressionLevel"] [data-value]').forEach((button) => {
+      button.classList.remove("active");
+      button.setAttribute("aria-pressed", "false");
+    });
+  }
+  const lossless = $("#compress-lossless").checked;
+  ["#compress-quality", "#compress-dpi", "#compress-gray"].forEach((selector) => {
+    const input = $(selector);
+    input.disabled = lossless;
+    input.closest("label").classList.toggle("disabled", lossless);
+  });
+}
+
+compressFields.forEach((selector) => {
+  $(selector).addEventListener("input", () => {
+    state.compressCustom = true;
+    syncSettings();
+  });
+});
+fillCompressFields();
+
+/* ───────────── Crop pages ───────────── */
+const MM_TO_PT = 72 / 25.4;
+const CROP_MIN_MM = 10;
+const cropSideInputs = [...document.querySelectorAll("[data-crop-side]")];
+const cropGeometry = new Map(); // "docId:page" -> { width, height, rotate } (points, as displayed)
+const cropPending = new Set();
+let cropAuto = null; // { key, margins } answered by /api/crop/preview (points, displayed sides)
+let cropDetecting = false;
+
+function cropNumber(input, fallback = 0) {
+  const value = Number.parseFloat(String(input.value).replace(",", "."));
+  return Number.isFinite(value) ? Math.min(Math.max(value, 0), 200) : fallback;
+}
+
+function cropMargins() {
+  return Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [side, cropNumber($(`#crop-${side}`))]));
+}
+
+function cropPadding() {
+  return cropNumber($("#crop-padding"), 5);
+}
+
+function cropReady() {
+  return state.settings.cropMode === "auto" || Object.values(cropMargins()).some((value) => value > 0);
+}
+
+// The preview shows the first page of the chosen range ("all" or no number: page 1).
+function cropPage(meta) {
+  const first = $("#crop-pages").value.match(/\d+/);
+  const page = first ? Number(first[0]) : 1;
+  return Math.min(Math.max(page, 1), meta.pages || 1);
+}
+
+function cropDocument() {
+  const entry = state.files[0];
+  const meta = entry && state.metadata.get(entry.id);
+  return meta?.status === "ready" && meta.docId ? meta : null;
+}
+
+function syncCropPanel() {
+  document.querySelectorAll("[data-crop-only]").forEach((node) => {
+    node.hidden = node.dataset.cropOnly !== state.settings.cropMode;
+  });
+  renderCropPreview();
+  updateSubmitState();
+}
+
+async function loadCropGeometry(key, docId, page) {
+  if (cropPending.has(key)) return;
+  cropPending.add(key);
+  try {
+    const response = await api(`/api/documents/${encodeURIComponent(docId)}/pages/${page}/geometry`);
+    if (response.ok) cropGeometry.set(key, await response.json());
+  } catch { /* the overlay simply stays hidden */ }
+  cropPending.delete(key);
+  renderCropPreview();
+}
+
+function drawCropBox(geometry, margins, invalid) {
+  const box = $("#crop-box");
+  const width = geometry.width - margins.left - margins.right;
+  const height = geometry.height - margins.top - margins.bottom;
+  if (width <= 0 || height <= 0) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  box.style.left = `${(margins.left / geometry.width) * 100}%`;
+  box.style.top = `${(margins.top / geometry.height) * 100}%`;
+  box.style.width = `${(width / geometry.width) * 100}%`;
+  box.style.height = `${(height / geometry.height) * 100}%`;
+  box.classList.toggle("invalid", invalid);
+}
+
+function renderCropPreview() {
+  const figure = $("#crop-preview");
+  const meta = currentTool === "crop" ? cropDocument() : null;
+  figure.hidden = !meta;
+  if (!meta) return;
+  const page = cropPage(meta);
+  const key = `${meta.docId}:${page}`;
+  const image = $("#crop-image");
+  if (image.dataset.key !== key) {
+    image.dataset.key = key;
+    image.src = `/api/documents/${encodeURIComponent(meta.docId)}/pages/${page}/thumbnail?width=368`;
+  }
+  const caption = $("#crop-caption");
+  const geometry = cropGeometry.get(key);
+  $("#crop-box").hidden = true;
+  caption.textContent = t("crop.previewPage", { page });
+  if (!geometry) {
+    loadCropGeometry(key, meta.docId, page);
+    return;
+  }
+  image.style.aspectRatio = `${geometry.width} / ${geometry.height}`;
+  const minimum = CROP_MIN_MM * MM_TO_PT;
+  const tooSmall = (margins) => geometry.width - margins.left - margins.right < minimum
+    || geometry.height - margins.top - margins.bottom < minimum;
+  if (state.settings.cropMode === "margins") {
+    const margins = Object.fromEntries(Object.entries(cropMargins()).map(([side, value]) => [side, value * MM_TO_PT]));
+    drawCropBox(geometry, margins, tooSmall(margins));
+    if (tooSmall(margins)) caption.textContent = t("crop.tooSmall", { page });
+  } else if (cropDetecting) {
+    caption.textContent = t("crop.detecting");
+  } else if (cropAuto?.key === `${key}:${cropPadding()}`) {
+    if (!cropAuto.margins) {
+      caption.textContent = t("crop.blank", { page });
+    } else {
+      drawCropBox(geometry, cropAuto.margins, tooSmall(cropAuto.margins));
+      if (tooSmall(cropAuto.margins)) caption.textContent = t("crop.tooSmall", { page });
+    }
+  } else {
+    caption.textContent = t("crop.detectHint", { page });
+  }
+}
+
+cropSideInputs.forEach((input) => {
+  input.addEventListener("input", () => {
+    if ($("#crop-link").checked) cropSideInputs.forEach((other) => { if (other !== input) other.value = input.value; });
+    renderCropPreview();
+    updateSubmitState();
+  });
+});
+$("#crop-link").addEventListener("change", () => {
+  if ($("#crop-link").checked) cropSideInputs.forEach((input) => { input.value = $("#crop-top").value; });
+  renderCropPreview();
+  updateSubmitState();
+});
+["#crop-pages", "#crop-padding"].forEach((selector) => {
+  $(selector).addEventListener("input", renderCropPreview);
+});
+
+$("#crop-detect").addEventListener("click", async () => {
+  const meta = cropDocument();
+  if (!meta || busy || cropDetecting) return;
+  const page = cropPage(meta);
+  const padding = cropPadding();
+  const data = new FormData();
+  data.append("document_id", meta.docId);
+  data.append("page", String(page));
+  data.append("padding", String(padding));
+  cropDetecting = true;
+  $("#crop-detect").disabled = true;
+  renderCropPreview();
+  try {
+    const response = await api("/api/crop/preview", { method: "POST", body: data });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : t("error.generic"));
+    cropGeometry.set(`${meta.docId}:${page}`, { width: body.width, height: body.height, rotate: body.rotate });
+    cropAuto = { key: `${meta.docId}:${page}:${padding}`, margins: body.margins };
+  } catch (error) {
+    showRawMessage(error.message);
+  } finally {
+    cropDetecting = false;
+    $("#crop-detect").disabled = false;
+    renderCropPreview();
+  }
+});
+
+/* ───────────── Redact sensitive data ───────────── */
+// Coordinates are "displayed points": origin at the top left of the visible page (CropBox after
+// /Rotate), y pointing down - the same system as /api/documents/{id}/pages/{n}/geometry and the
+// thumbnails, so a box is simply (pixel / stage size) x (page size in points).
+const redact = {
+  docId: null,
+  matches: [], // from /api/redact/preview: { id, page, kind, text, preview, boxes }
+  kept: new Set(), // ids of matches that will be redacted
+  areas: [], // { id, page, x0, y0, x1, y1, scope: "page" | "pages" | "all", pages: [] }
+  page: 1,
+  nextId: 1,
+  finding: false,
+  geometry: new Map(), // "docId:page" -> { width, height, rotate }
+  pending: new Set(),
+  warnings: [],
+  truncated: false,
+  searched: false,
+};
+const REDACT_MIN_PX = 4;
+let redactDrag = null;
+
+function redactDocument() {
+  const entry = state.files[0];
+  const meta = entry && state.metadata.get(entry.id);
+  return meta?.status === "ready" && meta.docId ? meta : null;
+}
+
+function redactReady() {
+  return redact.kept.size > 0 || redact.areas.length > 0;
+}
+
+// Matches and areas belong to one document; a different file starts over.
+function syncRedactDocument(meta) {
+  const id = meta ? meta.docId : null;
+  if (redact.docId === id) return;
+  redact.docId = id;
+  redact.matches = [];
+  redact.kept = new Set();
+  redact.areas = [];
+  redact.page = 1;
+  redact.warnings = [];
+  redact.truncated = false;
+  redact.searched = false;
+  redact.geometry.clear();
+}
+
+function parsePageList(expression, total) {
+  const pages = new Set();
+  for (const part of expression.split(",").map((item) => item.trim()).filter(Boolean)) {
+    const match = part.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+    if (!match) return null;
+    const start = Number(match[1]);
+    const end = Number(match[2] || match[1]);
+    if (start < 1 || end < start || end > total) return null;
+    for (let page = start; page <= end; page += 1) pages.add(page);
+  }
+  return pages.size ? [...pages].sort((a, b) => a - b) : null;
+}
+
+function areaOnPage(area, page) {
+  if (area.scope === "all") return true;
+  if (area.scope === "pages") return area.pages.includes(page);
+  return area.page === page;
+}
+
+function areaScopeText(area) {
+  if (area.scope === "all") return t("redact.scopeAll");
+  if (area.scope === "pages") return t("redact.scopePages", { pages: compactPages(area.pages) });
+  return t("redact.scopePage", { page: area.page });
+}
+
+function compactPages(pages) {
+  const parts = [];
+  let start = pages[0];
+  let previous = pages[0];
+  for (let index = 1; index <= pages.length; index += 1) {
+    const page = pages[index];
+    if (page === previous + 1) {
+      previous = page;
+      continue;
+    }
+    parts.push(start === previous ? String(start) : `${start}-${previous}`);
+    start = page;
+    previous = page;
+  }
+  return parts.join(",");
+}
+
+function syncRedactPanel() {
+  document.querySelectorAll("[data-redact-only]").forEach((node) => {
+    node.hidden = node.dataset.redactOnly !== state.settings.redactMode;
+  });
+  renderRedact();
+  updateSubmitState();
+}
+
+async function loadRedactGeometry(key, docId, page) {
+  if (redact.pending.has(key)) return;
+  redact.pending.add(key);
+  try {
+    const response = await api(`/api/documents/${encodeURIComponent(docId)}/pages/${page}/geometry`);
+    if (response.ok) redact.geometry.set(key, await response.json());
+  } catch { /* the overlay simply stays hidden */ }
+  redact.pending.delete(key);
+  renderRedact();
+}
+
+function placeBox(node, geometry, rect) {
+  node.style.left = `${(rect.x0 / geometry.width) * 100}%`;
+  node.style.top = `${(rect.y0 / geometry.height) * 100}%`;
+  node.style.width = `${((rect.x1 - rect.x0) / geometry.width) * 100}%`;
+  node.style.height = `${((rect.y1 - rect.y0) / geometry.height) * 100}%`;
+}
+
+function renderRedact() {
+  const meta = currentTool === "redact" ? redactDocument() : null;
+  syncRedactDocument(meta);
+  const viewer = $("#redact-viewer");
+  viewer.hidden = !meta;
+  if (!meta) {
+    renderRedactLists();
+    return;
+  }
+  const total = meta.pages || 1;
+  redact.page = Math.min(Math.max(redact.page, 1), total);
+  const pageInput = $("#redact-page");
+  if (document.activeElement !== pageInput) pageInput.value = String(redact.page);
+  pageInput.max = String(total);
+  $("#redact-page-total").textContent = `/ ${total}`;
+  $("#redact-prev").disabled = redact.page <= 1;
+  $("#redact-next").disabled = redact.page >= total;
+
+  const key = `${meta.docId}:${redact.page}`;
+  const image = $("#redact-image");
+  if (image.dataset.key !== key) {
+    image.dataset.key = key;
+    image.src = `/api/documents/${encodeURIComponent(meta.docId)}/pages/${redact.page}/thumbnail?width=480`;
+  }
+  const layer = $("#redact-layer");
+  layer.replaceChildren();
+  const geometry = redact.geometry.get(key);
+  const matchesHere = redact.matches.filter((match) => match.page === redact.page);
+  const areasHere = redact.areas.filter((area) => areaOnPage(area, redact.page));
+  $("#redact-caption").textContent = state.settings.redactMode === "search" && matchesHere.length
+    ? t("redact.captionSearch", { page: redact.page })
+    : t("redact.caption", { page: redact.page, matches: matchesHere.length, areas: areasHere.length });
+  $("#redact-stage").classList.toggle("drawing", state.settings.redactMode === "areas");
+  if (!geometry) {
+    loadRedactGeometry(key, meta.docId, redact.page);
+    renderRedactLists();
+    return;
+  }
+  image.style.aspectRatio = `${geometry.width} / ${geometry.height}`;
+  matchesHere.forEach((match) => {
+    match.boxes.forEach((box) => {
+      const node = el("button", `redact-box${redact.kept.has(match.id) ? "" : " off"}`);
+      node.type = "button";
+      node.title = match.preview;
+      node.setAttribute("aria-pressed", String(redact.kept.has(match.id)));
+      node.setAttribute("aria-label", `${t("redact.matchPage", { page: match.page })}: ${match.preview}`);
+      placeBox(node, geometry, box);
+      node.addEventListener("click", () => toggleMatch(match.id));
+      layer.append(node);
+    });
+  });
+  areasHere.forEach((area) => {
+    const node = el("div", "redact-area");
+    placeBox(node, geometry, area);
+    layer.append(node);
+  });
+  renderRedactLists();
+}
+
+function toggleMatch(id, on) {
+  const next = on === undefined ? !redact.kept.has(id) : on;
+  if (next) redact.kept.add(id);
+  else redact.kept.delete(id);
+  renderRedact();
+  updateSubmitState();
+}
+
+function redactSummaryText() {
+  if (!redact.searched) return "";
+  if (!redact.matches.length) return t("redact.none");
+  let text = t("redact.summary", { count: redact.matches.length, selected: redact.kept.size });
+  if (redact.truncated) text += t("redact.truncated", { max: redact.matches.length });
+  return text;
+}
+
+function renderRedactLists() {
+  $("#redact-summary").textContent = redact.finding ? t("redact.finding") : redactSummaryText();
+  const results = $("#redact-results");
+  results.hidden = !redact.matches.length;
+  $("#redact-bulk").hidden = !redact.matches.length;
+  results.replaceChildren();
+  redact.matches.forEach((match) => {
+    const item = el("li", "redact-item");
+    const label = el("label", "check-row");
+    const box = el("input");
+    box.type = "checkbox";
+    box.checked = redact.kept.has(match.id);
+    box.addEventListener("change", () => toggleMatch(match.id, box.checked));
+    const text = el("span", "redact-item-text");
+    text.append(el("b", "", match.preview), el("small", "", `${t("redact.matchPage", { page: match.page })} · ${t(`redact.kind.${match.kind}`)}`));
+    label.append(box, text);
+    const show = iconButton("open", t("redact.matchPage", { page: match.page }), () => {
+      redact.page = match.page;
+      renderRedact();
+    });
+    item.append(label, show);
+    results.append(item);
+  });
+  if (redact.warnings.length) {
+    const pages = redact.warnings.map((warning) => warning.page).join(", ");
+    const warning = el("li", "redact-warn", t("redact.unlocated", { pages }));
+    results.hidden = false;
+    results.append(warning);
+  }
+  const areas = $("#redact-areas");
+  areas.hidden = !redact.areas.length;
+  areas.replaceChildren();
+  redact.areas.forEach((area, index) => {
+    const item = el("li", "redact-item");
+    const text = el("span", "redact-item-text");
+    text.append(el("b", "", t("redact.areaItem", { n: index + 1, scope: areaScopeText(area) })));
+    const jump = iconButton("open", t("redact.matchPage", { page: area.page }), () => {
+      redact.page = area.page;
+      renderRedact();
+    });
+    const remove = iconButton("x", t("redact.remove"), () => {
+      redact.areas = redact.areas.filter((other) => other.id !== area.id);
+      renderRedact();
+      updateSubmitState();
+    }, false, "danger");
+    item.append(text, jump, remove);
+    areas.append(item);
+  });
+}
+
+function redactPreset() {
+  return [...document.querySelectorAll("[data-redact-preset]:checked")].map((box) => box.dataset.redactPreset);
+}
+
+async function findRedactMatches() {
+  const meta = redactDocument();
+  if (!meta || busy || redact.finding) return;
+  const terms = $("#redact-terms").value;
+  const presets = redactPreset();
+  if (!terms.trim() && !presets.length) {
+    showRawMessage(t("redact.errSearch"));
+    return;
+  }
+  const data = new FormData();
+  data.append("document_id", meta.docId);
+  data.append("terms", terms);
+  data.append("presets", presets.join(","));
+  data.append("case_insensitive", String($("#redact-case").checked));
+  data.append("whole_word", String($("#redact-word").checked));
+  data.append("regex", String($("#redact-regex").checked));
+  data.append("pages", $("#redact-pages").value.trim() || "all");
+  hideMessage();
+  redact.finding = true;
+  $("#redact-find").disabled = true;
+  renderRedactLists();
+  try {
+    const response = await api("/api/redact/preview", { method: "POST", body: data });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : t("error.generic"));
+    if (redact.docId !== meta.docId) return; // another file was chosen meanwhile
+    redact.matches = body.matches;
+    redact.kept = new Set(body.matches.map((match) => match.id));
+    redact.warnings = body.warnings || [];
+    redact.truncated = Boolean(body.truncated);
+    redact.searched = true;
+    const first = body.matches[0];
+    if (first) redact.page = first.page;
+  } catch (error) {
+    showRawMessage(error.message);
+  } finally {
+    redact.finding = false;
+    $("#redact-find").disabled = false;
+    renderRedact();
+    updateSubmitState();
+  }
+}
+
+$("#redact-find").addEventListener("click", findRedactMatches);
+$("#redact-all-on").addEventListener("click", () => {
+  redact.kept = new Set(redact.matches.map((match) => match.id));
+  renderRedact();
+  updateSubmitState();
+});
+$("#redact-all-off").addEventListener("click", () => {
+  redact.kept = new Set();
+  renderRedact();
+  updateSubmitState();
+});
+$("#redact-prev").addEventListener("click", () => { redact.page -= 1; renderRedact(); });
+$("#redact-next").addEventListener("click", () => { redact.page += 1; renderRedact(); });
+$("#redact-page").addEventListener("input", () => {
+  const value = Number.parseInt($("#redact-page").value, 10);
+  if (Number.isFinite(value)) {
+    redact.page = value;
+    renderRedact();
+  }
+});
+$("#redact-page").addEventListener("blur", () => { $("#redact-page").value = String(redact.page); });
+$("#redact-image").addEventListener("load", renderRedact);
+[$("#redact-terms"), $("#redact-regex"), $("#redact-case"), $("#redact-word"), ...document.querySelectorAll("[data-redact-preset]")]
+  .forEach((node) => node.addEventListener("input", () => { updateSubmitState(); }));
+$("#redact-terms").addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+    event.preventDefault();
+    findRedactMatches();
+  }
+});
+
+// Drawing areas: drag on the page image (mode "Alan seç").
+function stagePoint(event, stage, geometry) {
+  const bounds = stage.getBoundingClientRect();
+  const fx = Math.min(Math.max((event.clientX - bounds.left) / bounds.width, 0), 1);
+  const fy = Math.min(Math.max((event.clientY - bounds.top) / bounds.height, 0), 1);
+  return { x: fx * geometry.width, y: fy * geometry.height, px: fx * bounds.width, py: fy * bounds.height };
+}
+
+function currentRedactGeometry() {
+  const meta = redactDocument();
+  return meta ? redact.geometry.get(`${meta.docId}:${redact.page}`) : null;
+}
+
+const redactStage = $("#redact-stage");
+redactStage.addEventListener("pointerdown", (event) => {
+  if (state.settings.redactMode !== "areas" || event.button > 0) return;
+  const geometry = currentRedactGeometry();
+  if (!geometry) return;
+  event.preventDefault();
+  redactStage.setPointerCapture(event.pointerId);
+  const start = stagePoint(event, redactStage, geometry);
+  const node = el("div", "redact-area drawing-now");
+  $("#redact-layer").append(node);
+  redactDrag = { start, node, geometry, id: event.pointerId };
+});
+redactStage.addEventListener("pointermove", (event) => {
+  if (!redactDrag || event.pointerId !== redactDrag.id) return;
+  const now = stagePoint(event, redactStage, redactDrag.geometry);
+  const rect = { x0: Math.min(redactDrag.start.x, now.x), y0: Math.min(redactDrag.start.y, now.y), x1: Math.max(redactDrag.start.x, now.x), y1: Math.max(redactDrag.start.y, now.y) };
+  placeBox(redactDrag.node, redactDrag.geometry, rect);
+});
+function finishRedactDrag(event, cancel) {
+  if (!redactDrag || event.pointerId !== redactDrag.id) return;
+  const { start, geometry, node } = redactDrag;
+  redactDrag = null;
+  node.remove();
+  if (cancel) return;
+  const now = stagePoint(event, redactStage, geometry);
+  if (Math.abs(now.px - start.px) < REDACT_MIN_PX || Math.abs(now.py - start.py) < REDACT_MIN_PX) return;
+  const meta = redactDocument();
+  const total = meta?.pages || 1;
+  const area = {
+    id: redact.nextId++,
+    page: redact.page,
+    x0: Math.min(start.x, now.x), y0: Math.min(start.y, now.y),
+    x1: Math.max(start.x, now.x), y1: Math.max(start.y, now.y),
+    scope: "page",
+    pages: [],
+  };
+  const expression = $("#redact-area-pages").value.trim();
+  if ($("#redact-all-pages").checked) {
+    area.scope = "all";
+  } else if (expression) {
+    const pages = /^(all|tümü|tumu)$/i.test(expression) ? null : parsePageList(expression, total);
+    if (/^(all|tümü|tumu)$/i.test(expression)) area.scope = "all";
+    else if (!pages) {
+      showRawMessage(t("redact.errPages"));
+      return;
+    } else {
+      area.scope = "pages";
+      area.pages = pages;
+    }
+  }
+  hideMessage();
+  redact.areas.push(area);
+  renderRedact();
+  updateSubmitState();
+}
+redactStage.addEventListener("pointerup", (event) => finishRedactDrag(event, false));
+redactStage.addEventListener("pointercancel", (event) => finishRedactDrag(event, true));
+
+function redactBoxes() {
+  const round = (value) => Math.round(value * 100) / 100;
+  const boxes = [];
+  redact.matches.filter((match) => redact.kept.has(match.id)).forEach((match) => {
+    match.boxes.forEach((box) => boxes.push([match.page, round(box.x0), round(box.y0), round(box.x1), round(box.y1)]));
+  });
+  redact.areas.forEach((area) => {
+    const rect = [round(area.x0), round(area.y0), round(area.x1), round(area.y1)];
+    if (area.scope === "all") boxes.push(["all", ...rect]);
+    else if (area.scope === "pages") area.pages.forEach((page) => boxes.push([page, ...rect]));
+    else boxes.push([area.page, ...rect]);
+  });
+  return boxes;
+}
+
+function redactTerms() {
+  return redact.matches
+    .filter((match) => redact.kept.has(match.id))
+    .map((match) => ({ page: match.page, text: match.text }));
+}
+
+function redactDetail(response) {
+  let report = null;
+  try { report = JSON.parse(response.headers.get("x-pavrelio-redact") || ""); } catch { /* no report */ }
+  if (!report) return "";
+  const detail = t("redact.result", {
+    pages: report.pages, text: report.text_items, images: (report.images || 0) + (report.images_dropped || 0), annotations: report.annotations,
+  });
+  return report.fallbacks ? detail + t("redact.resultFallback", { fallbacks: report.fallbacks }) : detail;
+}
+
 /* ───────────── Split ───────────── */
 document.querySelectorAll("[data-split-mode]").forEach((button) => {
   button.addEventListener("click", () => setSplitMode(button.dataset.splitMode));
@@ -939,6 +1618,103 @@ function renderOcrStatus() {
 }
 $("#ocr-recheck").addEventListener("click", () => loadOcrStatus(true));
 
+/* ───────────── Office → PDF (LibreOffice) ───────────── */
+const OFFICE_INSTALL = {
+  win: "winget install TheDocumentFoundation.LibreOffice",
+  mac: "brew install --cask libreoffice",
+  linux: "sudo apt install libreoffice\nflatpak install flathub org.libreoffice.LibreOffice",
+};
+
+function platformKey() {
+  return isMac ? "mac" : /Win/.test(navigator.platform || navigator.userAgent) ? "win" : "linux";
+}
+
+async function loadOfficeStatus(refresh = false) {
+  if (officeInfo && !refresh) return renderOfficeStatus();
+  $("#office-status").hidden = false;
+  $("#office-status p").textContent = t("office.checking");
+  $("#office-missing").hidden = true;
+  try {
+    officeInfo = await (await api(`/api/office/status${refresh ? "?refresh=true" : ""}`)).json();
+  } catch {
+    officeInfo = { available: false, version: null, path: null, source: null };
+  }
+  renderOfficeStatus();
+}
+
+function officeFoundText() {
+  const key = officeInfo.version ? "office.found" : "office.foundNoVersion";
+  return t(key, { version: officeInfo.version || "", path: officeInfo.path || "" });
+}
+
+function renderOfficeStatus() {
+  if (!officeInfo) return;
+  const available = officeInfo.available;
+  $("#office-status").hidden = !available;
+  $("#office-status p").textContent = available ? officeFoundText() : "";
+  $("#office-missing").hidden = available;
+  $("#office-options").hidden = !available;
+  $("#office-install").textContent = OFFICE_INSTALL[platformKey()];
+  $("#office-install").style.whiteSpace = "pre";
+  renderOfficeSetting();
+  updateSubmitState();
+}
+$("#office-recheck").addEventListener("click", () => loadOfficeStatus(true));
+$("#office-open-settings").addEventListener("click", () => openSettings("#settings-external-group"));
+
+// The Settings dialog row: where LibreOffice was found and the path the user chose.
+let officeSettingError = null;
+
+function renderOfficeSetting() {
+  const status = $("#office-setting-status");
+  status.classList.toggle("ok", Boolean(officeInfo?.available) && !officeSettingError);
+  status.classList.toggle("warn", Boolean(officeSettingError) || officeInfo?.available === false);
+  if (officeSettingError) status.textContent = officeSettingError;
+  else if (!officeInfo) status.textContent = t("office.checking");
+  else if (!officeInfo.available) status.textContent = t("office.notFound");
+  else status.textContent = `${officeFoundText()}${officeInfo.source ? ` · ${t(`office.source.${officeInfo.source}`)}` : ""}`;
+  const input = $("#office-path");
+  if (document.activeElement !== input && officeInfo && "configured_path" in officeInfo) input.value = officeInfo.configured_path || "";
+}
+
+async function loadOfficeSetting() {
+  try {
+    officeInfo = await (await api("/api/settings/office")).json();
+  } catch { /* keep what we have */ }
+  officeSettingError = null;
+  renderOfficeStatus();
+}
+
+async function saveOfficePath(path) {
+  const buttons = [$("#office-save"), $("#office-auto")];
+  buttons.forEach((button) => { button.disabled = true; });
+  const data = new FormData();
+  data.append("path", path);
+  try {
+    const response = await api("/api/settings/office", { method: "POST", body: data });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : t("error.generic"));
+    officeInfo = body;
+    officeSettingError = null;
+    $("#office-path").value = body.configured_path || "";
+  } catch (error) {
+    officeSettingError = error.message; // nothing was saved
+  }
+  buttons.forEach((button) => { button.disabled = false; });
+  renderOfficeStatus();
+}
+$("#office-save").addEventListener("click", () => saveOfficePath($("#office-path").value.trim()));
+$("#office-auto").addEventListener("click", () => {
+  $("#office-path").value = "";
+  saveOfficePath("");
+});
+$("#office-path").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    saveOfficePath($("#office-path").value.trim());
+  }
+});
+
 /* ───────────── Summary & submit ───────────── */
 function updateSummary() {
   if (!state.files.length) {
@@ -961,7 +1737,11 @@ function updateSubmitState() {
   if (enabled && currentTool === "organize") enabled = state.outputPages.length > 0;
   if (enabled && currentTool === "stamp") enabled = stampReady();
   if (enabled && currentTool === "protect") enabled = protectReady();
+  if (enabled && currentTool === "office") enabled = Boolean(officeInfo?.available);
+  if (enabled && currentTool === "crop") enabled = cropReady();
+  if (enabled && currentTool === "redact") enabled = redactReady();
   if (enabled && currentTool === "ocr") enabled = Boolean(ocrInfo?.available && state.ocrLanguages.size);
+  enabled = syncBatch(enabled);
   submit.disabled = !enabled;
 }
 
@@ -989,6 +1769,32 @@ function buildRequest() {
       break;
     case "compress":
       data.append("level", s.compressionLevel);
+      if (state.compressCustom) {
+        // Advanced fields are only sent once the user left the presets ("Özel").
+        data.append("quality", $("#compress-quality").value);
+        data.append("dpi", $("#compress-dpi").value);
+        data.append("grayscale", String($("#compress-gray").checked));
+        data.append("lossless", String($("#compress-lossless").checked));
+        data.append("strip_metadata", String($("#compress-strip-metadata").checked));
+        data.append("strip_extras", String($("#compress-strip-extras").checked));
+      }
+      break;
+    case "crop": {
+      const margins = cropMargins();
+      data.append("mode", s.cropMode);
+      Object.entries(margins).forEach(([side, value]) => data.append(side, String(value)));
+      data.append("padding", String(cropPadding()));
+      data.append("pages", $("#crop-pages").value.trim() || "all");
+      data.append("permanent", String($("#crop-permanent").checked));
+      break;
+    }
+    case "redact":
+      if (!redactReady()) throw new Error(t("redact.errNothing"));
+      data.append("boxes", JSON.stringify(redactBoxes()));
+      data.append("terms", JSON.stringify(redactTerms()));
+      data.append("fill", s.redactFill);
+      data.append("label", String($("#redact-label").checked));
+      data.append("strip_metadata", String($("#redact-strip").checked));
       break;
     case "stamp": {
       if (!stampReady()) throw new Error(t("stamp.errNothing"));
@@ -1035,6 +1841,9 @@ function buildRequest() {
       data.append("orientation", s.orientation);
       data.append("margin", s.margin);
       break;
+    case "office":
+      data.append("merge", String($("#office-merge").checked));
+      break;
     case "ocr":
       if (!state.ocrLanguages.size) throw new Error(t("ocr.errLanguage"));
       data.append("languages", [...state.ocrLanguages].join("+"));
@@ -1072,15 +1881,37 @@ function repairDetail(response) {
   return t("repair.fixed", { pages: report.pages, count: report.warning_count });
 }
 
+function compressBreakdown(response) {
+  let report = null;
+  try { report = JSON.parse(response.headers.get("x-pavrelio-compress") || ""); } catch { /* no report */ }
+  if (!report || report.unchanged) return "";
+  const images = report.images || {};
+  const parts = [];
+  const sizes = { images: formatBytes(images.saved_bytes || 0), structure: formatBytes(report.structure_saved_bytes || 0) };
+  if (report.lossless) parts.push(t("compress.breakdownLossless", sizes));
+  else parts.push(t("compress.breakdown", { recompressed: images.recompressed || 0, downsampled: images.downsampled || 0, skipped: images.skipped || 0, ...sizes }));
+  if (report.merged_streams) parts.push(t("compress.merged", { count: report.merged_streams }));
+  return parts.join(" · ");
+}
+
+function cropDetail(response) {
+  let report = null;
+  try { report = JSON.parse(response.headers.get("x-pavrelio-crop") || ""); } catch { /* no report */ }
+  if (!report) return "";
+  return t(report.skipped ? "crop.resultSkipped" : "crop.result", report);
+}
+
 function resultDetail(response) {
   if (currentTool === "compress") {
     const saved = Number(response.headers.get("x-saved-percent") || 0);
     const before = Number(response.headers.get("x-original-size") || 0);
     const after = Number(response.headers.get("x-output-size") || 0);
     return saved > 0
-      ? t("compress.saved", { percent: saved, before: formatBytes(before), after: formatBytes(after) })
+      ? [t("compress.saved", { percent: saved, before: formatBytes(before), after: formatBytes(after) }), compressBreakdown(response)].filter(Boolean).join(" · ")
       : t("compress.already");
   }
+  if (currentTool === "crop") return cropDetail(response);
+  if (currentTool === "redact") return redactDetail(response);
   if (currentTool === "repair") return repairDetail(response);
   if (currentTool === "ocr") {
     const recognised = Number(response.headers.get("x-pages-recognised") || 0);
@@ -1093,6 +1924,10 @@ function resultDetail(response) {
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (submit.disabled || busy) return;
+  if (currentTool === "batch") {
+    startBatch();
+    return;
+  }
   let data;
   try {
     data = buildRequest();
@@ -1238,6 +2073,7 @@ function applyLanguage() {
   if (settingsDialog.open) renderUpdateStatus();
   if (currentTool === "metadata") fillMetadataForm();
   renderOcrStatus();
+  renderOfficeStatus();
   renderAll();
 }
 document.querySelectorAll("[data-lang-choice]").forEach((button) => {
@@ -1297,12 +2133,17 @@ $("#update-check-now").addEventListener("click", async () => {
   button.disabled = false;
 });
 
-function openSettings() {
+function openSettings(sectionSelector) {
   if (aboutDialog.open) aboutDialog.close();
   renderUpdateStatus();
   settingsDialog.showModal();
+  loadOfficeSetting();
+  if (typeof sectionSelector === "string") {
+    $(sectionSelector)?.scrollIntoView({ block: "start" });
+    $("#office-path").focus({ preventScroll: true });
+  }
 }
-$("#settings-open").addEventListener("click", openSettings);
+$("#settings-open").addEventListener("click", () => openSettings());
 $("#settings-close").addEventListener("click", () => settingsDialog.close());
 settingsDialog.addEventListener("click", (event) => {
   if (event.target === settingsDialog) settingsDialog.close(); // click on the backdrop
@@ -1384,6 +2225,361 @@ document.addEventListener("click", (event) => {
   event.preventDefault();
   desktop.open_external(link.href);
 });
+
+/* ───────────── Batch processing ───────────── */
+// One operation applied to many files in a background job on the server (state: see batchState near the top). The options reuse the
+// option sections of the single-file tools (visibleTools); the job is polled every 700 ms and keeps
+// running while another tool is open (the sidebar badge shows its progress).
+state.settings.batchRotate = "90";
+
+function toolConfig(tool) {
+  if (tool === "batch" && batchState.op === "office") return { ...configs.batch, kind: "office" };
+  return configs[tool];
+}
+
+// The option sections shown for a tool; batch shows its own plus those of the chosen operation.
+function visibleTools(tool) {
+  if (tool !== "batch") return [tool];
+  const op = batchState.op;
+  return ["batch", op === "rotate" ? "batch-rotate" : op, `batch-${op}`];
+}
+
+function applySectionVisibility(tool = currentTool) {
+  const shown = visibleTools(tool);
+  document.querySelectorAll("[data-tools]").forEach((section) => {
+    section.hidden = !section.dataset.tools.split(" ").some((name) => shown.includes(name));
+  });
+}
+
+function batchRunning() {
+  const status = batchState.status;
+  return batchState.starting || Boolean(status && !BATCH_FINAL.has(status.state));
+}
+
+function batchAccept() {
+  return toolConfig("batch").kind === "office" ? OFFICE_ACCEPT : "application/pdf,.pdf";
+}
+
+function onBatchSelected() {
+  batchState.unseenDone = false;
+  batchOpSelect.value = batchState.op;
+  onBatchOperation(false);
+}
+
+// Called when the operation changes (or the tool is opened): fit the file kind and extra panels.
+function onBatchOperation(changed = true) {
+  if (changed && state.files.length && fileInput.accept !== batchAccept()) clearFiles(false);
+  fileInput.accept = batchAccept();
+  applySectionVisibility("batch");
+  if (batchState.op === "ocr") loadOcrStatus();
+  if (batchState.op === "office") loadOfficeStatus();
+  if (batchState.op === "metadata") fillMetadataForm(); // no first file here: clears the fields
+  hideMessage();
+  renderAll();
+}
+batchOpSelect.addEventListener("change", () => {
+  batchState.op = batchOpSelect.value;
+  onBatchOperation(true);
+});
+
+// Whether the Start button may be used; also redraws the progress panel (called from updateSubmitState).
+function syncBatch(enabled) {
+  renderBatch();
+  if (currentTool !== "batch") return enabled;
+  let ready = enabled && !batchRunning();
+  if (ready) {
+    switch (batchState.op) {
+      case "stamp": ready = stampReady(); break;
+      case "protect": ready = protectReady(); break;
+      case "crop": ready = cropReady(); break;
+      case "office": ready = Boolean(officeInfo?.available); break;
+      case "ocr": ready = Boolean(ocrInfo?.available && state.ocrLanguages.size); break;
+      case "metadata": ready = metaFields.some((field) => $(`#meta-${field}`).value.trim()); break;
+      default: break;
+    }
+  }
+  return ready;
+}
+
+// The options of the chosen operation, with the field names of the single-file endpoints.
+function batchOptions() {
+  const s = state.settings;
+  switch (batchState.op) {
+    case "compress": {
+      const options = { level: s.compressionLevel };
+      if (state.compressCustom) {
+        Object.assign(options, {
+          quality: Number($("#compress-quality").value),
+          dpi: $("#compress-dpi").value,
+          grayscale: $("#compress-gray").checked,
+          lossless: $("#compress-lossless").checked,
+          strip_metadata: $("#compress-strip-metadata").checked,
+          strip_extras: $("#compress-strip-extras").checked,
+        });
+      }
+      return options;
+    }
+    case "protect":
+      if (!protectReady()) throw new Error(t("protect.errPassword"));
+      return {
+        user_password: $("#protect-user").value,
+        owner_password: $("#protect-owner").value,
+        allow_print: $("#protect-print").checked,
+        allow_copy: $("#protect-copy").checked,
+        allow_modify: $("#protect-modify").checked,
+      };
+    case "unlock":
+      return { password: $("#unlock-password").value };
+    case "crop":
+      return {
+        mode: s.cropMode,
+        ...cropMargins(),
+        padding: cropPadding(),
+        pages: $("#crop-pages").value.trim() || "all",
+        permanent: $("#crop-permanent").checked,
+      };
+    case "stamp":
+      if (!stampReady()) throw new Error(t("stamp.errNothing"));
+      return {
+        page_numbers: $("#stamp-numbers").checked,
+        position: $("#stamp-position").value,
+        number_format: $("#stamp-format").value,
+        start_number: Number($("#stamp-start").value || 1),
+        font_size: Number($("#stamp-size").value || 11),
+        skip_first: $("#stamp-skip-first").checked,
+        watermark: $("#stamp-watermark").checked ? $("#watermark-text").value : "",
+        watermark_color: $("#watermark-color").value,
+        watermark_opacity: Number($("#watermark-opacity").value) / 100,
+        watermark_size: Number($("#watermark-size").value),
+        watermark_angle: Number($("#watermark-angle").value),
+        pages: $("#stamp-pages").value.trim() || "all",
+      };
+    case "metadata":
+      return Object.fromEntries(metaFields.map((field) => [field, $(`#meta-${field}`).value]));
+    case "rotate":
+      return { angle: Number(s.batchRotate) };
+    case "images":
+      return { format: s.imageFormat, dpi: Number(s.imageDpi), pages: $("#image-pages").value.trim() || "all" };
+    case "extract":
+      return {
+        mode: s.extractMode,
+        layout: s.extractMode === "text" && $("#extract-layout").checked,
+        pages: $("#extract-pages").value.trim() || "all",
+      };
+    case "ocr":
+      if (!state.ocrLanguages.size) throw new Error(t("ocr.errLanguage"));
+      return { languages: [...state.ocrLanguages].join("+"), mode: s.ocrMode };
+    default:
+      return {};
+  }
+}
+
+async function startBatch() {
+  let options;
+  try {
+    options = batchOptions();
+  } catch (error) {
+    showRawMessage(error.message);
+    return;
+  }
+  hideMessage();
+  hideResult();
+  if (batchState.jobId) await forgetBatchJob();
+  const data = new FormData();
+  state.files.forEach((entry) => data.append("files", entry.file));
+  data.append("operation", batchState.op);
+  data.append("options", JSON.stringify(options));
+  batchState.starting = true;
+  batchState.status = null;
+  setBusy(true);
+  renderBatch();
+  try {
+    const response = await api("/api/batch", { method: "POST", body: data });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : t("batch.errStart"));
+    batchState.jobId = body.job_id;
+    batchState.cancelling = false;
+    clearPasswords();
+    clearFiles(false); // the files now live on the server, in the job
+    startBatchPolling();
+  } catch (error) {
+    showRawMessage(error.message || t("batch.errStart"));
+  } finally {
+    batchState.starting = false;
+    setBusy(false);
+    renderAll();
+  }
+}
+
+function startBatchPolling() {
+  stopBatchPolling();
+  pollBatch();
+  batchState.timer = window.setInterval(pollBatch, 700);
+}
+
+function stopBatchPolling() {
+  if (batchState.timer) window.clearInterval(batchState.timer);
+  batchState.timer = null;
+}
+
+async function pollBatch() {
+  const id = batchState.jobId;
+  if (!id || batchState.polling) return;
+  batchState.polling = true;
+  try {
+    const response = await api(`/api/batch/${encodeURIComponent(id)}`);
+    if (id !== batchState.jobId) return;
+    if (response.status === 404) {
+      batchState.status = { state: "lost", total: 0, done: 0, failed: 0, items: [] };
+    } else if (response.ok) {
+      batchState.status = await response.json();
+    } else {
+      return; // a hiccup: try again on the next tick
+    }
+    if (BATCH_FINAL.has(batchState.status.state)) {
+      stopBatchPolling();
+      batchState.cancelling = false;
+      if (currentTool !== "batch") batchState.unseenDone = true;
+    }
+    renderBatch();
+    updateSubmitState();
+  } catch {
+    /* offline for a moment: keep polling */
+  } finally {
+    batchState.polling = false;
+  }
+}
+
+async function forgetBatchJob() {
+  const id = batchState.jobId;
+  stopBatchPolling();
+  batchState.jobId = null;
+  batchState.status = null;
+  batchState.cancelling = false;
+  batchState.unseenDone = false;
+  if (id) await api(`/api/batch/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
+  renderBatch();
+  updateSubmitState();
+}
+
+$("#batch-cancel").addEventListener("click", async () => {
+  if (!batchState.jobId || batchState.cancelling) return;
+  batchState.cancelling = true;
+  renderBatch();
+  await api(`/api/batch/${encodeURIComponent(batchState.jobId)}/cancel`, { method: "POST" }).catch(() => {});
+  pollBatch();
+});
+$("#batch-dismiss").addEventListener("click", () => { hideResult(); forgetBatchJob(); });
+$("#batch-save").addEventListener("click", async () => {
+  const id = batchState.jobId;
+  if (!id) return;
+  hideMessage();
+  try {
+    const response = await api(`/api/batch/${encodeURIComponent(id)}/result`);
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(typeof body.detail === "string" ? body.detail : t("error.generic"));
+    }
+    const filename = filenameFrom(response);
+    const resultId = response.headers.get("x-result-id");
+    const detail = batchSummary(batchState.status);
+    if (desktopApi() && resultId) {
+      if (response.body) await response.body.cancel();
+      else await response.arrayBuffer();
+      showResult({ filename, detail, resultId });
+      await saveDesktopResult(resultId, filename, detail);
+    } else {
+      downloadBlob(await response.blob(), filename);
+      showResult({ filename, detail: [detail, t("result.downloading")].filter(Boolean).join(" · ") });
+    }
+  } catch (error) {
+    showRawMessage(error.message);
+  }
+});
+
+function batchSummary(status) {
+  if (!status) return "";
+  const failed = status.failed || 0;
+  const ok = (status.done || 0) - failed;
+  const skipped = (status.items || []).filter((item) => item.state === "cancelled" || item.state === "queued").length;
+  return t("batch.summary", { ok, failed }) + (skipped ? t("batch.summarySkipped", { skipped }) : "");
+}
+
+function batchItemNote(item) {
+  if (item.state === "failed") return item.error || t("error.generic");
+  if (item.state === "done") return [item.output_name, item.size ? formatBytes(item.size) : ""].filter(Boolean).join(" · ");
+  return t(`batch.file.${item.state}`);
+}
+
+function renderBatchItems(items) {
+  const list = $("#batch-items");
+  if (list.children.length !== items.length) {
+    list.replaceChildren(...items.map(() => {
+      const row = el("li", "batch-item");
+      row.append(el("span", "batch-icon"), el("b"), el("small"));
+      return row;
+    }));
+  }
+  items.forEach((item, index) => {
+    const row = list.children[index];
+    const [iconNode, name, note] = row.children;
+    if (row.dataset.state !== item.state) {
+      row.dataset.state = item.state;
+      const glyph = { done: "check", failed: "alert", cancelled: "x" }[item.state];
+      iconNode.replaceChildren(...(glyph ? [icon(glyph)] : []));
+    }
+    if (name.textContent !== item.name) { name.textContent = item.name; name.title = item.name; }
+    const text = batchItemNote(item);
+    if (note.textContent !== text) { note.textContent = text; note.title = text; }
+  });
+}
+
+function renderBatch() {
+  const status = batchState.status;
+  const visible = currentTool === "batch" && (batchState.starting || Boolean(status));
+  batchPanel.hidden = !visible;
+  document.querySelectorAll("[data-no-batch]").forEach((node) => { node.hidden = currentTool === "batch"; });
+  updateBatchBadge();
+  if (!visible) return;
+  const phase = status ? status.state : "uploading";
+  batchPanel.dataset.state = phase;
+  const total = status?.total || 0;
+  const done = status?.done || 0;
+  const active = phase === "queued" || phase === "running";
+  let title = phase === "uploading" ? t("batch.uploading") : phase === "lost" ? t("batch.lost") : t(`batch.status.${phase}`);
+  if (phase === "running" || (BATCH_FINAL.has(phase) && total)) title += ` · ${t("batch.progress", { done, total })}`;
+  $("#batch-state").textContent = title;
+  let detail = "";
+  if (phase === "running" && status.current) detail = t("batch.current", { name: status.current });
+  else if (phase === "queued") detail = t("batch.position", { position: Math.max(0, (status.position || 1) - 1) });
+  else if (status && BATCH_FINAL.has(phase) && phase !== "lost") detail = [batchSummary(status), status.error].filter(Boolean).join(" · ");
+  $("#batch-detail").textContent = detail;
+  $("#batch-detail").title = detail;
+  const percent = total ? Math.round((done / total) * 100) : 0;
+  $("#batch-bar-fill").style.width = `${percent}%`;
+  $("#batch-bar").setAttribute("aria-valuenow", String(percent));
+  $("#batch-cancel").hidden = !active;
+  $("#batch-cancel").disabled = batchState.cancelling;
+  $("#batch-cancel-label").textContent = t(batchState.cancelling ? "batch.cancelling" : "batch.cancel");
+  $("#batch-save").hidden = !(phase === "done" || phase === "cancelled");
+  $("#batch-dismiss").hidden = !BATCH_FINAL.has(phase);
+  renderBatchItems(status?.items || []);
+}
+
+// Sidebar badge: "12/40" while running, a check mark once a job ended behind the user's back.
+function updateBatchBadge() {
+  const status = batchState.status;
+  let text = "";
+  let done = false;
+  if (batchRunning() && status) text = `${status.done}/${status.total}`;
+  else if (batchRunning()) text = "…";
+  else if (batchState.unseenDone) { text = "✓"; done = true; }
+  batchBadge.hidden = !text;
+  batchBadge.textContent = text;
+  batchBadge.classList.toggle("done", done);
+  const label = done ? t("batch.badge.done") : status ? t("batch.badge.running", { done: status.done, total: status.total }) : "";
+  batchBadge.title = text ? label : "";
+}
 
 /* ───────────── Keyboard shortcuts ───────────── */
 document.querySelectorAll(".mod-key").forEach((node) => { node.textContent = isMac ? "⌘" : "Ctrl"; });

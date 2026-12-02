@@ -109,3 +109,13 @@ def test_startup_files_are_served(client, tmp_path):
         assert client.get("/api/startup-files/1").status_code == 404
     finally:
         app.state.startup_files = []
+
+
+def test_static_assets_are_revalidated(client):
+    """Stale cached CSS/JS must not survive an app update next to a new index.html."""
+    response = client.get("/static/style.css")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-cache"
+    etag = response.headers.get("etag")
+    assert etag
+    assert client.get("/static/style.css", headers={"If-None-Match": etag}).status_code == 304

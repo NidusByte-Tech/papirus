@@ -15,14 +15,18 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
-from . import __version__, spool, workers
+from . import __version__, batch_service, office, spool, workers
+from .compress_service import CompressOptions, compress_pdf_report, parse_dpi
 from .conversion_service import pdf_to_docx, pdf_to_xlsx
+from .crop_service import crop_pdf, detect_page_margins, page_geometry
 from .errors import PdfToolError
 from .extract_service import extract_content
 from .i18n import language, suffix, translate
 from .ocr import find_tesseract, ocr_pdf, ocr_status
-from .pdf_service import compose_pdfs, compress_pdf, merge_pdfs, page_count, split_pdf
+from .pdf_service import compose_pdfs, merge_pdfs, page_count, split_pdf
 from .preview import PDFIUM_LOCK, render_thumbnail
+from .redact_search import parse_spec
+from .redact_service import find_matches, redact_pdf
 from .repair_service import repair_pdf
 from .security_service import decrypt_pdf, encrypt_pdf
 from .spool import Blob
@@ -91,6 +95,7 @@ _thumbnail_keys: dict[tuple[str, int, int], str] = {}
 
 
 def _release_everything() -> None:
+    batches.clear()  # batch jobs: stop the worker and delete their inputs and ZIPs
     documents.clear()
     results.clear()
     thumbnails.clear()
@@ -119,6 +124,10 @@ async def security_headers(request: Request, call_next: Callable) -> Response:
     response.headers.setdefault("Referrer-Policy", "no-referrer")
     # Kept permissive for scripts: the desktop webviews inject their JS bridge.
     response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'")
+    if request.url.path.startswith("/static/"):
+        # Revalidate every time (cheap 304 via ETag/Last-Modified): without this, webviews keep
+        # heuristically cached CSS/JS and mix them with a newer index.html after an app update.
+        response.headers.setdefault("Cache-Control", "no-cache")
     return response
 
 
@@ -169,6 +178,19 @@ class Uploads:
         self.release(blob)
         return data
 
+    async def office(self, file: UploadFile) -> Blob:
+        """A Word/Excel/PowerPoint document: the extension is checked before the body is read,
+        and LibreOffice loads whole documents, so the size limit is MEMORY_BOUND_LIMIT."""
+        office.check_extension(file.filename)
+        name = office.display_name(file.filename)
+        limit = min(office.MAX_OFFICE_SIZE, MAX_FILE_SIZE)
+
+        def too_big() -> PdfToolError:
+            megabytes = limit // (1024 * 1024)
+            return PdfToolError(f"{name}: Office belgeleri en fazla {megabytes} MB olabilir.")
+
+        return await self._store(file, limit, too_big)
+
     async def image(self, file: UploadFile) -> Blob:
         content_type = file.content_type or ""
         if not (
@@ -200,7 +222,7 @@ async def uploads() -> AsyncIterator[Uploads]:
         scope.close()
 
 
-MULTI_FILE_PATHS = {"/api/merge", "/api/organize", "/api/images-to-pdf"}
+MULTI_FILE_PATHS = {"/api/merge", "/api/organize", "/api/images-to-pdf", "/api/convert/office"}
 
 
 @app.middleware("http")
@@ -209,6 +231,8 @@ async def limit_request_size(request: Request, call_next: Callable) -> Response:
     disk (the per-file limit is enforced again, chunk by chunk, while the upload is copied)."""
     if request.method == "POST" and request.url.path.startswith("/api/"):
         factor = MAX_REQUEST_FILES_FACTOR if request.url.path in MULTI_FILE_PATHS else 1
+        if request.url.path == "/api/batch":  # up to 20 GB of inputs in one batch
+            factor = batch_service.MAX_TOTAL_BYTES // MAX_FILE_SIZE
         allowed = MAX_FILE_SIZE * factor + 1024 * 1024  # form fields and multipart framing
         declared = request.headers.get("content-length", "")
         if declared.isdigit() and int(declared) > allowed:
@@ -335,6 +359,25 @@ async def get_ocr_status(refresh: bool = False) -> dict[str, object]:
     if refresh:  # the user may have installed Tesseract while the app was open
         find_tesseract.cache_clear()
     return await run_in_threadpool(ocr_status)
+
+
+@app.get("/api/office/status")
+async def get_office_status(refresh: bool = False) -> dict[str, object]:
+    return await run_in_threadpool(office.office_status, refresh)
+
+
+@app.get("/api/settings/office")
+async def get_office_settings() -> dict[str, object]:
+    status = await run_in_threadpool(office.office_status)
+    return {**status, "configured_path": office.configured_path()}
+
+
+@app.post("/api/settings/office")
+async def set_office_settings(path: str = Form("")) -> dict[str, object]:
+    """Save the user's soffice path (empty = clear, auto-detect). Nothing is saved unless the
+    file is a working LibreOffice."""
+    status = await run_in_threadpool(office.set_office_path, path)
+    return {**status, "configured_path": office.configured_path()}
 
 
 @app.get("/api/startup-files")
@@ -472,13 +515,32 @@ async def split(
 
 @app.post("/api/compress")
 async def compress(
-    request: Request, file: UploadFile = File(...), level: str = Form("balanced")
+    request: Request,
+    file: UploadFile = File(...),
+    level: str = Form("balanced"),
+    quality: int | None = Form(None),
+    dpi: str | None = Form(None),
+    grayscale: bool | None = Form(None),
+    lossless: bool | None = Form(None),
+    strip_metadata: bool | None = Form(None),
+    strip_extras: bool | None = Form(None),
 ) -> Response:
+    """Recompress images and repack. ``level`` alone is the simple preset; the optional fields
+    are the advanced view (``dpi``: 72/96/150/200/300 or ``original``). What happened is
+    reported in ``X-Pavrelio-Compress`` (ASCII JSON)."""
+    options = CompressOptions(
+        quality=quality,
+        dpi=parse_dpi(dpi),
+        grayscale=grayscale,
+        lossless=lossless,
+        strip_metadata=strip_metadata,
+        strip_extras=strip_extras,
+    )
     async with uploads() as up:
         document = await up.pdf(file)
         original_size = document.size
-        result = await run_in_threadpool(
-            lambda: compress_pdf(document.source, level, spool=True)
+        result, report = await run_in_threadpool(
+            lambda: compress_pdf_report(document.source, level, options, spool=True)
         )
     saved_percent = (
         max(0, round((1 - result.size / original_size) * 100)) if original_size else 0
@@ -491,8 +553,65 @@ async def compress(
             "X-Original-Size": str(original_size),
             "X-Output-Size": str(result.size),
             "X-Saved-Percent": str(saved_percent),
+            "X-Pavrelio-Compress": json.dumps(report, ensure_ascii=True, separators=(",", ":")),
         },
     )
+
+
+@app.post("/api/crop")
+async def crop(
+    request: Request,
+    file: UploadFile = File(...),
+    mode: str = Form("margins"),
+    top: float = Form(0.0),
+    right: float = Form(0.0),
+    bottom: float = Form(0.0),
+    left: float = Form(0.0),
+    padding: float = Form(5.0),
+    pages: str = Form("all"),
+    permanent: bool = Form(False),
+) -> Response:
+    """Set the crop box of the chosen pages: margins in millimetres as displayed, or the
+    detected content area plus ``padding``. ``permanent`` also shrinks the media box. The
+    outcome is in ``X-Pavrelio-Crop`` (ASCII JSON: pages, cropped, skipped)."""
+    margins = {"top": top, "right": right, "bottom": bottom, "left": left}
+    async with uploads() as up:
+        blob = await up.pdf(file)
+        result, report = await run_in_threadpool(
+            lambda: crop_pdf(blob.source, mode, margins, padding, pages, permanent, spool=True)
+        )
+    return download(
+        result,
+        PDF_TYPE,
+        output_name(file.filename, "kirpildi", "pdf", lang(request)),
+        {"X-Pavrelio-Crop": json.dumps(report, ensure_ascii=True, separators=(",", ":"))},
+    )
+
+
+@app.post("/api/crop/preview")
+async def crop_preview(
+    request: Request,
+    document_id: str = Form(...),
+    page: int = Form(1),
+    padding: float = Form(5.0),
+) -> Response:
+    """Auto-trim preview for one page of a registered document: its displayed size and the
+    margins (points) the detection would cut, or ``margins: null`` for a blank page."""
+    document = documents.get(document_id)
+    if document is None:
+        return not_found(request, "Belge önizlemesi bulunamadı.")
+    result = await run_in_threadpool(detect_page_margins, document.blob.source, page, padding)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/documents/{document_id}/pages/{page_number}/geometry")
+async def page_geometry_info(request: Request, document_id: str, page_number: int) -> Response:
+    """Displayed size (points) and rotation of a page's visible area, for the crop overlay."""
+    document = documents.get(document_id)
+    if document is None:
+        return not_found(request, "Belge önizlemesi bulunamadı.")
+    result = await run_in_threadpool(page_geometry, document.blob.source, page_number)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/stamp")
@@ -590,6 +709,84 @@ async def repair(request: Request, file: UploadFile = File(...)) -> Response:
         PDF_TYPE,
         output_name(file.filename, "onarildi", "pdf", lang(request)),
         {"X-Pavrelio-Repair": json.dumps(report, ensure_ascii=True, separators=(",", ":"))},
+    )
+
+
+# ───────────── Redaction ─────────────
+
+def _redact_too_big() -> PdfToolError:
+    limit = MEMORY_BOUND_LIMIT // (1024 * 1024)
+    message = (
+        f"Karartma, dosyanın tamamını bellekte işlediği için en fazla {limit} MB "
+        "boyutundaki dosyalarla çalışır."
+    )
+    return PdfToolError(message)
+
+
+@app.post("/api/redact/preview")
+async def redact_preview(
+    request: Request,
+    file: UploadFile | None = File(None),
+    document_id: str = Form(""),
+    terms: str = Form(""),
+    case_insensitive: bool = Form(True),
+    whole_word: bool = Form(False),
+    regex: bool = Form(False),
+    presets: str = Form(""),
+    pages: str = Form("all"),
+) -> Response:
+    """Find sensitive text (terms, regular expressions, presets) on the text layer. Nothing is
+    changed: the answer lists matches with their page, a masked text and the boxes (displayed
+    points, origin top left of the visible page) to hand back to ``/api/redact``."""
+    spec = parse_spec(
+        terms, case_insensitive=case_insensitive, whole_word=whole_word, regex=regex,
+        presets=presets,
+    )
+    async with uploads() as up:
+        if document_id:
+            document = documents.get(document_id)
+            if document is None:
+                return not_found(request, "Belge önizlemesi bulunamadı.")
+            if document.blob.size > MEMORY_BOUND_LIMIT:
+                raise _redact_too_big()
+            source = document.blob.source
+        elif file is not None:
+            source = (await up.pdf(file, MEMORY_BOUND_LIMIT, _redact_too_big)).source
+        else:
+            raise PdfToolError("En az bir PDF seçin.")
+        result = await run_in_threadpool(find_matches, source, spec, pages)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/redact")
+async def redact(
+    request: Request,
+    file: UploadFile = File(...),
+    boxes: str = Form("[]"),
+    terms: str = Form("[]"),
+    fill: str = Form("black"),
+    label: bool = Form(False),
+    strip_metadata: bool = Form(True),
+) -> Response:
+    """Permanently remove the content under ``boxes`` (JSON ``[{page, x0, y0, x1, y1}]`` in
+    displayed points: origin top left of the visible page after /Rotate, CropBox honoured;
+    ``page`` may be ``"all"``). ``terms`` (``[{page, text}]``, the kept search matches) is only
+    used to clean bookmarks and the like and to verify. The result is checked after writing; the
+    outcome is in ``X-Pavrelio-Redact`` (ASCII JSON)."""
+    code = lang(request)
+    async with uploads() as up:
+        blob = await up.pdf(file, MEMORY_BOUND_LIMIT, _redact_too_big)
+        result, report = await run_in_threadpool(
+            lambda: redact_pdf(
+                blob.source, boxes, terms=terms, fill=fill, label=label,
+                strip_metadata=strip_metadata, language=code, spool=True,
+            )
+        )
+    return download(
+        result,
+        PDF_TYPE,
+        output_name(file.filename, "karartildi", "pdf", code),
+        {"X-Pavrelio-Redact": json.dumps(report, ensure_ascii=True, separators=(",", ":"))},
     )
 
 
@@ -708,6 +905,43 @@ async def extract(
     return download(result, media_type, output_name(file.filename, tag, extension, code))
 
 
+@app.post("/api/convert/office")
+async def convert_office(
+    request: Request, files: list[UploadFile] = File(...), merge: bool = Form(False)
+) -> Response:
+    """Word / Excel / PowerPoint documents -> PDF with the user's own LibreOffice. One input is
+    answered with a PDF, several with a ZIP of PDFs, or one PDF with ``merge``."""
+    if not files:
+        raise PdfToolError("En az bir Office dosyası seçin.")
+    if len(files) > office.MAX_OFFICE_FILES:
+        raise PdfToolError(
+            f"Tek seferde en fazla {office.MAX_OFFICE_FILES} Office dosyası dönüştürülebilir."
+        )
+    if await run_in_threadpool(office.find_soffice) is None:
+        raise PdfToolError(office.MISSING_MESSAGE)
+    code = lang(request)
+    async with uploads() as up:
+        documents = [(file.filename or "", await up.office(file)) for file in files]
+        parts = await run_in_threadpool(office.convert_to_pdf, documents)
+    try:
+        names = [output_name(name, "", "pdf", code) for name, _blob in documents]
+        if len(parts) == 1:
+            return download(parts[0], PDF_TYPE, names[0])
+        if merge:
+            merged = await run_in_threadpool(office.merge_blobs, parts)
+            stem = "documents" if code == "en" else "belgeler"
+            return download(merged, PDF_TYPE, output_name(stem, "birlesik", "pdf", code))
+        archive = await run_in_threadpool(
+            office.zip_pdfs, list(zip(office.unique_names(names), parts, strict=True))
+        )
+        stem = "documents" if code == "en" else "belgeler"
+        return download(archive, ZIP_TYPE, output_name(stem, "pdfler", "zip", code))
+    finally:
+        if len(parts) > 1:  # a single part is handed over to the download
+            for blob in parts:
+                blob.close()
+
+
 @app.post("/api/images-to-pdf")
 async def convert_images_to_pdf(
     request: Request,
@@ -728,3 +962,77 @@ async def convert_images_to_pdf(
         )
     name = output_name(files[0].filename, "gorsellerden", "pdf", lang(request))
     return download(result, PDF_TYPE, name)
+
+
+# ───────────── Batch processing ─────────────
+# One tool applied to many files in a background job; see batch_service.py.
+
+batches = batch_service.BatchManager(output_name)
+
+
+def _batch_job(request: Request, job_id: str) -> batch_service.Job | None:
+    return batches.get(job_id)
+
+
+@app.post("/api/batch")
+async def batch_start(
+    request: Request,
+    files: list[UploadFile] = File(...),
+    operation: str = Form(...),
+    options: str = Form("{}"),
+) -> JSONResponse:
+    """Queue ``operation`` (see ``batch_service.OPERATIONS``) for every uploaded file. Returns at
+    once with ``{job_id}``; poll ``GET /api/batch/{job_id}``. ``options`` is a JSON object with
+    the same fields as the single-file endpoint."""
+    code = lang(request)
+    try:
+        parsed = json.loads(options or "{}")
+    except ValueError:
+        raise PdfToolError(batch_service.INVALID_OPTIONS) from None
+    op, params = batch_service.prepare(operation, parsed)
+    batches.check_capacity()  # before the (possibly huge) upload is copied
+    job = batches.new_job(op, params, code)
+    try:
+        await batch_service.receive(job, files)
+        batches.submit(job)
+    except BaseException:
+        batches.discard(job)
+        raise
+    return JSONResponse({"job_id": job.id}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/batch/{job_id}")
+async def batch_status(request: Request, job_id: str) -> Response:
+    job = _batch_job(request, job_id)
+    if job is None:
+        return not_found(request, batch_service.NOT_FOUND)
+    return JSONResponse(batches.status(job), headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/batch/{job_id}/cancel")
+async def batch_cancel(request: Request, job_id: str) -> Response:
+    job = _batch_job(request, job_id)
+    if job is None:
+        return not_found(request, batch_service.NOT_FOUND)
+    batches.cancel(job)
+    return JSONResponse(batches.status(job), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/batch/{job_id}/result")
+async def batch_result(request: Request, job_id: str) -> Response:
+    """The ZIP of all outputs plus ``rapor.txt`` / ``report.txt``, streamed from the job's
+    spooled ZIP (the desktop shell gets it through its save dialog like any other result)."""
+    job = _batch_job(request, job_id)
+    if job is None:
+        return not_found(request, batch_service.NOT_FOUND)
+    path = batches.result_path(job)
+    blob = await run_in_threadpool(spool.copy_source, path)  # a link: the job keeps its own copy
+    return download(blob, ZIP_TYPE, batch_service.zip_name(job.operation, lang(request)))
+
+
+@app.delete("/api/batch/{job_id}", status_code=204)
+async def batch_delete(job_id: str) -> Response:
+    job = batches.get(job_id)
+    if job is not None:
+        batches.delete(job)
+    return Response(status_code=204)

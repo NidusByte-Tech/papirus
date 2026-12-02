@@ -83,6 +83,20 @@ def wait_until_ready(base: str, seconds: int = 90) -> dict:
             time.sleep(1)
 
 
+def text_pdf() -> bytes:
+    """One page with a secret in Helvetica (no font file needed)."""
+    pdf = pikepdf.Pdf.new()
+    font = pdf.make_indirect(pikepdf.Dictionary(
+        Type=pikepdf.Name.Font, Subtype=pikepdf.Name.Type1, BaseFont=pikepdf.Name.Helvetica))
+    page = pdf.add_blank_page(page_size=(300, 200))
+    page.Resources = pikepdf.Dictionary(Font=pikepdf.Dictionary(F1=font))
+    page.Contents = pdf.make_stream(
+        b"BT /F1 12 Tf 20 150 Td (Name: Ahmet Yilmaz) Tj 0 -30 Td (keep this line) Tj ET")
+    buffer = io.BytesIO()
+    pdf.save(buffer)
+    return buffer.getvalue()
+
+
 def pages_of(data: bytes) -> int:
     with pikepdf.open(io.BytesIO(data)) as pdf:
         return len(pdf.pages)
@@ -140,6 +154,25 @@ def main() -> int:
         for name in names:
             Image.open(io.BytesIO(zipped.read(name))).verify()
     step("PDF -> images, 16 pages", started)
+
+    started = time.monotonic()
+    secret = text_pdf()
+    # a regular expression runs in a separate (spawned) process: this proves it works when frozen
+    found = json.loads(request(base, "/api/redact/preview",
+                               fields={"terms": r"Ah\w+ Y\w+", "regex": "true"},
+                               files=[("file", "secret.pdf", secret)]))
+    assert len(found["matches"]) == 1, f"redaction search found {found['matches']!r}"
+    match = found["matches"][0]
+    boxes = [[match["page"], b["x0"], b["y0"], b["x1"], b["y1"]] for b in match["boxes"]]
+    redacted = request(base, "/api/redact",
+                       fields={"boxes": json.dumps(boxes),
+                               "terms": json.dumps([{"page": 1, "text": match["text"]}])},
+                       files=[("file", "secret.pdf", secret)])
+    with pikepdf.open(io.BytesIO(redacted)) as pdf:
+        shown = b" ".join(pikepdf.unparse_content_stream(
+            pikepdf.parse_content_stream(pdf.pages[0])).split())
+    assert b"Ahmet" not in shown and b"keep this line" in shown, "redaction left the text in"
+    step("redact (search, content-stream surgery, verification)", started)
 
     pool = health(base)["parallel"]
     print(f"Worker pool after the parallel steps: {pool}", flush=True)

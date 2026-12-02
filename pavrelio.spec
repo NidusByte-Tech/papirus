@@ -39,10 +39,12 @@ hiddenimports = collect_submodules("uvicorn") + collect_submodules(
 )
 
 # Worker-pool task module is imported by name in child processes; XMP support needs lxml.
-hiddenimports += ["pavrelio.parallel_tasks", "pavrelio.workers", "lxml.etree"]
+# redact_search is also the target of a one-shot spawned process (user regular expressions).
+hiddenimports += ["pavrelio.parallel_tasks", "pavrelio.workers", "pavrelio.redact_search", "lxml.etree"]
 
 for package in (
     "pypdfium2", "pypdfium2_raw", "docx", "multipart", "python_multipart", "reportlab",
+    "pdfminer",  # CMap data for CID fonts (redaction reads fonts through pdfminer)
     "pikepdf",  # compiled _core module + the QPDF shared library in pikepdf.libs / .dylibs
 ):
     try:

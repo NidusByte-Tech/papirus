@@ -42,6 +42,21 @@ writes some data to disk temporarily:
   overwritten, as with any file you delete. Turn on disk encryption (BitLocker, FileVault,
   LUKS) if that matters to you.
 
+## Office → PDF and LibreOffice
+
+The *Office → PDF* tool does not convert documents itself: it starts the **LibreOffice you have
+already installed**, on your own computer, in its headless mode. Pavrelio does not include,
+download or install LibreOffice.
+
+- Your documents are handed to LibreOffice through temporary files in the private folder
+  described above; nothing is uploaded anywhere, and in this mode LibreOffice does not run
+  document macros.
+- It runs with a **private, temporary profile** that Pavrelio creates for each conversion in that
+  folder and deletes afterwards, so your own LibreOffice settings and recent-document lists are
+  neither read nor changed.
+- If you choose a LibreOffice location under *Settings → External programs*, that path is saved
+  in `settings.json` in the data folder below. It is only ever used to start that program.
+
 ## What the app does not do
 
 - No account or sign-up.
@@ -65,8 +80,8 @@ link — open in your web browser and are subject to the privacy policies of tho
 
 ## Data stored on your computer
 
-The app stores a few preferences locally (theme, language, the *Check for updates* setting and
-webview storage) in your user profile:
+The app stores a few preferences locally (theme, language, the *Check for updates* setting,
+the optional LibreOffice path in `settings.json`, and webview storage) in your user profile:
 
 - Windows: `%LOCALAPPDATA%\Pavrelio`
 - macOS: `~/Library/Application Support/Pavrelio`
@@ -104,5 +119,9 @@ Questions or concerns: open an issue at
 - Tek ağ isteği, kenar çubuğundan kapatılabilen güncelleme denetimidir: `api.github.com`'dan
   yalnızca son sürüm numarası okunur; belge, dosya adı veya kişisel veri gönderilmez. Bu sırada
   GitHub, her web isteğinde olduğu gibi IP adresinizi görür.
+- Office → PDF aracı, bilgisayarınızda **zaten kurulu olan LibreOffice**'i yerel olarak çalıştırır
+  (Pavrelio LibreOffice'i içermez, indirmez); belgeler hiçbir yere yüklenmez ve LibreOffice her
+  dönüştürmede, sonra silinen özel bir geçici profille açılır. Ayarlar'da seçtiğiniz LibreOffice yolu
+  yalnızca bilgisayarınızdaki `settings.json` dosyasında saklanır.
 - Tema, dil ve güncelleme tercihi yalnızca bilgisayarınızda saklanır (yukarıdaki klasörler).
 - Sorular için: <https://github.com/berksemerci/pavrelio/issues>

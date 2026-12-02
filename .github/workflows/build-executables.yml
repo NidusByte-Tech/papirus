@@ -33,6 +33,13 @@ jobs:
       - name: Install Tesseract OCR (enables the OCR tests)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-tur
+      - name: Install LibreOffice (enables the real Office -> PDF tests)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-dejavu-core libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui \
+            || sudo apt-get install -y --no-install-recommends fonts-dejavu-core libreoffice-core libreoffice-writer libreoffice-calc libreoffice-impress
+          soffice --version
       - name: Install
         run: uv sync --extra dev
       - name: Lint

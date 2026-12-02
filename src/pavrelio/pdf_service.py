@@ -9,6 +9,7 @@ from pypdf.errors import PdfReadError
 
 from . import engine
 from . import spool as spool_module
+from .compress_service import compress_pdf  # noqa: F401 - re-exported
 from .engine import ENCRYPTED_MESSAGE
 from .errors import PdfToolError
 from .ranges import parse_page_range, parse_split_groups
@@ -192,91 +193,3 @@ def split_pdf(document: Source, groups_expression: str, stem: str = "", *, spool
 
 def page_count(document: Source) -> int:
     return engine.page_count(document)
-
-
-_COMPRESSION_PRESETS = {
-    "light": (84, 2400),
-    "balanced": (68, 1800),
-    "strong": (46, 1280),
-}
-
-
-def _compressible_images(pdf) -> list[tuple[int, int]]:
-    """Ids of photo-like image XObjects worth recompressing (not masks, not 1-bit scans)."""
-    import pikepdf
-
-    stencils: set[tuple[int, int]] = set()  # soft masks and masks: lossy JPEG would harm them
-    images: dict[tuple[int, int], pikepdf.Object] = {}
-    for obj in pdf.objects:
-        if not isinstance(obj, pikepdf.Stream) or obj.get("/Subtype") != "/Image":
-            continue
-        images[obj.objgen] = obj
-        for key in ("/SMask", "/Mask"):
-            mask = obj.get(key)
-            if isinstance(mask, pikepdf.Stream):
-                stencils.add(mask.objgen)
-    return [
-        objgen for objgen, obj in sorted(images.items())
-        if objgen not in stencils
-        and not obj.get("/ImageMask", False)
-        and "/Mask" not in obj
-        and int(obj.get("/BitsPerComponent", 8)) > 1
-    ]
-
-
-def _resample(pdf, document: Source, quality: int, max_dimension: int) -> None:
-    """Recompress the images of ``pdf`` (opened from ``document``), in parallel if worthwhile."""
-    import pikepdf
-
-    from . import parallel_tasks, workers
-
-    image_ids = _compressible_images(pdf)
-    parallel = workers.should_parallelize(len(image_ids))
-    chunks = workers.split_chunks(image_ids, workers.worker_count() if parallel else 1)
-    if parallel:
-        # Child processes read the document from a file: the spool file itself for large
-        # inputs, a short-lived private copy for small ones.
-        with spool_module.as_path(document) as path:
-            batches = workers.run_chunks(
-                parallel_tasks.resample_images, chunks, str(path), quality, max_dimension
-            )
-    else:
-        source = document if spool_module.is_memory(document) else str(document)
-        batches = workers.run_chunks(
-            parallel_tasks.resample_images, chunks, source, quality, max_dimension,
-            parallel=False,
-        )
-    for batch in batches:
-        for object_id, data, width, height, gray in batch:
-            obj = pdf.get_object(object_id)
-            obj.write(data, filter=pikepdf.Name.DCTDecode)
-            obj.Width, obj.Height, obj.BitsPerComponent = width, height, 8
-            obj.ColorSpace = pikepdf.Name.DeviceGray if gray else pikepdf.Name.DeviceRGB
-            for stale in ("/Decode", "/DecodeParms"):
-                if stale in obj:
-                    del obj[stale]
-
-
-def compress_pdf(document: Source, level: str = "balanced", *, spool: bool = False):
-    """Recompress oversized images (multi-core for big files) and repack the file
-    with object streams, without removing pages."""
-    with engine.open_pdf(document):
-        pass  # rejects empty, unreadable and encrypted files with the friendly message
-    if level not in _COMPRESSION_PRESETS:
-        raise PdfToolError("Geçersiz sıkıştırma seviyesi seçildi.")
-
-    quality, max_dimension = _COMPRESSION_PRESETS[level]
-    try:
-        with engine.open_pdf(document) as pdf:
-            _resample(pdf, document, quality, max_dimension)
-            compressed = engine.save_pdf(pdf, recompress_flate=True, spool=spool)
-    except Exception as exc:
-        raise PdfToolError("PDF güvenli biçimde sıkıştırılamadı.") from exc
-
-    compressed_size = compressed.size if spool else len(compressed)
-    if compressed_size < spool_module.source_size(document):
-        return compressed
-    if spool:
-        compressed.close()
-        return spool_module.copy_source(document)
-    return document

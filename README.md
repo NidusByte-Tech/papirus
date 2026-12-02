@@ -51,18 +51,22 @@
 | **Merge** | Combine several PDFs into one, ordered by drag and drop (up to 30 files). |
 | **Split** | Split every page, every N pages, after chosen pages, or into custom groups. Results are saved as a ZIP. |
 | **Organize pages** | Visual editor with page thumbnails: delete, **rotate**, duplicate, reorder, replace pages, and insert pages from other PDFs (up to 10 sources). |
-| **Compress** | Resample images at light / balanced / strong levels, using every CPU core on large files. Text and structure are kept, and the file never gets bigger. |
+| **Compress** | Resample images at light / balanced / strong levels, using every CPU core on large files. The **Advanced** view adds a JPEG quality slider, a maximum resolution in DPI (images are shrunk by their real size on the page), grayscale, a **lossless-only** mode (object streams, Flate recompression, merging of identical streams, removal of page thumbnails), and optional removal of metadata and of embedded files / JavaScript. A one-line summary shows what was saved where. Text and structure are kept, and the file never gets bigger. |
+| **Crop pages** | Trim the margins (top / right / bottom / left in mm, optionally the same on all sides) or **auto-trim the white space** around the content with an optional padding, on all pages or a page range. Rotated pages and existing crop boxes are handled, a live preview outlines the result, and "Cut permanently" also shrinks the page size. Content outside the crop is hidden, not deleted. |
 | **Page numbers & watermark** | Page numbers with a choice of position, format (`1`, `1 / 10`, `Page 1`…) and start number; a text watermark with adjustable colour, opacity, size and angle. Full Unicode support. |
 | **Document info** | Edit title, author, subject, keywords and creator. |
 | **PDF → Word** | Produce a DOCX that either *keeps the layout* (exact page images) or contains *editable* text, tables and images. |
 | **PDF → Excel** | Extract detected tables into separate, formatted worksheets. |
 | **PDF → Images** | Export pages as PNG or JPG at 72/150/300 DPI; multiple pages are saved as a ZIP. |
 | **Images → PDF** | Turn JPG, PNG, WebP, TIFF… images into one ordered PDF with fit-to-image, A4 or Letter pages, orientation and margins. JPEGs are embedded without recompression. |
+| **Office → PDF** | Convert Word (`.doc`, `.docx`, `.odt`, `.rtf`), Excel (`.xls`, `.xlsx`, `.ods`, `.csv`) and PowerPoint (`.ppt`, `.pptx`, `.odp`) files to PDF, one file or up to 30 at a time: one PDF, a ZIP of PDFs, or everything **merged** into a single PDF in your order. It uses the **LibreOffice you already have installed**; Pavrelio never bundles or downloads it. If it is missing, the tool tells you how to install it, and **Settings → External programs** lets you point to it. Macro-enabled files (`.docm`, `.xlsm`, `.pptm`) are refused. |
 | **Add password** | Encrypt a PDF with AES-256: an open password, an optional owner password, and allow or block printing, copying and editing. |
 | **Remove password** | Save an unprotected copy of a PDF you know the password for. |
 | **Repair PDF** | Rebuild a damaged PDF (broken cross-reference table, missing or truncated trailer, stray bytes) with QPDF. Pages are kept, a fresh clean file is written, and a short report says what had to be fixed. |
+| **Redact sensitive data** | Find text by words, phrases, regular expressions (validated and time-limited) or presets (e-mail, phone `+90`/`05xx…`, **TC kimlik no** with its checksum, **IBAN** with mod 97, card numbers with Luhn, dates) and/or draw areas on the page, review every match, then write a **new file in which the content is really gone**: glyphs are cut out of the text strings, image pixels under the area are painted over in the image data, annotations and form values under it are deleted, and an opaque box is drawn on top. Metadata, bookmarks, structure texts, attachments, scripts, thumbnails and old revisions are cleaned too. The result is read again with pdfplumber, pypdf and an own re-trace before it is handed over; if anything is still extractable you get an error instead of a file. Keep your original. |
 | **Extract content** | One tool, three modes: **text** as a UTF-8 TXT with a separator line per page (optionally keeping the layout), **images** as a ZIP of the embedded pictures in their original form (JPEGs untouched, the rest PNG), and **tables** as a ZIP of CSV files that open in Excel with Turkish characters intact. Optional page range. |
 | **Text recognition (OCR)** | Add an invisible text layer to scanned PDFs so they can be searched and copied; the look doesn't change. Uses the built-in Tesseract OCR engine (English + Turkish). |
+| **Batch processing** | Apply **one tool to up to 200 files at once** (20 GB in total): compress, add or remove a password, repair, crop, page numbers / watermark, document info (with a `{name}` placeholder for the file name), rotate all pages, PDF to images, extract text / images / tables, OCR, and Office to PDF. It runs as a **background job** with a progress bar and per-file results; one bad file never stops the others, a Cancel button stops before the next file, and you get **one ZIP** with all outputs plus a `rapor.txt` / `report.txt` summary. The batch keeps running while you use another tool (a badge in the sidebar shows its progress); one job runs at a time and up to 3 more wait in line. Everything stays in the private temp folder and is deleted when you clear it, when the app closes, or 2 hours after the batch ended. |
 
 **Desktop experience**
 
@@ -274,18 +278,32 @@ English (Turkish is the default).
 | `POST` | `/api/merge` | `files` | Merges PDFs in upload order |
 | `POST` | `/api/split` | `file`, `groups` | Returns groups such as `1-3; 4,6; 5` in a ZIP |
 | `POST` | `/api/organize` | `files`, `pages` | New PDF from `1:1-3; 2:all; 1:7@90` (`@90/180/270` rotates) |
-| `POST` | `/api/compress` | `file`, `level` | `light`, `balanced`, `strong` |
+| `POST` | `/api/compress` | `file`, `level`, optional `quality` (30-95), `dpi` (`72`/`96`/`150`/`200`/`300`/`original`), `grayscale`, `lossless`, `strip_metadata`, `strip_extras` | `level` (`light`, `balanced`, `strong`) alone is the simple preset. Any advanced field switches to the advanced path (real-size DPI downsampling, structure clean-up). The `X-Pavrelio-Compress` header carries a JSON breakdown (`images`: `recompressed`, `downsampled`, `skipped`, `saved_bytes`; `structure_saved_bytes`, `merged_streams`, `lossless`, `unchanged`) |
+| `POST` | `/api/crop` | `file`, `mode` (`margins`/`auto`), `top`, `right`, `bottom`, `left` (mm, 0-200), `padding` (mm), `pages`, `permanent` | Sets each page's crop box (media box too with `permanent`); header `X-Pavrelio-Crop` = JSON `pages`, `cropped`, `skipped` |
+| `POST` | `/api/crop/preview` | `document_id`, `page`, `padding` | Auto-trim preview for one registered page: its size and the margins (points, displayed sides) that would be cut |
+| `GET` | `/api/documents/{id}/pages/{n}/geometry` | — | Displayed size (points) and rotation of a page, for the crop overlay |
 | `POST` | `/api/stamp` | `file`, `page_numbers`, `watermark`, … | Page numbers and watermark |
 | `POST` | `/api/metadata` | `file`, `title`, `author`, `subject`, `keywords`, `creator` | Writes document info |
 | `POST` | `/api/convert/word` | `file`, `mode` | `fidelity` or `editable` DOCX |
 | `POST` | `/api/convert/excel` | `file` | Tables to XLSX |
 | `POST` | `/api/convert/images` | `file`, `format`, `dpi`, `pages` | Pages as PNG/JPG (ZIP for several pages) |
 | `POST` | `/api/images-to-pdf` | `files`, `page_size`, `orientation`, `margin` | PDF from images |
+| `POST` | `/api/convert/office` | `files`, `merge` | Word / Excel / PowerPoint / OpenDocument / RTF / CSV to PDF with the installed LibreOffice: a PDF for one file, a ZIP of PDFs for several, one PDF with `merge=true` (max 30 files, 256 MB each) |
+| `GET` | `/api/office/status?refresh=` | — | LibreOffice status: `available`, `version`, `path`, `source` (`settings`, `env` or `auto`) |
+| `GET` | `/api/settings/office` | — | Same status plus `configured_path` (the path saved in Settings) |
+| `POST` | `/api/settings/office` | `path` | Saves the path of `soffice` after checking that it runs (empty clears it and goes back to auto-detection) |
 | `POST` | `/api/ocr` | `file`, `languages`, `mode` | Searchable PDF (`tur+eng`, `skip-text`/`all`) |
 | `POST` | `/api/repair` | `file` | Rebuilt PDF; the `X-Pavrelio-Repair` header carries a JSON report (`pages`, `recovered`, `warning_count`, `warnings`) |
 | `POST` | `/api/extract` | `file`, `mode`, `layout`, `pages` | `mode` is `text` (TXT), `images` (ZIP) or `tables` (ZIP of CSV); `layout` keeps the page layout (text only); `pages` e.g. `1-3,5` |
+| `POST` | `/api/redact/preview` | `file` or `document_id`, `terms` (one per line), `case_insensitive` (default on), `whole_word`, `regex`, `presets` (`email,phone,tckn,iban,card,date`), `pages` | Finds matches on the text layer without changing anything: `matches` (`id`, `page`, `kind`, `text`, masked `preview`, `boxes`), `truncated`, and `warnings` for pages where pdfplumber sees text the search could not locate. Boxes are **displayed points**: origin at the top left of the visible page (CropBox clipped to MediaBox, after `/Rotate`), y down; the same system as `/geometry`. User regular expressions run in a separate process that is killed after 5 s |
+| `POST` | `/api/redact` | `file`, `boxes` (JSON `[{page, x0, y0, x1, y1}]` or `[page, x0, y0, x1, y1]` in displayed points; `page` may be `"all"`), optional `terms` (JSON `[{page, text}]`: the kept matches, used to clean bookmarks etc. and to verify), `fill` (`black`/`white`), `label`, `strip_metadata` (default `true`) | Permanently removes the content under the boxes and verifies the result; header `X-Pavrelio-Redact` = JSON `pages`, `text_items`, `glyphs`, `images`, `images_dropped`, `annotations`, `bookmarks`, `fallbacks`, `fallback_kinds`, `verified`, `checks`. 422 and no file if verification fails. Files up to 256 MB |
 | `POST` | `/api/protect` | `file`, `user_password`, `owner_password`, `allow_print`, `allow_copy`, `allow_modify` | AES-256 encrypted PDF |
 | `POST` | `/api/unlock` | `file`, `password` | Unprotected copy of an encrypted PDF |
+| `POST` | `/api/batch` | `files` (max 200, 20 GB total), `operation` (`compress`, `protect`, `unlock`, `repair`, `crop`, `stamp`, `metadata`, `rotate`, `images`, `extract`, `ocr`, `office`), `options` (JSON object with the field names of the matching single-file endpoint, e.g. `{"level":"strong"}`; `rotate` takes `angle` 90/180/270; `metadata` only sets the non-empty fields and replaces `{name}` with the file name) | Queues a background job and answers at once with `{job_id}`. One job runs at a time; more than 3 waiting jobs are refused (422). A file the operation cannot accept (wrong type, too large) becomes a failed item, the rest still run |
+| `GET` | `/api/batch/{job_id}` | — | `{state: queued\|running\|done\|cancelled\|failed, total, done, failed, current, items: [{name, state, error?, output_name?, size?}], result_name}`; `done` counts processed files (including failed ones), item `state` is `queued`, `running`, `done`, `failed` or `cancelled`, errors are localized (`X-Lang`) |
+| `POST` | `/api/batch/{job_id}/cancel` | — | Stops before the next file (a file already being processed is finished); the result ZIP then holds the finished outputs |
+| `GET` | `/api/batch/{job_id}/result` | — | ZIP of all outputs plus `rapor.txt` / `report.txt` (named `toplu-<islem>.zip` / `batch-<operation>.zip`); 422 while the job is still running. In the desktop app it goes through the native save dialog like every other result |
+| `DELETE` | `/api/batch/{job_id}` | — | Deletes the job and its temp files (also done 2 h after it ended and when the app exits) |
 | `GET` | `/api/ocr/status` | — | Tesseract status and installed languages |
 | `GET` | `/api/update-check` | — | Compares with the latest GitHub release |
 
@@ -317,7 +335,13 @@ pavrelio/
 │   ├── engine.py                            # pikepdf/QPDF engine: open, save, page assembly
 │   ├── workers.py                           # Shared multi-core worker pool
 │   ├── parallel_tasks.py                    # Per-page tasks run in worker processes
-│   ├── pdf_service.py                       # Merge, split, organize, compress
+│   ├── pdf_service.py                       # Merge, split, organize
+│   ├── compress_service.py                  # Compression: images, DPI, structure clean-up
+│   ├── crop_service.py                      # Crop pages: margins and auto-trim
+│   ├── batch_service.py                     # Batch processing: operation registry, background jobs, result ZIP
+│   ├── redact_service.py                    # Redaction: boxes, document clean-up, verification
+│   ├── redact_engine.py                     # Redaction: content-stream surgery, glyph and image removal
+│   ├── redact_search.py                     # Redaction: terms, presets, validators, safe regex
 │   ├── conversion_service.py                # Word and Excel conversion
 │   ├── tools_service.py                     # Numbers, watermark, metadata, image conversion
 │   ├── security_service.py                  # Add and remove PDF passwords
@@ -354,12 +378,13 @@ uv run pavrelio --browser       # inspect the UI with browser dev tools
 | Page rendering | pypdfium2, Pillow |
 | Numbers, watermark, images → PDF | ReportLab |
 | Text recognition | Tesseract OCR (Apache 2.0, bundled) |
+| Office → PDF | Your own LibreOffice installation (MPL 2.0; used if present, not distributed with Pavrelio) |
 | Word / Excel | python-docx, openpyxl |
 | Packaging | PyInstaller, Inno Setup, hdiutil, appimagetool |
 
 ## ⚠️ Known limitations
 
-- Files can be up to 2 GB each. Merge, split, organize, compress, passwords, document info,
+- Files can be up to 2 GB each. Merge, split, organize, compress, crop, passwords, document info,
   page count, previews, PDF → images and images → PDF stream through temporary files. Page numbers
   / watermark, OCR and Word / Excel conversion still work on the whole file in memory, so they
   accept files up to 256 MB.
@@ -368,6 +393,13 @@ uv run pavrelio --browser       # inspect the UI with browser dev tools
   upload twice over as before. Merging two 500 MB files therefore still needs about 1 GB of free memory.
 - Word and Excel conversion don't run OCR themselves: pages without a text layer become images.
   Run **Text recognition (OCR)** first for scanned documents.
+- Office → PDF needs LibreOffice installed on your computer (it is not included). Layout comes from
+  LibreOffice, so complex Word or PowerPoint documents can look slightly different from Microsoft
+  Office, and missing fonts are replaced. Excel prints **every sheet** with the page setup stored in the
+  spreadsheet (orientation, scaling, print area). Documents are converted one at a time, up to 256 MB
+  each; password-protected and macro-enabled files are not supported. LibreOffice installed as a
+  Snap or Flatpak may not be able to read Pavrelio's temporary folder.
+- **Redaction** removes text *objects*, image pixels, annotations and form values under the chosen areas. It does not see text that was converted to outlines or is part of a scanned image (there is no text layer to search): draw areas for those, or run OCR first and search the recognised text. Glyphs are cut out of the strings using the font's own widths; for fonts whose strings cannot be split (unreadable or unusual encodings, vertical writing) the whole text run is removed at an approximate position and the report says so (`fallbacks`). Content that lives in Type 3 glyph procedures, tiling patterns, shadings or soft-mask groups is not edited, images that cannot be decoded (JBIG2/JPX without a decoder) are dropped instead of painted, and `/Mask` stencils keep their own shape. Embedded font subsets are not shrunk, so which letters a font contains is not hidden. Digital signatures are invalidated, XFA data is removed, and attachments and JavaScript are always removed. Annotations that touch an area are deleted completely. Matching is lenient on purpose (`i`, `ı`, `I`, `İ` are one letter) and a literal term may wrap onto the next line, but words split by hyphenation are not joined. Redaction loads the whole file, so it accepts files up to 256 MB.
 - Other tools reject password-protected PDFs; remove the password with **Remove password** first.
 - Complex columns, vector drawings and nested tables may not be reproduced exactly in editable conversions.
 - Unsigned packages show an operating-system warning on first launch.

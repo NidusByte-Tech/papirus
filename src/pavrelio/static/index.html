@@ -26,7 +26,10 @@
       <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2.5"/></symbol>
       <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 7.5-1.9M12 14.5v2.5"/></symbol>
       <symbol id="i-repair" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9.5 15.5 11 17l3.5-4"/></symbol>
+      <symbol id="i-redact" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><rect x="8" y="12.5" width="8" height="3.2" rx=".8" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></symbol>
       <symbol id="i-extract" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 16.5h4"/></symbol>
+      <symbol id="i-office" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/></symbol>
       <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
       <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></symbol>
       <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 7.9 7.5 9.5 4.3-1.6 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
@@ -52,6 +55,7 @@
       <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19h14"/></symbol>
       <symbol id="i-coffee" viewBox="0 0 24 24"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1.2-1 1.3-1 2.5M12 3c0 1.2-1 1.3-1 2.5"/></symbol>
       <symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 7h18v4H3zM12 7v14M12 7S10.5 3 8 3.5 7.5 7 12 7m0 0s1.5-4 4-3.5S16.5 7 12 7"/></symbol>
+      <symbol id="i-batch" viewBox="0 0 24 24"><path d="m12 3 9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></symbol>
     </svg>
 
     <div class="app">
@@ -70,16 +74,21 @@
           <button id="tool-stamp" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="stamp"><svg class="i"><use href="#i-stamp" /></svg><span data-i18n="tool.stamp">Numara &amp; filigran</span><kbd>5</kbd></button>
           <button id="tool-metadata" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="metadata"><svg class="i"><use href="#i-info" /></svg><span data-i18n="tool.metadata">Belge bilgileri</span><kbd>6</kbd></button>
           <button id="tool-repair" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="repair"><svg class="i"><use href="#i-repair" /></svg><span data-i18n="tool.repair">PDF’i onar</span></button>
+          <button id="tool-crop" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="crop"><svg class="i"><use href="#i-crop" /></svg><span data-i18n="tool.crop">Sayfaları kırp</span></button>
           <p class="nav-group" data-i18n="nav.convert">Dönüştür</p>
           <button id="tool-word" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="word"><svg class="i"><use href="#i-word" /></svg><span data-i18n="tool.word">PDF → Word</span><kbd>7</kbd></button>
           <button id="tool-excel" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="excel"><svg class="i"><use href="#i-excel" /></svg><span data-i18n="tool.excel">PDF → Excel</span><kbd>8</kbd></button>
           <button id="tool-images" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="images"><svg class="i"><use href="#i-image" /></svg><span data-i18n="tool.images">PDF → Görsel</span><kbd>9</kbd></button>
           <button id="tool-fromimages" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="fromimages"><svg class="i"><use href="#i-fromimage" /></svg><span data-i18n="tool.fromimages">Görsel → PDF</span></button>
+          <button id="tool-office" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="office"><svg class="i"><use href="#i-office" /></svg><span data-i18n="tool.office">Office → PDF</span></button>
           <button id="tool-ocr" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="ocr"><svg class="i"><use href="#i-ocr" /></svg><span data-i18n="tool.ocr">Metin tanıma (OCR)</span></button>
           <button id="tool-extract" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="extract"><svg class="i"><use href="#i-extract" /></svg><span data-i18n="tool.extract">İçerik çıkar</span></button>
           <p class="nav-group" data-i18n="nav.security">Koruma</p>
           <button id="tool-protect" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="protect"><svg class="i"><use href="#i-lock" /></svg><span data-i18n="tool.protect">Parola koy</span></button>
           <button id="tool-unlock" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="unlock"><svg class="i"><use href="#i-unlock" /></svg><span data-i18n="tool.unlock">Parolayı kaldır</span></button>
+          <button id="tool-redact" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="redact"><svg class="i"><use href="#i-redact" /></svg><span data-i18n="tool.redact">Hassas veriyi karart</span></button>
+          <p class="nav-group" data-i18n="nav.automation">Otomasyon</p>
+          <button id="tool-batch" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="batch"><svg class="i"><use href="#i-batch" /></svg><span data-i18n="tool.batch">Toplu işlem</span><em id="batch-badge" class="tool-badge" hidden></em></button>
         </nav>
 
         <div class="sidebar-foot">
@@ -129,6 +138,55 @@
                 </div>
               </div>
               <div id="file-list" class="file-list" aria-live="polite"></div>
+            </section>
+
+            <!-- Batch: progress of the running job -->
+            <section id="batch-progress" class="section batch-progress" data-batch-progress hidden aria-live="polite">
+              <div class="batch-head">
+                <div class="batch-title"><strong id="batch-state"></strong><small id="batch-detail"></small></div>
+                <div class="batch-actions">
+                  <button id="batch-cancel" type="button" class="ghost-button danger" hidden><svg class="i"><use href="#i-x" /></svg><span id="batch-cancel-label" data-i18n="batch.cancel"></span></button>
+                  <button id="batch-save" type="button" class="ghost-button" hidden><svg class="i"><use href="#i-download" /></svg><span data-i18n="batch.save"></span></button>
+                  <button id="batch-dismiss" type="button" class="ghost-button" hidden><svg class="i"><use href="#i-trash" /></svg><span data-i18n="batch.dismiss"></span></button>
+                </div>
+              </div>
+              <div id="batch-bar" class="batch-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="batch-bar-fill"></span></div>
+              <ul id="batch-items" class="batch-items"></ul>
+            </section>
+
+            <!-- Batch: operation picker and the options that only exist in batch mode -->
+            <section class="section" data-tools="batch" hidden>
+              <div class="section-head"><div><h2 data-i18n="batch.operation"></h2><p data-i18n="batch.operationHelp"></p></div></div>
+              <div class="form-grid card">
+                <label class="field wide"><select id="batch-op">
+                  <option value="compress" data-i18n="batch.op.compress"></option>
+                  <option value="protect" data-i18n="batch.op.protect"></option>
+                  <option value="unlock" data-i18n="batch.op.unlock"></option>
+                  <option value="repair" data-i18n="batch.op.repair"></option>
+                  <option value="crop" data-i18n="batch.op.crop"></option>
+                  <option value="stamp" data-i18n="batch.op.stamp"></option>
+                  <option value="metadata" data-i18n="batch.op.metadata"></option>
+                  <option value="rotate" data-i18n="batch.op.rotate"></option>
+                  <option value="images" data-i18n="batch.op.images"></option>
+                  <option value="extract" data-i18n="batch.op.extract"></option>
+                  <option value="ocr" data-i18n="batch.op.ocr"></option>
+                  <option value="office" data-i18n="batch.op.office"></option>
+                </select></label>
+              </div>
+            </section>
+            <section class="section" data-tools="batch-rotate" hidden>
+              <div class="section-head"><div><h2 data-i18n="batch.rotate.title"></h2><p data-i18n="batch.rotate.help"></p></div></div>
+              <div class="segmented compact" data-setting="batchRotate">
+                <button type="button" class="segment" data-value="90"><b data-i18n="batch.rotate.90"></b></button>
+                <button type="button" class="segment" data-value="180"><b data-i18n="batch.rotate.180"></b></button>
+                <button type="button" class="segment" data-value="270"><b data-i18n="batch.rotate.270"></b></button>
+              </div>
+            </section>
+            <section class="section" data-tools="batch-metadata" hidden>
+              <p class="notice neutral batch-hint"><svg class="i"><use href="#i-info" /></svg><span data-i18n="batch.metaHint"></span></p>
+            </section>
+            <section class="section" data-tools="batch-protect batch-unlock" hidden>
+              <p class="notice neutral batch-hint"><svg class="i"><use href="#i-shield" /></svg><span data-i18n="batch.passwordHint"></span></p>
             </section>
 
             <!-- Split -->
@@ -186,6 +244,24 @@
                 <button type="button" class="option-card" data-value="balanced"><span class="option-top"><b data-i18n="compress.balanced"></b><em data-i18n="badge.recommended"></em></span><small data-i18n="compress.balancedHelp"></small></button>
                 <button type="button" class="option-card" data-value="strong"><span class="option-top"><b data-i18n="compress.strong"></b><em data-i18n="compress.strongBadge"></em></span><small data-i18n="compress.strongHelp"></small></button>
               </div>
+              <p class="muted compress-state"><span data-i18n="compress.current"></span> <b id="compress-preset-label"></b></p>
+              <details class="advanced" id="compress-advanced">
+                <summary><span data-i18n="compress.advanced"></span><small data-i18n="compress.advancedHelp"></small></summary>
+                <div class="form-grid card">
+                  <label class="field"><span><span data-i18n="compress.quality"></span> <output id="compress-quality-out">68</output></span><input id="compress-quality" type="range" min="30" max="95" step="1" value="68" /></label>
+                  <label class="field"><span data-i18n="compress.dpi"></span>
+                    <select id="compress-dpi">
+                      <option value="72">72 dpi</option><option value="96">96 dpi</option><option value="150">150 dpi</option><option value="200" selected>200 dpi</option><option value="300">300 dpi</option><option value="original" data-i18n="compress.dpiOriginal"></option>
+                    </select></label>
+                  <label class="check-row wide"><input id="compress-gray" type="checkbox" /><span data-i18n="compress.gray"></span></label>
+                  <label class="check-row wide"><input id="compress-lossless" type="checkbox" /><span data-i18n="compress.lossless"></span></label>
+                  <p class="muted wide" data-i18n="compress.losslessHelp"></p>
+                  <label class="check-row wide"><input id="compress-strip-metadata" type="checkbox" /><span data-i18n="compress.stripMetadata"></span></label>
+                  <label class="check-row wide"><input id="compress-strip-extras" type="checkbox" /><span data-i18n="compress.stripExtras"></span></label>
+                  <p class="muted wide" data-i18n="compress.stripExtrasHelp"></p>
+                  <p class="muted wide" data-i18n="compress.advancedNote"></p>
+                </div>
+              </details>
             </section>
 
             <!-- Stamp -->
@@ -227,7 +303,7 @@
                 <label class="field"><span data-i18n="meta.subject"></span><input id="meta-subject" type="text" maxlength="1000" /></label>
                 <label class="field wide"><span data-i18n="meta.keywords"></span><input id="meta-keywords" type="text" maxlength="1000" data-i18n-placeholder="meta.keywordsPlaceholder" /></label>
                 <label class="field wide"><span data-i18n="meta.creator"></span><input id="meta-creator" type="text" maxlength="1000" /></label>
-                <p id="meta-info" class="muted wide" data-i18n="meta.waiting"></p>
+                <p id="meta-info" class="muted wide" data-no-batch data-i18n="meta.waiting"></p>
               </div>
             </section>
 
@@ -256,6 +332,30 @@
               </div>
             </section>
 
+            <!-- Office -> PDF (needs an installed LibreOffice) -->
+            <section class="section" data-tools="office" hidden>
+              <div id="office-status" class="notice neutral"><svg class="i"><use href="#i-office" /></svg><p data-i18n="office.checking"></p></div>
+              <div id="office-missing" class="notice warn" hidden>
+                <svg class="i"><use href="#i-alert" /></svg>
+                <div class="notice-body">
+                  <p><b data-i18n="office.missingTitle"></b> <span data-i18n="office.missingBody"></span></p>
+                  <code id="office-install"></code>
+                  <p class="muted"><a href="https://www.libreoffice.org/download/download/" target="_blank" rel="noopener" data-i18n="office.download"></a></p>
+                </div>
+                <div class="notice-actions">
+                  <button type="button" id="office-open-settings" class="ghost-button" data-i18n="office.openSettings"></button>
+                  <button type="button" id="office-recheck" class="ghost-button" data-i18n="office.recheck"></button>
+                </div>
+              </div>
+              <div id="office-options">
+                <div class="form-grid">
+                  <label class="check-row wide" data-no-batch><input id="office-merge" type="checkbox" /><span data-i18n="office.merge"></span></label>
+                  <p class="muted wide" data-no-batch data-i18n="office.mergeHelp"></p>
+                  <p class="muted wide" data-i18n="office.note"></p>
+                </div>
+              </div>
+            </section>
+
             <!-- OCR -->
             <section class="section" data-tools="ocr" hidden>
               <div id="ocr-status" class="notice neutral"><svg class="i"><use href="#i-ocr" /></svg><p data-i18n="ocr.checking"></p></div>
@@ -281,6 +381,40 @@
             <!-- Repair -->
             <section class="section" data-tools="repair" hidden>
               <div class="section-head"><div><h2 data-i18n="repair.section"></h2><p data-i18n="repair.sectionHelp"></p></div></div>
+            </section>
+
+            <!-- Crop pages -->
+            <section class="section" data-tools="crop" hidden>
+              <div class="section-head"><div><h2 data-i18n="crop.mode"></h2></div></div>
+              <div class="segmented two" data-setting="cropMode">
+                <button type="button" class="segment" data-value="margins"><b data-i18n="crop.margins"></b><small data-i18n="crop.marginsHelp"></small></button>
+                <button type="button" class="segment" data-value="auto"><b data-i18n="crop.auto"></b><small data-i18n="crop.autoHelp"></small></button>
+              </div>
+              <div class="crop-layout">
+                <div class="form-grid crop-fields">
+                  <div class="wide crop-sides" data-crop-only="margins">
+                    <label class="field"><span data-i18n="crop.top"></span><input id="crop-top" data-crop-side type="number" min="0" max="200" step="0.5" value="0" inputmode="decimal" /></label>
+                    <label class="field"><span data-i18n="crop.right"></span><input id="crop-right" data-crop-side type="number" min="0" max="200" step="0.5" value="0" inputmode="decimal" /></label>
+                    <label class="field"><span data-i18n="crop.bottom"></span><input id="crop-bottom" data-crop-side type="number" min="0" max="200" step="0.5" value="0" inputmode="decimal" /></label>
+                    <label class="field"><span data-i18n="crop.left"></span><input id="crop-left" data-crop-side type="number" min="0" max="200" step="0.5" value="0" inputmode="decimal" /></label>
+                  </div>
+                  <label class="check-row wide" data-crop-only="margins"><input id="crop-link" type="checkbox" checked /><span data-i18n="crop.link"></span></label>
+                  <label class="field wide" data-crop-only="auto" hidden><span data-i18n="crop.padding"></span><input id="crop-padding" type="number" min="0" max="200" step="0.5" value="5" inputmode="decimal" /></label>
+                  <div class="wide" data-crop-only="auto" hidden>
+                    <button type="button" id="crop-detect" class="ghost-button" data-i18n="crop.detect"></button>
+                  </div>
+                  <label class="field wide"><span data-i18n="crop.pages"></span><input id="crop-pages" type="text" data-i18n-placeholder="crop.pagesPlaceholder" autocomplete="off" /></label>
+                  <label class="check-row wide"><input id="crop-permanent" type="checkbox" /><span data-i18n="crop.permanent"></span></label>
+                  <p class="muted wide" data-i18n="crop.note"></p>
+                </div>
+                <figure class="crop-preview" id="crop-preview" hidden>
+                  <div class="crop-stage" id="crop-stage">
+                    <img id="crop-image" alt="" draggable="false" />
+                    <div class="crop-box" id="crop-box" hidden></div>
+                  </div>
+                  <figcaption id="crop-caption" class="muted"></figcaption>
+                </figure>
+              </div>
             </section>
 
             <!-- Extract content -->
@@ -322,6 +456,72 @@
               <div class="section-head"><div><h2 data-i18n="unlock.section"></h2><p data-i18n="unlock.sectionHelp"></p></div></div>
               <div class="form-grid card">
                 <label class="field wide"><span data-i18n="unlock.password"></span><span class="pw-wrap"><input id="unlock-password" type="password" maxlength="128" autocomplete="current-password" autocapitalize="off" spellcheck="false" /><button type="button" class="icon-button" data-toggle-password="unlock-password" aria-pressed="false" data-i18n-aria="pw.show" data-i18n-title="pw.show"><svg class="i"><use href="#i-eye" /></svg></button></span><small data-i18n="unlock.passwordHelp"></small></label>
+              </div>
+            </section>
+
+            <!-- Redact -->
+            <section class="section" data-tools="redact" hidden>
+              <div class="section-head"><div><h2 data-i18n="redact.mode"></h2></div></div>
+              <div class="notice warn redact-warning"><svg class="i"><use href="#i-shield" /></svg><p data-i18n="redact.warning"></p></div>
+              <div class="segmented two" data-setting="redactMode">
+                <button type="button" class="segment" data-value="search"><b data-i18n="redact.search"></b><small data-i18n="redact.searchHelp"></small></button>
+                <button type="button" class="segment" data-value="areas"><b data-i18n="redact.areas"></b><small data-i18n="redact.areasHelp"></small></button>
+              </div>
+              <div class="redact-layout">
+                <div class="redact-controls">
+                  <div class="form-grid" data-redact-only="search">
+                    <label class="field wide"><span data-i18n="redact.terms"></span><textarea id="redact-terms" rows="4" spellcheck="false" autocomplete="off" data-i18n-placeholder="redact.termsPlaceholder"></textarea><small data-i18n="redact.termsHelp"></small></label>
+                    <div class="wide redact-options">
+                      <label class="check-row"><input id="redact-case" type="checkbox" checked /><span data-i18n="redact.caseInsensitive"></span></label>
+                      <label class="check-row"><input id="redact-word" type="checkbox" /><span data-i18n="redact.wholeWord"></span></label>
+                      <label class="check-row"><input id="redact-regex" type="checkbox" /><span data-i18n="redact.regex"></span></label>
+                    </div>
+                    <fieldset class="wide redact-presets"><legend data-i18n="redact.presets"></legend>
+                      <label class="check-row"><input type="checkbox" data-redact-preset="email" /><span data-i18n="redact.preset.email"></span></label>
+                      <label class="check-row"><input type="checkbox" data-redact-preset="phone" /><span data-i18n="redact.preset.phone"></span></label>
+                      <label class="check-row"><input type="checkbox" data-redact-preset="tckn" /><span data-i18n="redact.preset.tckn"></span></label>
+                      <label class="check-row"><input type="checkbox" data-redact-preset="iban" /><span data-i18n="redact.preset.iban"></span></label>
+                      <label class="check-row"><input type="checkbox" data-redact-preset="card" /><span data-i18n="redact.preset.card"></span></label>
+                      <label class="check-row"><input type="checkbox" data-redact-preset="date" /><span data-i18n="redact.preset.date"></span></label>
+                    </fieldset>
+                    <label class="field wide"><span data-i18n="redact.pages"></span><input id="redact-pages" type="text" data-i18n-placeholder="redact.pagesPlaceholder" autocomplete="off" /></label>
+                    <div class="wide redact-find-row">
+                      <button type="button" id="redact-find" class="ghost-button" data-i18n="redact.find"></button>
+                      <span id="redact-summary" class="muted" role="status" aria-live="polite"></span>
+                    </div>
+                    <div class="wide redact-bulk" id="redact-bulk" hidden>
+                      <button type="button" id="redact-all-on" class="ghost-button" data-i18n="redact.selectAll"></button>
+                      <button type="button" id="redact-all-off" class="ghost-button" data-i18n="redact.selectNone"></button>
+                    </div>
+                    <ul id="redact-results" class="redact-results wide" hidden></ul>
+                  </div>
+                  <div class="form-grid" data-redact-only="areas" hidden>
+                    <p class="muted wide" data-i18n="redact.areasHint"></p>
+                    <label class="check-row wide"><input id="redact-all-pages" type="checkbox" /><span data-i18n="redact.allPages"></span></label>
+                    <label class="field wide"><span data-i18n="redact.areaPages"></span><input id="redact-area-pages" type="text" data-i18n-placeholder="redact.areaPagesPlaceholder" autocomplete="off" /></label>
+                    <ul id="redact-areas" class="redact-results wide" hidden></ul>
+                  </div>
+                  <div class="form-grid redact-output">
+                    <div class="wide segmented two" data-setting="redactFill">
+                      <button type="button" class="segment" data-value="black"><b data-i18n="redact.fillBlack"></b></button>
+                      <button type="button" class="segment" data-value="white"><b data-i18n="redact.fillWhite"></b></button>
+                    </div>
+                    <label class="check-row wide"><input id="redact-label" type="checkbox" /><span data-i18n="redact.label"></span></label>
+                    <label class="check-row wide"><input id="redact-strip" type="checkbox" checked /><span data-i18n="redact.strip"></span></label>
+                  </div>
+                </div>
+                <figure class="redact-viewer" id="redact-viewer" hidden>
+                  <div class="redact-pager">
+                    <button type="button" id="redact-prev" class="icon-button" data-i18n-title="redact.prev" data-i18n-aria="redact.prev"><svg class="i"><use href="#i-up" /></svg></button>
+                    <label class="redact-page-input"><span data-i18n="redact.page"></span> <input id="redact-page" type="number" min="1" value="1" inputmode="numeric" /> <span id="redact-page-total"></span></label>
+                    <button type="button" id="redact-next" class="icon-button" data-i18n-title="redact.next" data-i18n-aria="redact.next"><svg class="i"><use href="#i-down" /></svg></button>
+                  </div>
+                  <div class="redact-stage" id="redact-stage">
+                    <img id="redact-image" alt="" draggable="false" />
+                    <div class="redact-layer" id="redact-layer"></div>
+                  </div>
+                  <figcaption id="redact-caption" class="muted"></figcaption>
+                </figure>
               </div>
             </section>
 
@@ -389,7 +589,19 @@
           </label>
           <div class="setting-row">
             <div><strong data-i18n="updates.manual"></strong><small id="update-status" aria-live="polite" data-i18n="updates.manualHelp"></small></div>
-            <button type="button" id="update-check-now" class="secondary-button"><svg class="i"><use href="#i-rotate" /></svg><span data-i18n="updates.checkNow"></span></button>
+            <button type="button" id="update-check-now" class="ghost-button"><svg class="i"><use href="#i-rotate" /></svg><span data-i18n="updates.checkNow"></span></button>
+          </div>
+        </section>
+        <section class="settings-group" id="settings-external-group" aria-labelledby="settings-external">
+          <h3 id="settings-external" data-i18n="settings.external"></h3>
+          <div class="setting-row stacked">
+            <div><strong>LibreOffice</strong><small id="office-setting-status" aria-live="polite"></small><small data-i18n="office.settingHelp"></small></div>
+            <div class="path-row">
+              <input id="office-path" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="office.pathPlaceholder" data-i18n-aria="office.pathLabel" />
+              <button type="button" id="office-save" class="ghost-button" data-i18n="office.save"></button>
+              <button type="button" id="office-auto" class="ghost-button" data-i18n="office.auto"></button>
+            </div>
+            <a class="setting-link" href="https://www.libreoffice.org/download/download/" target="_blank" rel="noopener"><svg class="i"><use href="#i-open" /></svg><span data-i18n="office.download"></span></a>
           </div>
         </section>
       </div>
