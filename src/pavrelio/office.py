@@ -365,6 +365,15 @@ def check_content(name: str | None, extension: str, path: Path) -> None:
         raise PdfToolError(f"{label} dosya içeriği uzantısıyla uyuşmuyor.")
 
 
+def _excerpt(output: str, limit: int = 1500) -> str:
+    """Head and tail of LibreOffice's output for the log: a crash prints its cause first and a
+    long backtrace after it, so the tail alone hides why it failed."""
+    output = output.strip()
+    if len(output) <= 2 * limit:
+        return output
+    return f"{output[:limit]}\n[...]\n{output[-limit:]}"
+
+
 def _csv_filter(path: Path) -> str:
     """LibreOffice import options for CSV: sniffed separator, quote ", UTF-8, from row 1."""
     try:
@@ -453,7 +462,7 @@ def convert_to_pdf(documents: list[tuple[str, Blob]]) -> list[Blob]:
                 if result.returncode != 0:
                     log.warning(
                         "LibreOffice exited with %s for a %s file: %s",
-                        result.returncode, extension, result.output[-2000:].strip(),
+                        result.returncode, extension, _excerpt(result.output),
                     )
                     raise PdfToolError(f"{label} dönüştürülemedi.")
                 produced = output_dir / f"{stem}.pdf"
@@ -462,7 +471,7 @@ def convert_to_pdf(documents: list[tuple[str, Blob]]) -> list[Blob]:
                 except PdfToolError:
                     log.warning(
                         "LibreOffice produced no usable PDF for a %s file: %s",
-                        extension, result.output[-2000:].strip(),
+                        extension, _excerpt(result.output),
                     )
                     raise
                 results.append(spool.copy_source(produced))

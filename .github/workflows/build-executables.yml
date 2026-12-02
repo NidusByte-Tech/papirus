@@ -37,8 +37,10 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends fonts-dejavu-core libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui \
-            || sudo apt-get install -y --no-install-recommends fonts-dejavu-core libreoffice-core libreoffice-writer libreoffice-calc libreoffice-impress
+          # The full packages, as Ubuntu desktop users have them: the -nogui Impress build of
+          # LibreOffice 7.3 (jammy) aborts on every presentation conversion.
+          sudo apt-get install -y --no-install-recommends fonts-dejavu-core \
+            libreoffice-core libreoffice-writer libreoffice-calc libreoffice-impress
           soffice --version
       - name: Install
         run: uv sync --extra dev
