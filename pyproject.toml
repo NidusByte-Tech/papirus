@@ -60,6 +60,8 @@ Releases = "https://github.com/berksemerci/pavrelio/releases"
 dev = [
   "httpx>=0.28,<1",
   "pytest>=8,<10",
+  # Only to build a real .pptx in the LibreOffice tests; not shipped with the app.
+  "python-pptx>=1,<2",
   "ruff>=0.11,<1",
 ]
 build = [

@@ -1,6 +1,6 @@
 """Office -> PDF with a real LibreOffice. Skipped unless soffice is installed (CI installs it on
-Linux). PowerPoint is covered with a hand-written .odp (python-pptx is not a dependency): both
-go through LibreOffice Impress, and .pptx/.ppt only differ in the import filter."""
+Linux). PowerPoint is covered with a real .pptx built by python-pptx (a dev-only dependency; a
+hand-written minimal .odp crashed LibreOffice 7.3 on Ubuntu 22.04, real files convert fine)."""
 
 import re
 from io import BytesIO
@@ -76,18 +76,19 @@ def ods() -> bytes:
     )
 
 
-def odp() -> bytes:
-    def slide(number: int) -> str:
-        return (
-            f'<draw:page draw:name="s{number}"><draw:frame svg:x="2cm" svg:y="2cm" '
-            f'svg:width="20cm" svg:height="3cm"><draw:text-box><text:p>{TURKISH} {number}'
-            "</text:p></draw:text-box></draw:frame></draw:page>"
-        )
+def pptx() -> bytes:
+    """A real PowerPoint file (python-pptx, dev-only dependency) with two slides."""
+    from pptx import Presentation
+    from pptx.util import Cm
 
-    return odf(
-        "application/vnd.oasis.opendocument.presentation",
-        f"<office:presentation>{slide(1)}{slide(2)}</office:presentation>",
-    )
+    presentation = Presentation()
+    for number in (1, 2):
+        slide = presentation.slides.add_slide(presentation.slide_layouts[6])  # blank layout
+        box = slide.shapes.add_textbox(Cm(2), Cm(2), Cm(20), Cm(3))
+        box.text_frame.text = f"{TURKISH} {number}"
+    output = BytesIO()
+    presentation.save(output)
+    return output.getvalue()
 
 
 def docx() -> bytes:
@@ -141,7 +142,7 @@ def has_turkish(text: str) -> bool:
         ("tablo.xlsx", xlsx, 2),  # every sheet is printed
         ("belge.odt", odt, 1),
         ("tablo.ods", ods, 1),
-        ("sunum.odp", odp, 2),
+        ("sunum.pptx", pptx, 2),
     ],
 )
 def test_real_conversion_keeps_pages_and_turkish_text(name, build, pages):

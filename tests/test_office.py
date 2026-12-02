@@ -446,11 +446,12 @@ def test_libreoffice_is_called_safely(client, fake):
     assert not [a for a in args if "macro" in a.lower() or a.startswith("--accept")]
     assert call["source_exists"] is True
     assert Path(args[-1]).suffix == ".docx" and "Rapor" not in args[-1]  # neutral input name
-    spool_folder = str(spool.spool_dir())
+    # Compare real paths: on macOS the temp folder /var/... is a symlink to /private/var/...
+    spool_folder = os.path.realpath(spool.spool_dir())
     outdir = args[args.index("--outdir") + 1]
-    assert outdir.startswith(spool_folder)
-    assert call["profile_dir"].startswith(spool_folder)
-    assert call["cwd"].startswith(spool_folder)
+    assert os.path.realpath(outdir).startswith(spool_folder)
+    assert os.path.realpath(call["profile_dir"]).startswith(spool_folder)
+    assert os.path.realpath(call["cwd"]).startswith(spool_folder)
     assert not Path(call["profile_dir"]).exists()  # the private profile is gone again
     assert spool.spool_files() == []
 
