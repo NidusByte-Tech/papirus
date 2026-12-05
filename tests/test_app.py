@@ -119,3 +119,40 @@ def test_static_assets_are_revalidated(client):
     etag = response.headers.get("etag")
     assert etag
     assert client.get("/static/style.css", headers={"If-None-Match": etag}).status_code == 304
+
+
+def test_other_websites_cannot_use_the_api(client):
+    """A form on any website can POST to 127.0.0.1 without a preflight (CSRF): refuse it."""
+    pdf = ("a.pdf", b"%PDF-1.4\n", "application/pdf")
+    attempts = [
+        {"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"},
+        {"Sec-Fetch-Site": "cross-site"},
+        {"Sec-Fetch-Site": "same-site"},
+        {"Origin": "null"},
+        {"Origin": "http://127.0.0.1:9999"},  # another local port is another origin
+    ]
+    for headers in attempts:
+        response = client.post("/api/page-count", files={"file": pdf}, headers=headers)
+        assert response.status_code == 403, headers
+        english = client.post(
+            "/api/merge", files={"files": pdf}, headers={**headers, "X-Lang": "en"}
+        )
+        assert english.status_code == 403
+        assert english.json()["detail"] == "This action can only be made from the app's own window."
+    assert client.delete("/api/documents/x", headers=attempts[0]).status_code == 403
+    # reads stay open (they change nothing; the browser keeps the response from the other site)
+    assert client.get("/api/health", headers=attempts[0]).status_code == 200
+
+
+def test_the_app_window_and_local_scripts_can_use_the_api(client):
+    ok = [
+        {"Origin": "http://testserver", "Sec-Fetch-Site": "same-origin"},
+        {"Sec-Fetch-Site": "none"},  # typed into the address bar / opened by the app itself
+        {},  # curl, scripts, the smoke test
+    ]
+    for headers in ok:
+        response = client.post(
+            "/api/page-count", files={"file": ("a.pdf", b"not a pdf", "application/pdf")},
+            headers=headers,
+        )
+        assert response.status_code == 422, headers  # reached the endpoint (invalid PDF)

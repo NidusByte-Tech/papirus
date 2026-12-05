@@ -30,6 +30,7 @@ BUNDLE_ID = "io.github.berksemerci.pavrelio"
 datas = [
     (str(SOURCE / "static"), "pavrelio/static"),
     (str(SOURCE / "licenses"), "pavrelio/licenses"),
+    (str(SOURCE / "data"), "pavrelio/data"),  # sRGB ICC profile for PDF/A (ICC license)
     (str(PROJECT_ROOT / "LICENSE"), "pavrelio"),
 ]
 datas += collect_data_files("webview")
@@ -41,9 +42,14 @@ hiddenimports = collect_submodules("uvicorn") + collect_submodules(
 # Worker-pool task module is imported by name in child processes; XMP support needs lxml.
 # redact_search is also the target of a one-shot spawned process (user regular expressions).
 hiddenimports += ["pavrelio.parallel_tasks", "pavrelio.workers", "pavrelio.redact_search", "lxml.etree"]
+# Scan clean-up page tasks run in worker processes (NumPy is collected by its PyInstaller hook).
+hiddenimports += ["pavrelio.scan_tasks", "pavrelio.scan_engine", "numpy"]
+# PDF comparison and PDF -> PowerPoint page tasks also run in worker processes (python-pptx's
+# default template is a data file collected with the package below).
+hiddenimports += ["pavrelio.compare_tasks", "pavrelio.pptx_tasks"]
 
 for package in (
-    "pypdfium2", "pypdfium2_raw", "docx", "multipart", "python_multipart", "reportlab",
+    "pypdfium2", "pypdfium2_raw", "docx", "pptx", "multipart", "python_multipart", "reportlab",
     "pdfminer",  # CMap data for CID fonts (redaction reads fonts through pdfminer)
     "pikepdf",  # compiled _core module + the QPDF shared library in pikepdf.libs / .dylibs
 ):
@@ -54,6 +60,25 @@ for package in (
     datas += package_datas
     binaries += package_binaries
     hiddenimports += package_imports
+
+# Digital signatures (pyHanko + validator): the Mozilla root bundle (certifi's cacert.pem) and the
+# time-zone data (tzlocal) are data files; aiohttp (the optional RFC 3161 client) and its compiled
+# helpers are collected whole. The pyHanko extras that are not installed (PKCS#11, OpenType
+# fonts, EU qualified-trust lists, the CLI) are left out on purpose.
+for package in ("pyhanko_certvalidator", "certifi", "tzdata", "aiohttp", "multidict", "yarl",
+                "frozenlist", "propcache", "aiosignal", "asn1crypto"):
+    try:
+        package_datas, package_binaries, package_imports = collect_all(package)
+    except Exception:  # not installed on this platform/version
+        continue
+    datas += package_datas
+    binaries += package_binaries
+    hiddenimports += package_imports
+datas += collect_data_files("pyhanko")
+hiddenimports += collect_submodules(
+    "pyhanko",
+    filter=lambda name: not any(part in name for part in ("pkcs11", "opentype", "qualified", "cli")),
+)
 
 # Optional Tesseract OCR engine prepared by scripts/build.py (Windows builds).
 TESSERACT_BUNDLE = PROJECT_ROOT / "build" / "tesseract"

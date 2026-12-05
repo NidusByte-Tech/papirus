@@ -57,6 +57,53 @@ download or install LibreOffice.
 - If you choose a LibreOffice location under *Settings → External programs*, that path is saved
   in `settings.json` in the data folder below. It is only ever used to start that program.
 
+## PDF/A and Ghostscript
+
+The *Convert to PDF/A* tool does not convert documents itself: it starts the **Ghostscript you
+have already installed** on your own computer. Pavrelio does not include, download or install
+Ghostscript (it is licensed under the AGPL).
+
+- Your documents are handed to Ghostscript through temporary files in the private folder
+  described above; **nothing is uploaded anywhere**. Ghostscript is started with its `-dSAFER`
+  sandbox, one run at a time, and the files are deleted when the conversion ends.
+- If you choose a Ghostscript location under *Settings → External programs*, that path is saved
+  in `settings.json` in the data folder below. It is only ever used to start that program.
+
+## OCR language packs (optional download)
+
+English and Turkish text recognition is built in. **Only when you click *Download* next to a
+language** under *Settings → OCR languages*, Pavrelio makes one HTTPS request for that language's
+data file:
+
+- **From:** `raw.githubusercontent.com`, the official `tesseract-ocr/tessdata_fast` repository
+  (at a fixed, pinned commit); redirects are followed only within GitHub's own file hosts.
+- **What is sent:** an ordinary `GET` request for `<language>.traineddata` with
+  `User-Agent: Pavrelio/<version>`. **Nothing about your documents, file names or settings is
+  sent.** As with any website, GitHub receives your IP address.
+- **Checks:** the size and a SHA-256 checksum of every file are built into Pavrelio; a file that
+  does not match is deleted and not used.
+- **Stored in:** a `tessdata` folder inside the data folder below. *Remove* deletes the file again.
+
+No language is ever downloaded automatically.
+
+## Digital signatures
+
+- The *Add signature* tool stamps a picture on a page and the *Verify signatures* tool reads the
+  PDF; both work entirely on your computer.
+- The *Digital signature* tool needs your **PKCS#12 certificate file and its password**. They are
+  sent only to the app's local server on your own computer (in the request body, never in a URL),
+  used in memory to create the signature, and then discarded: they are not written to disk, not
+  logged and not kept, and the password field is cleared as soon as the request has been sent.
+- Certificates you add under *Settings → Trusted certificates* are public certificates; they are
+  copied into a `trusted-certificates` folder inside the data folder below (files that contain a
+  private key are refused).
+- Verification is offline: it does not contact certificate authorities, OCSP or CRL servers.
+- **Optional timestamp.** If, and only if, you tick *Add an RFC 3161 timestamp* and enter a server
+  address, the *Digital signature* tool sends **one HTTPS/HTTP request to that address**: a
+  timestamp request containing a hash (digest) of the signature value, not your document. The
+  server you chose sees that request and your IP address, and its own privacy policy applies.
+  The option is off by default; while it is off the tool makes no network request at all.
+
 ## What the app does not do
 
 - No account or sign-up.
@@ -65,11 +112,12 @@ download or install LibreOffice.
 
 ## Network access
 
-The app makes **one** kind of network request, and you can turn it off:
+The app makes **one** kind of request on its own, and you can turn it off (the only others are the optional signature timestamp, which you must enter and enable yourself — see [Digital signatures](#digital-signatures) — and the optional OCR language download that starts only when you click it — see [OCR language packs](#ocr-language-packs-optional-download)):The app makes **one** kind of request on its own, and you can turn it off (the only other one is the optional signature timestamp, which you must enter and enable yourself: see [Digital signatures](#digital-signatures)):
 
 | Request | When | What is sent | Purpose |
 |---|---|---|---|
 | Update check to `api.github.com` | On start-up (at most every 6 hours) while *Check for updates automatically* is enabled under Settings → Updates, and whenever you press *Check now* there | A standard HTTPS request with the app version in the `User-Agent` header. No documents, file names or personal data. | Show a notice when a newer version is released |
+| OCR language file from `raw.githubusercontent.com` | Only when you click *Download* for a language under Settings → OCR languages | An ordinary HTTPS `GET` for one `.traineddata` file with the app version in the `User-Agent` header. No documents, file names or personal data. | Install an extra OCR language (verified against a built-in SHA-256 checksum) |
 
 As with any website, GitHub receives your IP address when this request is made. GitHub's handling
 of that data is described in the
@@ -81,7 +129,7 @@ link — open in your web browser and are subject to the privacy policies of tho
 ## Data stored on your computer
 
 The app stores a few preferences locally (theme, language, the *Check for updates* setting,
-the optional LibreOffice path in `settings.json`, and webview storage) in your user profile:
+the optional LibreOffice and Ghostscript paths in `settings.json`, OCR language files you chose to download in `tessdata`, and webview storage) in your user profile:
 
 - Windows: `%LOCALAPPDATA%\Pavrelio`
 - macOS: `~/Library/Application Support/Pavrelio`
@@ -123,5 +171,15 @@ Questions or concerns: open an issue at
   (Pavrelio LibreOffice'i içermez, indirmez); belgeler hiçbir yere yüklenmez ve LibreOffice her
   dönüştürmede, sonra silinen özel bir geçici profille açılır. Ayarlar'da seçtiğiniz LibreOffice yolu
   yalnızca bilgisayarınızdaki `settings.json` dosyasında saklanır.
+- PDF/A aracı, bilgisayarınızda **zaten kurulu olan Ghostscript**'i yerel olarak, `-dSAFER` korumasıyla
+  çalıştırır (Pavrelio Ghostscript'i içermez, indirmez); belgeler hiçbir yere yüklenmez. Seçtiğiniz
+  Ghostscript yolu yalnızca bilgisayarınızdaki `settings.json` dosyasında saklanır.
+- OCR dilleri (isteğe bağlı): Türkçe ve İngilizce uygulamayla gelir. Ayarlar'da bir dilin yanındaki
+  **İndir**'e tıklarsanız, yalnızca o dil dosyası için `raw.githubusercontent.com` üzerindeki resmi
+  `tesseract-ocr/tessdata_fast` deposundan tek bir HTTPS `GET` isteği yapılır; belgeleriniz, dosya
+  adlarınız veya ayarlarınız gönderilmez. Dosyanın boyutu ve SHA-256 değeri uygulamaya gömülü
+  değerlerle doğrulanır; uyuşmazsa silinir. Dosya, veri klasörünüzdeki `tessdata` içinde durur ve
+  **Kaldır** ile silinir. Hiçbir dil kendiliğinden indirilmez.
+- Dijital imza aracı sertifika dosyanızı (.p12/.pfx) ve parolanızı yalnızca bilgisayarınızdaki yerel sunucuya gönderir; bellekte kullanılır, diske yazılmaz, kayda geçmez ve parola alanı istek gönderilir gönderilmez temizlenir. İmza doğrulama çevrimdışıdır. Yalnızca siz **RFC 3161 zaman damgası** seçeneğini açıp bir sunucu adresi girerseniz, bu araç o adrese imzanın özet değerini içeren tek bir istek gönderir (belgeniz değil); seçenek varsayılan olarak kapalıdır.
 - Tema, dil ve güncelleme tercihi yalnızca bilgisayarınızda saklanır (yukarıdaki klasörler).
 - Sorular için: <https://github.com/berksemerci/pavrelio/issues>

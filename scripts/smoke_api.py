@@ -102,6 +102,35 @@ def pages_of(data: bytes) -> int:
         return len(pdf.pages)
 
 
+def throwaway_p12(password: str) -> bytes:
+    """A self-signed signing certificate + key in a PKCS#12 file, made here and never kept."""
+    import datetime
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.serialization import pkcs12
+    from cryptography.x509.oid import NameOID
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Pavrelio Smoke Test")])
+    now = datetime.datetime.now(datetime.UTC)
+    cert = (
+        x509.CertificateBuilder().subject_name(name).issuer_name(name)
+        .public_key(key.public_key()).serial_number(x509.random_serial_number())
+        .not_valid_before(now - datetime.timedelta(days=1))
+        .not_valid_after(now + datetime.timedelta(days=2))
+        .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+        .add_extension(x509.KeyUsage(
+            digital_signature=True, content_commitment=True, key_encipherment=False,
+            data_encipherment=False, key_agreement=False, key_cert_sign=False, crl_sign=False,
+            encipher_only=False, decipher_only=False), critical=True)
+        .sign(key, hashes.SHA256())
+    )
+    return pkcs12.serialize_key_and_certificates(
+        b"smoke", key, cert, None, serialization.BestAvailableEncryption(password.encode()))
+
+
 def step(name: str, started: float) -> None:
     print(f"  ok  {name} ({time.monotonic() - started:.1f}s)", flush=True)
 
@@ -173,6 +202,33 @@ def main() -> int:
             pikepdf.parse_content_stream(pdf.pages[0])).split())
     assert b"Ahmet" not in shown and b"keep this line" in shown, "redaction left the text in"
     step("redact (search, content-stream surgery, verification)", started)
+
+    started = time.monotonic()
+    p12_password = "smoke-" + uuid.uuid4().hex
+    p12 = throwaway_p12(p12_password)
+    signed = request(base, "/api/sign/digital",
+                     fields={"password": p12_password, "reason": "smoke test"},
+                     files=[("file", "secret.pdf", secret), ("certificate", "smoke.p12", p12)])
+    assert signed.startswith(secret), "the signature is not an incremental update of the input"
+    report = json.loads(request(base, "/api/verify", files=[("file", "signed.pdf", signed)]))
+    assert len(report["signatures"]) == 1, f"expected one signature, got {report!r}"
+    found = report["signatures"][0]
+    assert found["integrity"] == "valid" and found["coverage"] == "entire_file", found
+    assert found["verdict"] == "untrusted" and found["trust_problem"] == "self_signed", found
+    index = signed.index(b"/Type")  # a byte inside the signed range
+    changed = signed[:index] + b"/Tyqe" + signed[index + 5:]
+    broken = json.loads(request(base, "/api/verify", files=[("file", "changed.pdf", changed)]))
+    assert broken["signatures"][0]["verdict"] == "invalid", "a changed file must not verify"
+    step("digital signature (pyHanko): sign, verify (valid, untrusted), detect changes", started)
+
+    started = time.monotonic()
+    picture = request(base, "/api/sign/image", fields={"mode": "text", "name": "Ali Veli"})
+    assert picture[1:4] == b"PNG", "typed signature is not a PNG"
+    placements = json.dumps([{"page": 1, "x": 20, "y": 120, "w": 120, "h": 40}])
+    stamped = request(base, "/api/sign/visual", fields={"placements": placements},
+                      files=[("file", "secret.pdf", secret), ("image", "signature.png", picture)])
+    assert pages_of(stamped) == 1 and len(stamped) > len(secret), "visual signature not stamped"
+    step("visual signature (typed name stamped on the page)", started)
 
     pool = health(base)["parallel"]
     print(f"Worker pool after the parallel steps: {pool}", flush=True)

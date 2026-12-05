@@ -29,14 +29,18 @@ Standard license texts (Apache-2.0, BSD, MIT, LGPL, GPL, …) come from the
 | PyInstaller bootloader | GPL-2.0-or-later WITH Bootloader-exception |
 | PDFium via pypdfium2 (incl. its third-party code) | BSD-3-Clause, Apache-2.0 and dependency licenses |
 | Tesseract OCR | Apache-2.0 |
+| sRGB2014 ICC color profile (output intent of PDF/A files) | ICC free-distribution license ([text](src/pavrelio/licenses/ICC-sRGB2014.txt)) |
 | Leptonica | BSD-2-Clause |
 | Image libraries used by Leptonica: libjpeg-turbo, libpng, LibTIFF, libwebp, GIFLIB, OpenJPEG, zlib | BSD-style, MIT, Zlib, IJG, libpng, libtiff |
 | FastAPI, Starlette, Uvicorn, Pydantic, AnyIO, h11, websockets, httptools, watchfiles | MIT / BSD-3-Clause |
 | pypdf, pdfplumber, pdfminer.six | BSD-3-Clause / MIT |
 | Pillow | MIT-CMU (+ bundled library licenses) |
 | ReportLab | BSD-style (ReportLab license) |
-| python-docx, openpyxl, lxml | MIT / BSD-3-Clause |
+| python-docx, python-pptx, openpyxl, XlsxWriter, lxml | MIT / BSD-3-Clause / BSD-2-Clause |
 | cryptography | Apache-2.0 OR BSD-3-Clause |
+| pyHanko, pyhanko-certvalidator, asn1crypto, oscrypto, tzlocal, uritools (digital signatures) | MIT |
+| aiohttp, yarl, multidict, frozenlist, propcache, aiosignal, aiohappyeyeballs, attrs, tzdata (pyHanko's HTTP client and time zones) | Apache-2.0 / MIT / PSF-2.0 |
+| certifi (Mozilla root certificates used to verify signatures) | MPL-2.0 |
 | pywebview, bottle, proxy_tools | BSD-3-Clause / MIT |
 
 ### Windows

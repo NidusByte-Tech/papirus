@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from . import engine, office, spool
+from . import engine, ghostscript, office, spool
 from .compress_service import (
     DPI_CHOICES,
     MAX_QUALITY,
@@ -38,9 +38,16 @@ from .crop_service import crop_pdf
 from .errors import PdfToolError
 from .extract_service import MODES as EXTRACT_MODES
 from .extract_service import extract_content
+from .forms_service import flatten_pdf
 from .i18n import translate
 from .ocr import find_tesseract, ocr_pdf
+from .pptx_service import DPI_CHOICES as PPTX_DPI_CHOICES
+from .pptx_service import MODES as PPTX_MODES
+from .pptx_service import pdf_to_pptx
+from .preview import PDFIUM_LOCK
 from .repair_service import repair_pdf
+from .scan_service import ScanOptions, clean_scan
+from .scan_service import parse_dpi as parse_scan_dpi
 from .security_service import decrypt_pdf, encrypt_pdf
 from .spool import Blob
 from .tools_service import StampOptions, pdf_to_images, stamp_pdf, write_metadata
@@ -348,12 +355,47 @@ def _office_check() -> None:
         raise PdfToolError(office.MISSING_MESSAGE)
 
 
+def _scan_parse(o: dict[str, Any]) -> ScanOptions:
+    return ScanOptions(
+        remove_blank=_flag(o, "remove_blank", False),
+        sensitivity=_text(o, "blank_sensitivity", "medium"),
+        report_only=_flag(o, "blank_report_only", False),
+        auto_rotate=_flag(o, "auto_rotate", False),
+        deskew=_flag(o, "deskew", False),
+        enhance=_flag(o, "enhance", False),
+        mode=_text(o, "mode", "gray"),
+        dpi=parse_scan_dpi(_text(o, "dpi", "200")),
+        orient_confidence=_number(o, "orient_confidence", 5.0),
+        despeckle=_flag(o, "despeckle", True),
+        sharpen=_flag(o, "sharpen", False),
+    ).validate()
+
+
+def _scan_run(blob: Blob, _name: str, p: ScanOptions, _lang: str) -> Produced:
+    result, _report = clean_scan(_source(blob), p, spool=True)
+    return Produced(result, "pdf", "iyilestirilmis")
+
+
 def _no_options(_o: dict[str, Any]) -> None:
     return None
 
 
 def _unlock_parse(o: dict[str, Any]) -> dict[str, str]:
     return {"password": _text(o, "password")}
+
+
+def _pdfa_parse(o: dict[str, Any]) -> str:
+    return ghostscript.check_level(_text(o, "level", ghostscript.DEFAULT_LEVEL))
+
+
+def _pdfa_run(blob: Blob, _name: str, level: Any, _lang: str) -> Produced:
+    result, _report = ghostscript.convert_to_pdfa(blob, level)
+    return Produced(result, "pdf", "pdfa")
+
+
+def _pdfa_check() -> None:
+    if ghostscript.find_ghostscript() is None:
+        raise ghostscript.missing_error()
 
 
 def _memory(_p: Any) -> int:
@@ -407,7 +449,61 @@ OPERATIONS: dict[str, Operation] = _define(
     Operation("office", "office", frozenset(), _no_options, _office_run,
               limit=lambda _p: office.MAX_OFFICE_SIZE, check=_office_check,
               names=("office-pdf", "office-to-pdf")),
+    Operation(
+        "scan", "pdf",
+        frozenset({"remove_blank", "blank_sensitivity", "blank_report_only", "auto_rotate",
+                   "deskew", "enhance", "mode", "dpi", "orient_confidence", "despeckle",
+                   "sharpen"}),
+        _scan_parse, _scan_run, names=("tarama-iyilestir", "clean-scan"),
+    ),
+    Operation("pdfa", "pdf", frozenset({"level"}), _pdfa_parse, _pdfa_run, check=_pdfa_check,
+              names=("pdfa", "pdfa")),
 )
+
+
+# Flatten forms and PDF -> PowerPoint (added after the registry above; same service calls as the
+# single-file endpoints).
+def _flatten_parse(o: dict[str, Any]) -> dict[str, bool]:
+    return {
+        "flatten_all": bool(_flag(o, "flatten_all", False)),
+        "allow_breaking_signatures": bool(_flag(o, "allow_breaking_signatures", False)),
+    }
+
+
+def _flatten_run(blob: Blob, _name: str, p: Any, _lang: str) -> Produced:
+    result, _report = flatten_pdf(
+        _source(blob), flatten_all=p["flatten_all"],
+        allow_breaking_signatures=p["allow_breaking_signatures"], spool=True,
+    )
+    return Produced(result, "pdf", "duzlestirildi")
+
+
+def _powerpoint_parse(o: dict[str, Any]) -> dict[str, Any]:
+    mode = _text(o, "mode", "fidelity")
+    if mode not in PPTX_MODES:
+        raise PdfToolError("Geçersiz dönüşüm modu seçildi.")
+    dpi = _int(o, "dpi", 150)
+    if dpi not in PPTX_DPI_CHOICES:
+        raise PdfToolError("Geçersiz çözünürlük.")
+    return {
+        "mode": mode, "dpi": dpi, "pages": _text(o, "pages", "all") or "all",
+        "notes": bool(_flag(o, "notes", False)),
+    }
+
+
+def _powerpoint_run(blob: Blob, _name: str, p: Any, _lang: str) -> Produced:
+    with PDFIUM_LOCK:
+        result = pdf_to_pptx(blob.read(), p["mode"], p["dpi"], p["pages"], p["notes"])
+    return Produced(result, "pptx", "")
+
+
+OPERATIONS.update(_define(
+    Operation("flatten", "pdf", frozenset({"flatten_all", "allow_breaking_signatures"}),
+              _flatten_parse, _flatten_run, names=("duzlestir", "flatten")),
+    Operation("powerpoint", "pdf", frozenset({"mode", "dpi", "pages", "notes"}),
+              _powerpoint_parse, _powerpoint_run, limit=_memory,
+              names=("powerpoint", "powerpoint")),
+))
 
 
 def get_operation(operation_id: str) -> Operation:

@@ -28,7 +28,22 @@ const configs = {
   redact: { group: "nav.security", endpoint: "/api/redact", kind: "pdf", multiple: false, queue: "single" },
   // Batch is the newest tool and starts the "Otomasyon" group; the file kind follows the chosen operation.
   batch: { group: "nav.automation", endpoint: "/api/batch", kind: "pdf", multiple: true, maxFiles: 200, queue: "batch", drop: "batch", offline: true },
+  // Clean up scan is appended last (sidebar: edit group) so the Ctrl/Cmd+1-9 shortcuts stay unchanged.
+  scan: { group: "nav.edit", endpoint: "/api/scan/clean", kind: "pdf", multiple: false, queue: "single", drop: "single" },
+  // Signatures (sign.js) live in the protection group; appended so the Ctrl/Cmd+1-9 shortcuts stay unchanged.
+  sign: { group: "nav.security", endpoint: "/api/sign/visual", kind: "pdf", multiple: false, queue: "single", drop: "single" },
+  digisign: { group: "nav.security", endpoint: "/api/sign/digital", kind: "pdf", multiple: false, queue: "single", drop: "single" },
+  verify: { group: "nav.security", endpoint: "/api/verify", kind: "pdf", multiple: false, queue: "single", drop: "single" },
+  // PDF/A (packs.js) needs an installed Ghostscript; appended so the Ctrl/Cmd+1-9 shortcuts stay unchanged.
+  pdfa: { group: "nav.convert", endpoint: "/api/pdfa", kind: "pdf", multiple: false, queue: "single", drop: "single" },
+  // Fill form + flatten (forms.js), PDF -> PowerPoint and Compare PDFs (compare.js): appended last so the Ctrl/Cmd+1-9 shortcuts stay unchanged.
+  forms: { group: "nav.edit", endpoint: "/api/forms/fill", kind: "pdf", multiple: false, queue: "single", drop: "single" },
+  powerpoint: { group: "nav.convert", endpoint: "/api/convert/powerpoint", kind: "pdf", multiple: false, queue: "single", drop: "single" },
+  compare: { group: "nav.convert", endpoint: "/api/compare", kind: "pdf", multiple: true, minFiles: 2, maxFiles: 2, queue: "compare" },
 };
+// Tools implemented in their own files register hooks here (sign.js):
+// { select(previous), render(), ready(), build(formData), submit(), detail(response), language(), settings(), clearSecrets() }
+const toolExtensions = {};
 const toolOrder = Object.keys(configs);
 
 const sourceColors = ["#1a7f70", "#3b82f6", "#16a34a", "#a855f7", "#f59e0b", "#ec4899", "#0ea5e9", "#84cc16", "#6366f1", "#14b8a6"];
@@ -266,7 +281,9 @@ function selectTool(tool) {
   if (tool === "metadata") fillMetadataForm();
   if (tool === "ocr") loadOcrStatus();
   if (tool === "office") loadOfficeStatus();
+  if (tool === "scan") onScanSelected();
   if (tool === "batch") onBatchSelected();
+  toolExtensions[tool]?.select?.(previous);
   renderAll();
 }
 
@@ -432,7 +449,9 @@ function renderAll() {
   updateSummary();
   syncCompressPanel();
   renderCropPreview();
+  renderScan();
   renderRedact();
+  Object.values(toolExtensions).forEach((extension) => extension.render?.());
   updateSubmitState();
 }
 
@@ -530,6 +549,7 @@ function syncSettings() {
   syncCompressPanel();
   syncCropPanel();
   syncRedactPanel();
+  Object.values(toolExtensions).forEach((extension) => extension.sync?.());
 }
 
 // Hints and the layout switch of "Extract content" follow the chosen mode.
@@ -756,425 +776,1031 @@ $("#crop-detect").addEventListener("click", async () => {
   }
 });
 
-/* ───────────── Redact sensitive data ───────────── */
-// Coordinates are "displayed points": origin at the top left of the visible page (CropBox after
-// /Rotate), y pointing down - the same system as /api/documents/{id}/pages/{n}/geometry and the
-// thumbnails, so a box is simply (pixel / stage size) x (page size in points).
-const redact = {
-  docId: null,
-  matches: [], // from /api/redact/preview: { id, page, kind, text, preview, boxes }
-  kept: new Set(), // ids of matches that will be redacted
-  areas: [], // { id, page, x0, y0, x1, y1, scope: "page" | "pages" | "all", pages: [] }
-  page: 1,
-  nextId: 1,
-  finding: false,
-  geometry: new Map(), // "docId:page" -> { width, height, rotate }
-  pending: new Set(),
-  warnings: [],
-  truncated: false,
-  searched: false,
-};
-const REDACT_MIN_PX = 4;
-let redactDrag = null;
-
-function redactDocument() {
-  const entry = state.files[0];
-  const meta = entry && state.metadata.get(entry.id);
-  return meta?.status === "ready" && meta.docId ? meta : null;
-}
-
-function redactReady() {
-  return redact.kept.size > 0 || redact.areas.length > 0;
-}
-
-// Matches and areas belong to one document; a different file starts over.
-function syncRedactDocument(meta) {
-  const id = meta ? meta.docId : null;
-  if (redact.docId === id) return;
-  redact.docId = id;
-  redact.matches = [];
-  redact.kept = new Set();
-  redact.areas = [];
-  redact.page = 1;
-  redact.warnings = [];
-  redact.truncated = false;
-  redact.searched = false;
-  redact.geometry.clear();
-}
-
-function parsePageList(expression, total) {
-  const pages = new Set();
-  for (const part of expression.split(",").map((item) => item.trim()).filter(Boolean)) {
-    const match = part.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
-    if (!match) return null;
-    const start = Number(match[1]);
-    const end = Number(match[2] || match[1]);
-    if (start < 1 || end < start || end > total) return null;
-    for (let page = start; page <= end; page += 1) pages.add(page);
-  }
-  return pages.size ? [...pages].sort((a, b) => a - b) : null;
-}
-
-function areaOnPage(area, page) {
-  if (area.scope === "all") return true;
-  if (area.scope === "pages") return area.pages.includes(page);
-  return area.page === page;
-}
-
-function areaScopeText(area) {
-  if (area.scope === "all") return t("redact.scopeAll");
-  if (area.scope === "pages") return t("redact.scopePages", { pages: compactPages(area.pages) });
-  return t("redact.scopePage", { page: area.page });
-}
-
-function compactPages(pages) {
-  const parts = [];
-  let start = pages[0];
-  let previous = pages[0];
-  for (let index = 1; index <= pages.length; index += 1) {
-    const page = pages[index];
-    if (page === previous + 1) {
-      previous = page;
-      continue;
-    }
-    parts.push(start === previous ? String(start) : `${start}-${previous}`);
-    start = page;
-    previous = page;
-  }
-  return parts.join(",");
-}
-
-function syncRedactPanel() {
-  document.querySelectorAll("[data-redact-only]").forEach((node) => {
-    node.hidden = node.dataset.redactOnly !== state.settings.redactMode;
-  });
-  renderRedact();
-  updateSubmitState();
-}
-
-async function loadRedactGeometry(key, docId, page) {
-  if (redact.pending.has(key)) return;
-  redact.pending.add(key);
-  try {
-    const response = await api(`/api/documents/${encodeURIComponent(docId)}/pages/${page}/geometry`);
-    if (response.ok) redact.geometry.set(key, await response.json());
-  } catch { /* the overlay simply stays hidden */ }
-  redact.pending.delete(key);
-  renderRedact();
-}
-
-function placeBox(node, geometry, rect) {
-  node.style.left = `${(rect.x0 / geometry.width) * 100}%`;
-  node.style.top = `${(rect.y0 / geometry.height) * 100}%`;
-  node.style.width = `${((rect.x1 - rect.x0) / geometry.width) * 100}%`;
-  node.style.height = `${((rect.y1 - rect.y0) / geometry.height) * 100}%`;
-}
-
-function renderRedact() {
-  const meta = currentTool === "redact" ? redactDocument() : null;
-  syncRedactDocument(meta);
-  const viewer = $("#redact-viewer");
-  viewer.hidden = !meta;
-  if (!meta) {
-    renderRedactLists();
-    return;
-  }
-  const total = meta.pages || 1;
-  redact.page = Math.min(Math.max(redact.page, 1), total);
-  const pageInput = $("#redact-page");
-  if (document.activeElement !== pageInput) pageInput.value = String(redact.page);
-  pageInput.max = String(total);
-  $("#redact-page-total").textContent = `/ ${total}`;
-  $("#redact-prev").disabled = redact.page <= 1;
-  $("#redact-next").disabled = redact.page >= total;
-
-  const key = `${meta.docId}:${redact.page}`;
-  const image = $("#redact-image");
-  if (image.dataset.key !== key) {
-    image.dataset.key = key;
-    image.src = `/api/documents/${encodeURIComponent(meta.docId)}/pages/${redact.page}/thumbnail?width=480`;
-  }
-  const layer = $("#redact-layer");
-  layer.replaceChildren();
-  const geometry = redact.geometry.get(key);
-  const matchesHere = redact.matches.filter((match) => match.page === redact.page);
-  const areasHere = redact.areas.filter((area) => areaOnPage(area, redact.page));
-  $("#redact-caption").textContent = state.settings.redactMode === "search" && matchesHere.length
-    ? t("redact.captionSearch", { page: redact.page })
-    : t("redact.caption", { page: redact.page, matches: matchesHere.length, areas: areasHere.length });
-  $("#redact-stage").classList.toggle("drawing", state.settings.redactMode === "areas");
-  if (!geometry) {
-    loadRedactGeometry(key, meta.docId, redact.page);
-    renderRedactLists();
-    return;
-  }
-  image.style.aspectRatio = `${geometry.width} / ${geometry.height}`;
-  matchesHere.forEach((match) => {
-    match.boxes.forEach((box) => {
-      const node = el("button", `redact-box${redact.kept.has(match.id) ? "" : " off"}`);
-      node.type = "button";
-      node.title = match.preview;
-      node.setAttribute("aria-pressed", String(redact.kept.has(match.id)));
-      node.setAttribute("aria-label", `${t("redact.matchPage", { page: match.page })}: ${match.preview}`);
-      placeBox(node, geometry, box);
-      node.addEventListener("click", () => toggleMatch(match.id));
-      layer.append(node);
-    });
-  });
-  areasHere.forEach((area) => {
-    const node = el("div", "redact-area");
-    placeBox(node, geometry, area);
-    layer.append(node);
-  });
-  renderRedactLists();
-}
-
-function toggleMatch(id, on) {
-  const next = on === undefined ? !redact.kept.has(id) : on;
-  if (next) redact.kept.add(id);
-  else redact.kept.delete(id);
-  renderRedact();
-  updateSubmitState();
-}
-
-function redactSummaryText() {
-  if (!redact.searched) return "";
-  if (!redact.matches.length) return t("redact.none");
-  let text = t("redact.summary", { count: redact.matches.length, selected: redact.kept.size });
-  if (redact.truncated) text += t("redact.truncated", { max: redact.matches.length });
-  return text;
-}
-
-function renderRedactLists() {
-  $("#redact-summary").textContent = redact.finding ? t("redact.finding") : redactSummaryText();
-  const results = $("#redact-results");
-  results.hidden = !redact.matches.length;
-  $("#redact-bulk").hidden = !redact.matches.length;
-  results.replaceChildren();
-  redact.matches.forEach((match) => {
-    const item = el("li", "redact-item");
-    const label = el("label", "check-row");
-    const box = el("input");
-    box.type = "checkbox";
-    box.checked = redact.kept.has(match.id);
-    box.addEventListener("change", () => toggleMatch(match.id, box.checked));
-    const text = el("span", "redact-item-text");
-    text.append(el("b", "", match.preview), el("small", "", `${t("redact.matchPage", { page: match.page })} · ${t(`redact.kind.${match.kind}`)}`));
-    label.append(box, text);
-    const show = iconButton("open", t("redact.matchPage", { page: match.page }), () => {
-      redact.page = match.page;
-      renderRedact();
-    });
-    item.append(label, show);
-    results.append(item);
-  });
-  if (redact.warnings.length) {
-    const pages = redact.warnings.map((warning) => warning.page).join(", ");
-    const warning = el("li", "redact-warn", t("redact.unlocated", { pages }));
-    results.hidden = false;
-    results.append(warning);
-  }
-  const areas = $("#redact-areas");
-  areas.hidden = !redact.areas.length;
-  areas.replaceChildren();
-  redact.areas.forEach((area, index) => {
-    const item = el("li", "redact-item");
-    const text = el("span", "redact-item-text");
-    text.append(el("b", "", t("redact.areaItem", { n: index + 1, scope: areaScopeText(area) })));
-    const jump = iconButton("open", t("redact.matchPage", { page: area.page }), () => {
-      redact.page = area.page;
-      renderRedact();
-    });
-    const remove = iconButton("x", t("redact.remove"), () => {
-      redact.areas = redact.areas.filter((other) => other.id !== area.id);
-      renderRedact();
-      updateSubmitState();
-    }, false, "danger");
-    item.append(text, jump, remove);
-    areas.append(item);
-  });
-}
-
-function redactPreset() {
-  return [...document.querySelectorAll("[data-redact-preset]:checked")].map((box) => box.dataset.redactPreset);
-}
-
-async function findRedactMatches() {
-  const meta = redactDocument();
-  if (!meta || busy || redact.finding) return;
-  const terms = $("#redact-terms").value;
-  const presets = redactPreset();
-  if (!terms.trim() && !presets.length) {
-    showRawMessage(t("redact.errSearch"));
-    return;
-  }
-  const data = new FormData();
-  data.append("document_id", meta.docId);
-  data.append("terms", terms);
-  data.append("presets", presets.join(","));
-  data.append("case_insensitive", String($("#redact-case").checked));
-  data.append("whole_word", String($("#redact-word").checked));
-  data.append("regex", String($("#redact-regex").checked));
-  data.append("pages", $("#redact-pages").value.trim() || "all");
-  hideMessage();
-  redact.finding = true;
-  $("#redact-find").disabled = true;
-  renderRedactLists();
-  try {
-    const response = await api("/api/redact/preview", { method: "POST", body: data });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : t("error.generic"));
-    if (redact.docId !== meta.docId) return; // another file was chosen meanwhile
-    redact.matches = body.matches;
-    redact.kept = new Set(body.matches.map((match) => match.id));
-    redact.warnings = body.warnings || [];
-    redact.truncated = Boolean(body.truncated);
-    redact.searched = true;
-    const first = body.matches[0];
-    if (first) redact.page = first.page;
-  } catch (error) {
-    showRawMessage(error.message);
-  } finally {
-    redact.finding = false;
-    $("#redact-find").disabled = false;
-    renderRedact();
-    updateSubmitState();
-  }
-}
-
-$("#redact-find").addEventListener("click", findRedactMatches);
-$("#redact-all-on").addEventListener("click", () => {
-  redact.kept = new Set(redact.matches.map((match) => match.id));
-  renderRedact();
-  updateSubmitState();
-});
-$("#redact-all-off").addEventListener("click", () => {
-  redact.kept = new Set();
-  renderRedact();
-  updateSubmitState();
-});
-$("#redact-prev").addEventListener("click", () => { redact.page -= 1; renderRedact(); });
-$("#redact-next").addEventListener("click", () => { redact.page += 1; renderRedact(); });
-$("#redact-page").addEventListener("input", () => {
-  const value = Number.parseInt($("#redact-page").value, 10);
-  if (Number.isFinite(value)) {
-    redact.page = value;
-    renderRedact();
-  }
-});
-$("#redact-page").addEventListener("blur", () => { $("#redact-page").value = String(redact.page); });
-$("#redact-image").addEventListener("load", renderRedact);
-[$("#redact-terms"), $("#redact-regex"), $("#redact-case"), $("#redact-word"), ...document.querySelectorAll("[data-redact-preset]")]
-  .forEach((node) => node.addEventListener("input", () => { updateSubmitState(); }));
-$("#redact-terms").addEventListener("keydown", (event) => {
-  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-    event.preventDefault();
-    findRedactMatches();
-  }
-});
-
-// Drawing areas: drag on the page image (mode "Alan seç").
-function stagePoint(event, stage, geometry) {
-  const bounds = stage.getBoundingClientRect();
-  const fx = Math.min(Math.max((event.clientX - bounds.left) / bounds.width, 0), 1);
-  const fy = Math.min(Math.max((event.clientY - bounds.top) / bounds.height, 0), 1);
-  return { x: fx * geometry.width, y: fy * geometry.height, px: fx * bounds.width, py: fy * bounds.height };
-}
-
-function currentRedactGeometry() {
-  const meta = redactDocument();
-  return meta ? redact.geometry.get(`${meta.docId}:${redact.page}`) : null;
-}
-
-const redactStage = $("#redact-stage");
-redactStage.addEventListener("pointerdown", (event) => {
-  if (state.settings.redactMode !== "areas" || event.button > 0) return;
-  const geometry = currentRedactGeometry();
-  if (!geometry) return;
-  event.preventDefault();
-  redactStage.setPointerCapture(event.pointerId);
-  const start = stagePoint(event, redactStage, geometry);
-  const node = el("div", "redact-area drawing-now");
-  $("#redact-layer").append(node);
-  redactDrag = { start, node, geometry, id: event.pointerId };
-});
-redactStage.addEventListener("pointermove", (event) => {
-  if (!redactDrag || event.pointerId !== redactDrag.id) return;
-  const now = stagePoint(event, redactStage, redactDrag.geometry);
-  const rect = { x0: Math.min(redactDrag.start.x, now.x), y0: Math.min(redactDrag.start.y, now.y), x1: Math.max(redactDrag.start.x, now.x), y1: Math.max(redactDrag.start.y, now.y) };
-  placeBox(redactDrag.node, redactDrag.geometry, rect);
-});
-function finishRedactDrag(event, cancel) {
-  if (!redactDrag || event.pointerId !== redactDrag.id) return;
-  const { start, geometry, node } = redactDrag;
-  redactDrag = null;
-  node.remove();
-  if (cancel) return;
-  const now = stagePoint(event, redactStage, geometry);
-  if (Math.abs(now.px - start.px) < REDACT_MIN_PX || Math.abs(now.py - start.py) < REDACT_MIN_PX) return;
-  const meta = redactDocument();
-  const total = meta?.pages || 1;
-  const area = {
-    id: redact.nextId++,
-    page: redact.page,
-    x0: Math.min(start.x, now.x), y0: Math.min(start.y, now.y),
-    x1: Math.max(start.x, now.x), y1: Math.max(start.y, now.y),
-    scope: "page",
-    pages: [],
-  };
-  const expression = $("#redact-area-pages").value.trim();
-  if ($("#redact-all-pages").checked) {
-    area.scope = "all";
-  } else if (expression) {
-    const pages = /^(all|tümü|tumu)$/i.test(expression) ? null : parsePageList(expression, total);
-    if (/^(all|tümü|tumu)$/i.test(expression)) area.scope = "all";
-    else if (!pages) {
-      showRawMessage(t("redact.errPages"));
-      return;
-    } else {
-      area.scope = "pages";
-      area.pages = pages;
-    }
-  }
-  hideMessage();
-  redact.areas.push(area);
-  renderRedact();
-  updateSubmitState();
-}
-redactStage.addEventListener("pointerup", (event) => finishRedactDrag(event, false));
-redactStage.addEventListener("pointercancel", (event) => finishRedactDrag(event, true));
-
-function redactBoxes() {
-  const round = (value) => Math.round(value * 100) / 100;
-  const boxes = [];
-  redact.matches.filter((match) => redact.kept.has(match.id)).forEach((match) => {
-    match.boxes.forEach((box) => boxes.push([match.page, round(box.x0), round(box.y0), round(box.x1), round(box.y1)]));
-  });
-  redact.areas.forEach((area) => {
-    const rect = [round(area.x0), round(area.y0), round(area.x1), round(area.y1)];
-    if (area.scope === "all") boxes.push(["all", ...rect]);
-    else if (area.scope === "pages") area.pages.forEach((page) => boxes.push([page, ...rect]));
-    else boxes.push([area.page, ...rect]);
-  });
-  return boxes;
-}
-
-function redactTerms() {
-  return redact.matches
-    .filter((match) => redact.kept.has(match.id))
-    .map((match) => ({ page: match.page, text: match.text }));
-}
-
-function redactDetail(response) {
-  let report = null;
-  try { report = JSON.parse(response.headers.get("x-pavrelio-redact") || ""); } catch { /* no report */ }
-  if (!report) return "";
-  const detail = t("redact.result", {
-    pages: report.pages, text: report.text_items, images: (report.images || 0) + (report.images_dropped || 0), annotations: report.annotations,
-  });
-  return report.fallbacks ? detail + t("redact.resultFallback", { fallbacks: report.fallbacks }) : detail;
-}
-
+/* ───────────── Clean up scan ───────────── */
+// The analysis preview comes from /api/scan/analyze for a registered document; blank pages the user
+// unticks there are sent as keep_pages.
+const scanPreview = { docId: null, sensitivity: "", pages: [], keep: new Set(), loading: false };
+const SCAN_ROW_LIMIT = 200;
+
+function scanSteps() {
+  const rotate = $("#scan-rotate");
+  return {
+    blank: $("#scan-blank").checked,
+    rotate: rotate.checked && !rotate.disabled,
+    deskew: $("#scan-deskew").checked,
+    enhance: $("#scan-enhance").checked,
+  };
+}
+
+function scanReady() {
+  return Object.values(scanSteps()).some(Boolean);
+}
+
+function scanDocument() {
+  const entry = state.files[0];
+  const meta = entry && state.metadata.get(entry.id);
+  return meta?.status === "ready" && meta.docId ? meta : null;
+}
+
+function scanPageList(pages) {
+  const shown = pages.slice(0, 8).join(", ");
+  return pages.length > 8 ? `${shown}…` : shown;
+}
+
+function syncScanPanel() {
+  const noOcr = ocrInfo !== null && !ocrInfo.available;
+  const rotate = $("#scan-rotate");
+  rotate.disabled = noOcr;
+  if (noOcr) rotate.checked = false;
+  $("#scan-rotate-hint").hidden = !noOcr;
+  const blank = $("#scan-blank").checked;
+  $("#scan-sensitivity").disabled = !blank;
+  $("#scan-report-only").disabled = !blank;
+  $("#scan-enhance-fields").hidden = !$("#scan-enhance").checked;
+  const single = currentTool === "scan";
+  document.querySelectorAll("[data-scan-single]").forEach((node) => {
+    node.hidden = !single || (node.id === "scan-preview" && !scanPreview.pages.length);
+  });
+  $("#scan-analyze").disabled = !scanDocument() || busy || scanPreview.loading;
+}
+
+function onScanSelected() {
+  syncScanPanel();
+  loadOcrStatus().then(() => { syncScanPanel(); updateSubmitState(); });
+}
+
+function scanInvalidate() {
+  scanPreview.pages = [];
+  scanPreview.keep = new Set();
+  scanPreview.docId = null;
+  $("#scan-analyze-status").textContent = "";
+  renderScan();
+}
+
+function scanKeepPages() {
+  const meta = scanDocument();
+  const valid = meta && scanPreview.docId === meta.docId && scanPreview.sensitivity === $("#scan-sensitivity").value;
+  if (!valid || !scanPreview.keep.size) return "";
+  return [...scanPreview.keep].sort((a, b) => a - b).join(",");
+}
+
+function renderScan() {
+  const meta = scanDocument();
+  if (scanPreview.pages.length && (!meta || scanPreview.docId !== meta.docId)) {
+    scanPreview.pages = [];
+    scanPreview.keep = new Set();
+  }
+  syncScanPanel();
+  const list = $("#scan-pages");
+  list.replaceChildren();
+  if (!scanPreview.pages.length) return;
+  const pages = scanPreview.pages;
+  const blankCount = pages.filter((page) => page.blank).length;
+  const rotateCount = pages.filter((page) => page.orientation?.apply).length;
+  const skewCount = pages.filter((page) => page.deskew).length;
+  const interesting = pages.filter((page) => page.blank || page.orientation?.apply || page.deskew);
+  $("#scan-summary").textContent = interesting.length
+    ? t("scan.summary", { pages: pages.length, blank: blankCount, rotate: rotateCount, skew: skewCount })
+    : t("scan.nothingFound");
+  const reportOnly = $("#scan-report-only").checked;
+  interesting.slice(0, SCAN_ROW_LIMIT).forEach((page) => {
+    const row = el("li");
+    const image = el("img");
+    image.alt = "";
+    image.loading = "lazy";
+    image.src = `/api/documents/${encodeURIComponent(scanPreview.docId)}/pages/${page.page}/thumbnail?width=96`;
+    const info = el("div", "scan-info");
+    const title = el("span");
+    title.append(el("b", "", t("scan.pageLabel", { page: page.page })), " ");
+    if (page.blank) title.append(el("span", "scan-tag blank", t("scan.tagBlank")));
+    if (page.orientation?.apply) title.append(el("span", "scan-tag", t("scan.tagRotate", { angle: page.orientation.angle })));
+    if (page.deskew) title.append(el("span", "scan-tag", t("scan.tagSkew", { angle: page.skew })));
+    info.append(title);
+    if (page.blank && page.ink_percent !== null) info.append(el("small", "", t("scan.inkInfo", { ink: page.ink_percent })));
+    row.append(image, info);
+    if (page.blank && !reportOnly) {
+      const label = el("label", "check-row");
+      const box = el("input");
+      box.type = "checkbox";
+      box.checked = !scanPreview.keep.has(page.page);
+      box.addEventListener("change", () => {
+        if (box.checked) scanPreview.keep.delete(page.page);
+        else scanPreview.keep.add(page.page);
+      });
+      label.append(box, el("span", "", t("scan.remove")));
+      row.append(label);
+    } else {
+      row.append(el("span"));
+    }
+    list.append(row);
+  });
+}
+
+async function runScanAnalysis() {
+  const meta = scanDocument();
+  if (!meta || busy || scanPreview.loading) return;
+  const steps = scanSteps();
+  const sensitivity = $("#scan-sensitivity").value;
+  const data = new FormData();
+  data.append("document_id", meta.docId);
+  data.append("blank_sensitivity", sensitivity);
+  data.append("auto_rotate", String(steps.rotate));
+  data.append("deskew", String(steps.deskew));
+  scanPreview.loading = true;
+  $("#scan-analyze-status").textContent = t("scan.analyzing");
+  syncScanPanel();
+  try {
+    const response = await api("/api/scan/analyze", { method: "POST", body: data });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : t("error.generic"));
+    Object.assign(scanPreview, { docId: meta.docId, sensitivity, pages: body.pages, keep: new Set() });
+    $("#scan-analyze-status").textContent = "";
+  } catch (error) {
+    $("#scan-analyze-status").textContent = "";
+    showRawMessage(error.message);
+  } finally {
+    scanPreview.loading = false;
+    renderScan();
+  }
+}
+
+$("#scan-analyze").addEventListener("click", runScanAnalysis);
+["#scan-blank", "#scan-rotate", "#scan-deskew", "#scan-enhance", "#scan-report-only"].forEach((selector) => {
+  $(selector).addEventListener("change", () => {
+    if (selector !== "#scan-enhance" && selector !== "#scan-report-only") scanInvalidate();
+    renderScan();
+    updateSubmitState();
+  });
+});
+$("#scan-sensitivity").addEventListener("change", scanInvalidate);
+
+function scanRequestFields() {
+  const steps = scanSteps();
+  return {
+    remove_blank: steps.blank,
+    blank_sensitivity: $("#scan-sensitivity").value,
+    blank_report_only: $("#scan-report-only").checked,
+    auto_rotate: steps.rotate,
+    deskew: steps.deskew,
+    enhance: steps.enhance,
+    mode: $("#scan-mode").value,
+    dpi: $("#scan-dpi").value,
+    sharpen: $("#scan-sharpen").checked,
+  };
+}
+
+function scanDetail(response) {
+  let report = null;
+  try { report = JSON.parse(response.headers.get("x-pavrelio-scan") || ""); } catch { /* no report */ }
+  if (!report) return "";
+  const parts = [];
+  if (report.removed_count) parts.push(t("scan.resRemoved", { count: report.removed_count, pages: scanPageList(report.removed) }));
+  else if (report.report_only && report.blank_count) parts.push(t("scan.resBlankFound", { count: report.blank_count, pages: scanPageList(report.blank) }));
+  if (report.rotated_count) parts.push(t("scan.resRotated", { count: report.rotated_count }));
+  if (report.deskewed_count) parts.push(t("scan.resDeskewed", { count: report.deskewed_count }));
+  if (report.enhanced) parts.push(t("scan.resEnhanced", { count: report.enhanced, mode: t(`scan.modeName.${report.mode}`), dpi: report.dpi || "original" }));
+  if (report.failed?.length) parts.push(t("scan.resFailed", { count: report.failed.length }));
+  return parts.length ? parts.join(" · ") : t("scan.resNone");
+}
+
+/* ───────────── Redact sensitive data ───────────── */
+
+// Coordinates are "displayed points": origin at the top left of the visible page (CropBox after
+
+// /Rotate), y pointing down - the same system as /api/documents/{id}/pages/{n}/geometry and the
+
+// thumbnails, so a box is simply (pixel / stage size) x (page size in points).
+
+const redact = {
+
+  docId: null,
+
+  matches: [], // from /api/redact/preview: { id, page, kind, text, preview, boxes }
+
+  kept: new Set(), // ids of matches that will be redacted
+
+  areas: [], // { id, page, x0, y0, x1, y1, scope: "page" | "pages" | "all", pages: [] }
+
+  page: 1,
+
+  nextId: 1,
+
+  finding: false,
+
+  geometry: new Map(), // "docId:page" -> { width, height, rotate }
+
+  pending: new Set(),
+
+  warnings: [],
+
+  truncated: false,
+
+  searched: false,
+
+};
+
+const REDACT_MIN_PX = 4;
+
+let redactDrag = null;
+
+
+
+function redactDocument() {
+
+  const entry = state.files[0];
+
+  const meta = entry && state.metadata.get(entry.id);
+
+  return meta?.status === "ready" && meta.docId ? meta : null;
+
+}
+
+
+
+function redactReady() {
+
+  return redact.kept.size > 0 || redact.areas.length > 0;
+
+}
+
+
+
+// Matches and areas belong to one document; a different file starts over.
+
+function syncRedactDocument(meta) {
+
+  const id = meta ? meta.docId : null;
+
+  if (redact.docId === id) return;
+
+  redact.docId = id;
+
+  redact.matches = [];
+
+  redact.kept = new Set();
+
+  redact.areas = [];
+
+  redact.page = 1;
+
+  redact.warnings = [];
+
+  redact.truncated = false;
+
+  redact.searched = false;
+
+  redact.geometry.clear();
+
+}
+
+
+
+function parsePageList(expression, total) {
+
+  const pages = new Set();
+
+  for (const part of expression.split(",").map((item) => item.trim()).filter(Boolean)) {
+
+    const match = part.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+
+    if (!match) return null;
+
+    const start = Number(match[1]);
+
+    const end = Number(match[2] || match[1]);
+
+    if (start < 1 || end < start || end > total) return null;
+
+    for (let page = start; page <= end; page += 1) pages.add(page);
+
+  }
+
+  return pages.size ? [...pages].sort((a, b) => a - b) : null;
+
+}
+
+
+
+function areaOnPage(area, page) {
+
+  if (area.scope === "all") return true;
+
+  if (area.scope === "pages") return area.pages.includes(page);
+
+  return area.page === page;
+
+}
+
+
+
+function areaScopeText(area) {
+
+  if (area.scope === "all") return t("redact.scopeAll");
+
+  if (area.scope === "pages") return t("redact.scopePages", { pages: compactPages(area.pages) });
+
+  return t("redact.scopePage", { page: area.page });
+
+}
+
+
+
+function compactPages(pages) {
+
+  const parts = [];
+
+  let start = pages[0];
+
+  let previous = pages[0];
+
+  for (let index = 1; index <= pages.length; index += 1) {
+
+    const page = pages[index];
+
+    if (page === previous + 1) {
+
+      previous = page;
+
+      continue;
+
+    }
+
+    parts.push(start === previous ? String(start) : `${start}-${previous}`);
+
+    start = page;
+
+    previous = page;
+
+  }
+
+  return parts.join(",");
+
+}
+
+
+
+function syncRedactPanel() {
+
+  document.querySelectorAll("[data-redact-only]").forEach((node) => {
+
+    node.hidden = node.dataset.redactOnly !== state.settings.redactMode;
+
+  });
+
+  renderRedact();
+
+  updateSubmitState();
+
+}
+
+
+
+async function loadRedactGeometry(key, docId, page) {
+
+  if (redact.pending.has(key)) return;
+
+  redact.pending.add(key);
+
+  try {
+
+    const response = await api(`/api/documents/${encodeURIComponent(docId)}/pages/${page}/geometry`);
+
+    if (response.ok) redact.geometry.set(key, await response.json());
+
+  } catch { /* the overlay simply stays hidden */ }
+
+  redact.pending.delete(key);
+
+  renderRedact();
+
+}
+
+
+
+function placeBox(node, geometry, rect) {
+
+  node.style.left = `${(rect.x0 / geometry.width) * 100}%`;
+
+  node.style.top = `${(rect.y0 / geometry.height) * 100}%`;
+
+  node.style.width = `${((rect.x1 - rect.x0) / geometry.width) * 100}%`;
+
+  node.style.height = `${((rect.y1 - rect.y0) / geometry.height) * 100}%`;
+
+}
+
+
+
+function renderRedact() {
+
+  const meta = currentTool === "redact" ? redactDocument() : null;
+
+  syncRedactDocument(meta);
+
+  const viewer = $("#redact-viewer");
+
+  viewer.hidden = !meta;
+
+  if (!meta) {
+
+    renderRedactLists();
+
+    return;
+
+  }
+
+  const total = meta.pages || 1;
+
+  redact.page = Math.min(Math.max(redact.page, 1), total);
+
+  const pageInput = $("#redact-page");
+
+  if (document.activeElement !== pageInput) pageInput.value = String(redact.page);
+
+  pageInput.max = String(total);
+
+  $("#redact-page-total").textContent = `/ ${total}`;
+
+  $("#redact-prev").disabled = redact.page <= 1;
+
+  $("#redact-next").disabled = redact.page >= total;
+
+
+
+  const key = `${meta.docId}:${redact.page}`;
+
+  const image = $("#redact-image");
+
+  if (image.dataset.key !== key) {
+
+    image.dataset.key = key;
+
+    image.src = `/api/documents/${encodeURIComponent(meta.docId)}/pages/${redact.page}/thumbnail?width=480`;
+
+  }
+
+  const layer = $("#redact-layer");
+
+  layer.replaceChildren();
+
+  const geometry = redact.geometry.get(key);
+
+  const matchesHere = redact.matches.filter((match) => match.page === redact.page);
+
+  const areasHere = redact.areas.filter((area) => areaOnPage(area, redact.page));
+
+  $("#redact-caption").textContent = state.settings.redactMode === "search" && matchesHere.length
+
+    ? t("redact.captionSearch", { page: redact.page })
+
+    : t("redact.caption", { page: redact.page, matches: matchesHere.length, areas: areasHere.length });
+
+  $("#redact-stage").classList.toggle("drawing", state.settings.redactMode === "areas");
+
+  if (!geometry) {
+
+    loadRedactGeometry(key, meta.docId, redact.page);
+
+    renderRedactLists();
+
+    return;
+
+  }
+
+  image.style.aspectRatio = `${geometry.width} / ${geometry.height}`;
+
+  matchesHere.forEach((match) => {
+
+    match.boxes.forEach((box) => {
+
+      const node = el("button", `redact-box${redact.kept.has(match.id) ? "" : " off"}`);
+
+      node.type = "button";
+
+      node.title = match.preview;
+
+      node.setAttribute("aria-pressed", String(redact.kept.has(match.id)));
+
+      node.setAttribute("aria-label", `${t("redact.matchPage", { page: match.page })}: ${match.preview}`);
+
+      placeBox(node, geometry, box);
+
+      node.addEventListener("click", () => toggleMatch(match.id));
+
+      layer.append(node);
+
+    });
+
+  });
+
+  areasHere.forEach((area) => {
+
+    const node = el("div", "redact-area");
+
+    placeBox(node, geometry, area);
+
+    layer.append(node);
+
+  });
+
+  renderRedactLists();
+
+}
+
+
+
+function toggleMatch(id, on) {
+
+  const next = on === undefined ? !redact.kept.has(id) : on;
+
+  if (next) redact.kept.add(id);
+
+  else redact.kept.delete(id);
+
+  renderRedact();
+
+  updateSubmitState();
+
+}
+
+
+
+function redactSummaryText() {
+
+  if (!redact.searched) return "";
+
+  if (!redact.matches.length) return t("redact.none");
+
+  let text = t("redact.summary", { count: redact.matches.length, selected: redact.kept.size });
+
+  if (redact.truncated) text += t("redact.truncated", { max: redact.matches.length });
+
+  return text;
+
+}
+
+
+
+function renderRedactLists() {
+
+  $("#redact-summary").textContent = redact.finding ? t("redact.finding") : redactSummaryText();
+
+  const results = $("#redact-results");
+
+  results.hidden = !redact.matches.length;
+
+  $("#redact-bulk").hidden = !redact.matches.length;
+
+  results.replaceChildren();
+
+  redact.matches.forEach((match) => {
+
+    const item = el("li", "redact-item");
+
+    const label = el("label", "check-row");
+
+    const box = el("input");
+
+    box.type = "checkbox";
+
+    box.checked = redact.kept.has(match.id);
+
+    box.addEventListener("change", () => toggleMatch(match.id, box.checked));
+
+    const text = el("span", "redact-item-text");
+
+    text.append(el("b", "", match.preview), el("small", "", `${t("redact.matchPage", { page: match.page })} · ${t(`redact.kind.${match.kind}`)}`));
+
+    label.append(box, text);
+
+    const show = iconButton("open", t("redact.matchPage", { page: match.page }), () => {
+
+      redact.page = match.page;
+
+      renderRedact();
+
+    });
+
+    item.append(label, show);
+
+    results.append(item);
+
+  });
+
+  if (redact.warnings.length) {
+
+    const pages = redact.warnings.map((warning) => warning.page).join(", ");
+
+    const warning = el("li", "redact-warn", t("redact.unlocated", { pages }));
+
+    results.hidden = false;
+
+    results.append(warning);
+
+  }
+
+  const areas = $("#redact-areas");
+
+  areas.hidden = !redact.areas.length;
+
+  areas.replaceChildren();
+
+  redact.areas.forEach((area, index) => {
+
+    const item = el("li", "redact-item");
+
+    const text = el("span", "redact-item-text");
+
+    text.append(el("b", "", t("redact.areaItem", { n: index + 1, scope: areaScopeText(area) })));
+
+    const jump = iconButton("open", t("redact.matchPage", { page: area.page }), () => {
+
+      redact.page = area.page;
+
+      renderRedact();
+
+    });
+
+    const remove = iconButton("x", t("redact.remove"), () => {
+
+      redact.areas = redact.areas.filter((other) => other.id !== area.id);
+
+      renderRedact();
+
+      updateSubmitState();
+
+    }, false, "danger");
+
+    item.append(text, jump, remove);
+
+    areas.append(item);
+
+  });
+
+}
+
+
+
+function redactPreset() {
+
+  return [...document.querySelectorAll("[data-redact-preset]:checked")].map((box) => box.dataset.redactPreset);
+
+}
+
+
+
+async function findRedactMatches() {
+
+  const meta = redactDocument();
+
+  if (!meta || busy || redact.finding) return;
+
+  const terms = $("#redact-terms").value;
+
+  const presets = redactPreset();
+
+  if (!terms.trim() && !presets.length) {
+
+    showRawMessage(t("redact.errSearch"));
+
+    return;
+
+  }
+
+  const data = new FormData();
+
+  data.append("document_id", meta.docId);
+
+  data.append("terms", terms);
+
+  data.append("presets", presets.join(","));
+
+  data.append("case_insensitive", String($("#redact-case").checked));
+
+  data.append("whole_word", String($("#redact-word").checked));
+
+  data.append("regex", String($("#redact-regex").checked));
+
+  data.append("pages", $("#redact-pages").value.trim() || "all");
+
+  hideMessage();
+
+  redact.finding = true;
+
+  $("#redact-find").disabled = true;
+
+  renderRedactLists();
+
+  try {
+
+    const response = await api("/api/redact/preview", { method: "POST", body: data });
+
+    const body = await response.json().catch(() => ({}));
+
+    if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : t("error.generic"));
+
+    if (redact.docId !== meta.docId) return; // another file was chosen meanwhile
+
+    redact.matches = body.matches;
+
+    redact.kept = new Set(body.matches.map((match) => match.id));
+
+    redact.warnings = body.warnings || [];
+
+    redact.truncated = Boolean(body.truncated);
+
+    redact.searched = true;
+
+    const first = body.matches[0];
+
+    if (first) redact.page = first.page;
+
+  } catch (error) {
+
+    showRawMessage(error.message);
+
+  } finally {
+
+    redact.finding = false;
+
+    $("#redact-find").disabled = false;
+
+    renderRedact();
+
+    updateSubmitState();
+
+  }
+
+}
+
+
+
+$("#redact-find").addEventListener("click", findRedactMatches);
+
+$("#redact-all-on").addEventListener("click", () => {
+
+  redact.kept = new Set(redact.matches.map((match) => match.id));
+
+  renderRedact();
+
+  updateSubmitState();
+
+});
+
+$("#redact-all-off").addEventListener("click", () => {
+
+  redact.kept = new Set();
+
+  renderRedact();
+
+  updateSubmitState();
+
+});
+
+$("#redact-prev").addEventListener("click", () => { redact.page -= 1; renderRedact(); });
+
+$("#redact-next").addEventListener("click", () => { redact.page += 1; renderRedact(); });
+
+$("#redact-page").addEventListener("input", () => {
+
+  const value = Number.parseInt($("#redact-page").value, 10);
+
+  if (Number.isFinite(value)) {
+
+    redact.page = value;
+
+    renderRedact();
+
+  }
+
+});
+
+$("#redact-page").addEventListener("blur", () => { $("#redact-page").value = String(redact.page); });
+
+$("#redact-image").addEventListener("load", renderRedact);
+
+[$("#redact-terms"), $("#redact-regex"), $("#redact-case"), $("#redact-word"), ...document.querySelectorAll("[data-redact-preset]")]
+
+  .forEach((node) => node.addEventListener("input", () => { updateSubmitState(); }));
+
+$("#redact-terms").addEventListener("keydown", (event) => {
+
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+
+    event.preventDefault();
+
+    findRedactMatches();
+
+  }
+
+});
+
+
+
+// Drawing areas: drag on the page image (mode "Alan seç").
+
+function stagePoint(event, stage, geometry) {
+
+  const bounds = stage.getBoundingClientRect();
+
+  const fx = Math.min(Math.max((event.clientX - bounds.left) / bounds.width, 0), 1);
+
+  const fy = Math.min(Math.max((event.clientY - bounds.top) / bounds.height, 0), 1);
+
+  return { x: fx * geometry.width, y: fy * geometry.height, px: fx * bounds.width, py: fy * bounds.height };
+
+}
+
+
+
+function currentRedactGeometry() {
+
+  const meta = redactDocument();
+
+  return meta ? redact.geometry.get(`${meta.docId}:${redact.page}`) : null;
+
+}
+
+
+
+const redactStage = $("#redact-stage");
+
+redactStage.addEventListener("pointerdown", (event) => {
+
+  if (state.settings.redactMode !== "areas" || event.button > 0) return;
+
+  const geometry = currentRedactGeometry();
+
+  if (!geometry) return;
+
+  event.preventDefault();
+
+  redactStage.setPointerCapture(event.pointerId);
+
+  const start = stagePoint(event, redactStage, geometry);
+
+  const node = el("div", "redact-area drawing-now");
+
+  $("#redact-layer").append(node);
+
+  redactDrag = { start, node, geometry, id: event.pointerId };
+
+});
+
+redactStage.addEventListener("pointermove", (event) => {
+
+  if (!redactDrag || event.pointerId !== redactDrag.id) return;
+
+  const now = stagePoint(event, redactStage, redactDrag.geometry);
+
+  const rect = { x0: Math.min(redactDrag.start.x, now.x), y0: Math.min(redactDrag.start.y, now.y), x1: Math.max(redactDrag.start.x, now.x), y1: Math.max(redactDrag.start.y, now.y) };
+
+  placeBox(redactDrag.node, redactDrag.geometry, rect);
+
+});
+
+function finishRedactDrag(event, cancel) {
+
+  if (!redactDrag || event.pointerId !== redactDrag.id) return;
+
+  const { start, geometry, node } = redactDrag;
+
+  redactDrag = null;
+
+  node.remove();
+
+  if (cancel) return;
+
+  const now = stagePoint(event, redactStage, geometry);
+
+  if (Math.abs(now.px - start.px) < REDACT_MIN_PX || Math.abs(now.py - start.py) < REDACT_MIN_PX) return;
+
+  const meta = redactDocument();
+
+  const total = meta?.pages || 1;
+
+  const area = {
+
+    id: redact.nextId++,
+
+    page: redact.page,
+
+    x0: Math.min(start.x, now.x), y0: Math.min(start.y, now.y),
+
+    x1: Math.max(start.x, now.x), y1: Math.max(start.y, now.y),
+
+    scope: "page",
+
+    pages: [],
+
+  };
+
+  const expression = $("#redact-area-pages").value.trim();
+
+  if ($("#redact-all-pages").checked) {
+
+    area.scope = "all";
+
+  } else if (expression) {
+
+    const pages = /^(all|tümü|tumu)$/i.test(expression) ? null : parsePageList(expression, total);
+
+    if (/^(all|tümü|tumu)$/i.test(expression)) area.scope = "all";
+
+    else if (!pages) {
+
+      showRawMessage(t("redact.errPages"));
+
+      return;
+
+    } else {
+
+      area.scope = "pages";
+
+      area.pages = pages;
+
+    }
+
+  }
+
+  hideMessage();
+
+  redact.areas.push(area);
+
+  renderRedact();
+
+  updateSubmitState();
+
+}
+
+redactStage.addEventListener("pointerup", (event) => finishRedactDrag(event, false));
+
+redactStage.addEventListener("pointercancel", (event) => finishRedactDrag(event, true));
+
+
+
+function redactBoxes() {
+
+  const round = (value) => Math.round(value * 100) / 100;
+
+  const boxes = [];
+
+  redact.matches.filter((match) => redact.kept.has(match.id)).forEach((match) => {
+
+    match.boxes.forEach((box) => boxes.push([match.page, round(box.x0), round(box.y0), round(box.x1), round(box.y1)]));
+
+  });
+
+  redact.areas.forEach((area) => {
+
+    const rect = [round(area.x0), round(area.y0), round(area.x1), round(area.y1)];
+
+    if (area.scope === "all") boxes.push(["all", ...rect]);
+
+    else if (area.scope === "pages") area.pages.forEach((page) => boxes.push([page, ...rect]));
+
+    else boxes.push([area.page, ...rect]);
+
+  });
+
+  return boxes;
+
+}
+
+
+
+function redactTerms() {
+
+  return redact.matches
+
+    .filter((match) => redact.kept.has(match.id))
+
+    .map((match) => ({ page: match.page, text: match.text }));
+
+}
+
+
+
+function redactDetail(response) {
+
+  let report = null;
+
+  try { report = JSON.parse(response.headers.get("x-pavrelio-redact") || ""); } catch { /* no report */ }
+
+  if (!report) return "";
+
+  const detail = t("redact.result", {
+
+    pages: report.pages, text: report.text_items, images: (report.images || 0) + (report.images_dropped || 0), annotations: report.annotations,
+
+  });
+
+  return report.fallbacks ? detail + t("redact.resultFallback", { fallbacks: report.fallbacks }) : detail;
+
+}
+
+
+
 /* ───────────── Split ───────────── */
 document.querySelectorAll("[data-split-mode]").forEach((button) => {
   button.addEventListener("click", () => setSplitMode(button.dataset.splitMode));
@@ -1552,6 +2178,7 @@ function clearPasswords() {
     input.type = "password";
   });
   document.querySelectorAll("[data-toggle-password]").forEach((button) => setPasswordToggle(button, false));
+  Object.values(toolExtensions).forEach((extension) => extension.clearSecrets?.());
   updateProtectStatus();
 }
 
@@ -1739,7 +2366,9 @@ function updateSubmitState() {
   if (enabled && currentTool === "protect") enabled = protectReady();
   if (enabled && currentTool === "office") enabled = Boolean(officeInfo?.available);
   if (enabled && currentTool === "crop") enabled = cropReady();
+  if (enabled && currentTool === "scan") enabled = scanReady();
   if (enabled && currentTool === "redact") enabled = redactReady();
+  if (enabled && toolExtensions[currentTool]?.ready) enabled = Boolean(toolExtensions[currentTool].ready());
   if (enabled && currentTool === "ocr") enabled = Boolean(ocrInfo?.available && state.ocrLanguages.size);
   enabled = syncBatch(enabled);
   submit.disabled = !enabled;
@@ -1786,6 +2415,13 @@ function buildRequest() {
       data.append("padding", String(cropPadding()));
       data.append("pages", $("#crop-pages").value.trim() || "all");
       data.append("permanent", String($("#crop-permanent").checked));
+      break;
+    }
+    case "scan": {
+      if (!scanReady()) throw new Error(t("scan.errNothing"));
+      Object.entries(scanRequestFields()).forEach(([key, value]) => data.append(key, String(value)));
+      const keep = scanKeepPages();
+      if (keep) data.append("keep_pages", keep);
       break;
     }
     case "redact":
@@ -1850,6 +2486,7 @@ function buildRequest() {
       data.append("mode", s.ocrMode);
       break;
     default:
+      toolExtensions[currentTool]?.build?.(data);
       break;
   }
   return data;
@@ -1902,6 +2539,7 @@ function cropDetail(response) {
 }
 
 function resultDetail(response) {
+  if (toolExtensions[currentTool]?.detail) return toolExtensions[currentTool].detail(response);
   if (currentTool === "compress") {
     const saved = Number(response.headers.get("x-saved-percent") || 0);
     const before = Number(response.headers.get("x-original-size") || 0);
@@ -1911,6 +2549,7 @@ function resultDetail(response) {
       : t("compress.already");
   }
   if (currentTool === "crop") return cropDetail(response);
+  if (currentTool === "scan") return scanDetail(response);
   if (currentTool === "redact") return redactDetail(response);
   if (currentTool === "repair") return repairDetail(response);
   if (currentTool === "ocr") {
@@ -1926,6 +2565,10 @@ form.addEventListener("submit", async (event) => {
   if (submit.disabled || busy) return;
   if (currentTool === "batch") {
     startBatch();
+    return;
+  }
+  if (toolExtensions[currentTool]?.submit) {
+    toolExtensions[currentTool].submit();
     return;
   }
   let data;
@@ -2074,6 +2717,7 @@ function applyLanguage() {
   if (currentTool === "metadata") fillMetadataForm();
   renderOcrStatus();
   renderOfficeStatus();
+  Object.values(toolExtensions).forEach((extension) => extension.language?.());
   renderAll();
 }
 document.querySelectorAll("[data-lang-choice]").forEach((button) => {
@@ -2138,6 +2782,7 @@ function openSettings(sectionSelector) {
   renderUpdateStatus();
   settingsDialog.showModal();
   loadOfficeSetting();
+  Object.values(toolExtensions).forEach((extension) => extension.settings?.());
   if (typeof sectionSelector === "string") {
     $(sectionSelector)?.scrollIntoView({ block: "start" });
     $("#office-path").focus({ preventScroll: true });
@@ -2273,6 +2918,8 @@ function onBatchOperation(changed = true) {
   applySectionVisibility("batch");
   if (batchState.op === "ocr") loadOcrStatus();
   if (batchState.op === "office") loadOfficeStatus();
+  if (batchState.op === "scan") onScanSelected();
+  if (batchState.op === "pdfa") toolExtensions.pdfa.select();
   if (batchState.op === "metadata") fillMetadataForm(); // no first file here: clears the fields
   hideMessage();
   renderAll();
@@ -2292,7 +2939,9 @@ function syncBatch(enabled) {
       case "stamp": ready = stampReady(); break;
       case "protect": ready = protectReady(); break;
       case "crop": ready = cropReady(); break;
+      case "scan": ready = scanReady(); break;
       case "office": ready = Boolean(officeInfo?.available); break;
+      case "pdfa": ready = Boolean(pdfa.info?.available); break;
       case "ocr": ready = Boolean(ocrInfo?.available && state.ocrLanguages.size); break;
       case "metadata": ready = metaFields.some((field) => $(`#meta-${field}`).value.trim()); break;
       default: break;
@@ -2330,6 +2979,9 @@ function batchOptions() {
       };
     case "unlock":
       return { password: $("#unlock-password").value };
+    case "scan":
+      if (!scanReady()) throw new Error(t("scan.errNothing"));
+      return scanRequestFields();
     case "crop":
       return {
         mode: s.cropMode,
@@ -2366,11 +3018,14 @@ function batchOptions() {
         layout: s.extractMode === "text" && $("#extract-layout").checked,
         pages: $("#extract-pages").value.trim() || "all",
       };
+    case "pdfa":
+      return { level: pdfa.level };
     case "ocr":
       if (!state.ocrLanguages.size) throw new Error(t("ocr.errLanguage"));
       return { languages: [...state.ocrLanguages].join("+"), mode: s.ocrMode };
     default:
-      return {};
+      // Operations of tools that live in their own files (forms.js: flatten, powerpoint).
+      return toolExtensions[`batch:${batchState.op}`]?.options?.() ?? {};
   }
 }
 

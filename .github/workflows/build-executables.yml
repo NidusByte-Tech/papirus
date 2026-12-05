@@ -42,6 +42,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends fonts-dejavu-core \
             libreoffice-core libreoffice-writer libreoffice-calc libreoffice-impress
           soffice --version
+      - name: Install Ghostscript (enables the real PDF/A tests)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ghostscript
+          gs --version
       - name: Install
         run: uv sync --extra dev
       - name: Lint
@@ -50,9 +56,8 @@ jobs:
         run: uv run pytest
       - name: JavaScript syntax
         if: runner.os == 'Linux'
-        run: |
-          node --check src/pavrelio/static/i18n.js
-          node --check src/pavrelio/static/app.js
+        # Every script the UI loads, including the per-tool files (sign.js, forms.js, ...).
+        run: for f in src/pavrelio/static/*.js; do node --check "$f"; done
 
   build:
     name: Build ${{ matrix.label }}

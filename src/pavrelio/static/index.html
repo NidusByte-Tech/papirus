@@ -28,6 +28,7 @@
       <symbol id="i-repair" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9.5 15.5 11 17l3.5-4"/></symbol>
       <symbol id="i-redact" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><rect x="8" y="12.5" width="8" height="3.2" rx=".8" fill="currentColor" stroke="none"/></symbol>
       <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></symbol>
+      <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
       <symbol id="i-extract" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 16.5h4"/></symbol>
       <symbol id="i-office" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/></symbol>
       <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
@@ -56,6 +57,11 @@
       <symbol id="i-coffee" viewBox="0 0 24 24"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1.2-1 1.3-1 2.5M12 3c0 1.2-1 1.3-1 2.5"/></symbol>
       <symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 7h18v4H3zM12 7v14M12 7S10.5 3 8 3.5 7.5 7 12 7m0 0s1.5-4 4-3.5S16.5 7 12 7"/></symbol>
       <symbol id="i-batch" viewBox="0 0 24 24"><path d="m12 3 9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></symbol>
+      <symbol id="i-sign" viewBox="0 0 24 24"><path d="M3 21h18M4.5 17l.9-4 9.6-9.6a1.9 1.9 0 0 1 2.7 0l.4.4a1.9 1.9 0 0 1 0 2.7L8.5 16.1z"/></symbol>
+      <symbol id="i-seal" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5.5"/><path d="m9.4 9 1.8 1.8 3.4-3.6M8.8 13.4 7.5 21l4.5-2.6 4.5 2.6-1.3-7.6"/></symbol>
+      <symbol id="i-form" viewBox="0 0 24 24"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1zM8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2M9 12h6M9 16h4"/></symbol>
+      <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/><path d="M5.5 9h3M15.5 9h3M5.5 13h3M15.5 15h3"/></symbol>
+      <symbol id="i-slides" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
     </svg>
 
     <div class="app">
@@ -75,18 +81,26 @@
           <button id="tool-metadata" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="metadata"><svg class="i"><use href="#i-info" /></svg><span data-i18n="tool.metadata">Belge bilgileri</span><kbd>6</kbd></button>
           <button id="tool-repair" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="repair"><svg class="i"><use href="#i-repair" /></svg><span data-i18n="tool.repair">PDF’i onar</span></button>
           <button id="tool-crop" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="crop"><svg class="i"><use href="#i-crop" /></svg><span data-i18n="tool.crop">Sayfaları kırp</span></button>
+          <button id="tool-scan" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="scan"><svg class="i"><use href="#i-scan" /></svg><span data-i18n="tool.scan">Taramayı iyileştir</span></button>
+          <button id="tool-forms" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="forms"><svg class="i"><use href="#i-form" /></svg><span data-i18n="tool.forms">Formu doldur</span></button>
           <p class="nav-group" data-i18n="nav.convert">Dönüştür</p>
           <button id="tool-word" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="word"><svg class="i"><use href="#i-word" /></svg><span data-i18n="tool.word">PDF → Word</span><kbd>7</kbd></button>
           <button id="tool-excel" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="excel"><svg class="i"><use href="#i-excel" /></svg><span data-i18n="tool.excel">PDF → Excel</span><kbd>8</kbd></button>
+          <button id="tool-powerpoint" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="powerpoint"><svg class="i"><use href="#i-slides" /></svg><span data-i18n="tool.powerpoint">PDF → PowerPoint</span></button>
           <button id="tool-images" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="images"><svg class="i"><use href="#i-image" /></svg><span data-i18n="tool.images">PDF → Görsel</span><kbd>9</kbd></button>
           <button id="tool-fromimages" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="fromimages"><svg class="i"><use href="#i-fromimage" /></svg><span data-i18n="tool.fromimages">Görsel → PDF</span></button>
           <button id="tool-office" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="office"><svg class="i"><use href="#i-office" /></svg><span data-i18n="tool.office">Office → PDF</span></button>
           <button id="tool-ocr" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="ocr"><svg class="i"><use href="#i-ocr" /></svg><span data-i18n="tool.ocr">Metin tanıma (OCR)</span></button>
           <button id="tool-extract" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="extract"><svg class="i"><use href="#i-extract" /></svg><span data-i18n="tool.extract">İçerik çıkar</span></button>
+          <button id="tool-pdfa" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="pdfa"><svg class="i"><use href="#i-office" /></svg><span data-i18n="tool.pdfa">PDF/A’ya dönüştür</span></button>
+          <button id="tool-compare" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="compare"><svg class="i"><use href="#i-compare" /></svg><span data-i18n="tool.compare">PDF karşılaştır</span></button>
           <p class="nav-group" data-i18n="nav.security">Koruma</p>
           <button id="tool-protect" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="protect"><svg class="i"><use href="#i-lock" /></svg><span data-i18n="tool.protect">Parola koy</span></button>
           <button id="tool-unlock" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="unlock"><svg class="i"><use href="#i-unlock" /></svg><span data-i18n="tool.unlock">Parolayı kaldır</span></button>
           <button id="tool-redact" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="redact"><svg class="i"><use href="#i-redact" /></svg><span data-i18n="tool.redact">Hassas veriyi karart</span></button>
+          <button id="tool-sign" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="sign"><svg class="i"><use href="#i-sign" /></svg><span data-i18n="tool.sign">İmza ekle</span></button>
+          <button id="tool-digisign" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="digisign"><svg class="i"><use href="#i-seal" /></svg><span data-i18n="tool.digisign">Dijital imza</span></button>
+          <button id="tool-verify" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="verify"><svg class="i"><use href="#i-shield" /></svg><span data-i18n="tool.verify">İmzaları doğrula</span></button>
           <p class="nav-group" data-i18n="nav.automation">Otomasyon</p>
           <button id="tool-batch" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="batch"><svg class="i"><use href="#i-batch" /></svg><span data-i18n="tool.batch">Toplu işlem</span><em id="batch-badge" class="tool-badge" hidden></em></button>
         </nav>
@@ -171,6 +185,10 @@
                   <option value="extract" data-i18n="batch.op.extract"></option>
                   <option value="ocr" data-i18n="batch.op.ocr"></option>
                   <option value="office" data-i18n="batch.op.office"></option>
+                  <option value="scan" data-i18n="batch.op.scan"></option>
+                  <option value="pdfa" data-i18n="batch.op.pdfa"></option>
+                  <option value="flatten" data-i18n="batch.op.flatten"></option>
+                  <option value="powerpoint" data-i18n="batch.op.powerpoint"></option>
                 </select></label>
               </div>
             </section>
@@ -378,6 +396,32 @@
               </div>
             </section>
 
+            <!-- PDF/A (Ghostscript) -->
+            <section class="section" data-tools="pdfa" hidden>
+              <div id="pdfa-status" class="notice neutral"><svg class="i"><use href="#i-office" /></svg><p data-i18n="pdfa.checking"></p></div>
+              <div id="pdfa-missing" class="notice warn" hidden>
+                <svg class="i"><use href="#i-alert" /></svg>
+                <div class="notice-body">
+                  <p><b data-i18n="pdfa.missingTitle"></b> <span data-i18n="pdfa.missingBody"></span></p>
+                  <p id="pdfa-missing-note" hidden></p>
+                  <code id="pdfa-install"></code>
+                </div>
+                <div class="notice-actions">
+                  <button type="button" id="pdfa-recheck" class="ghost-button" data-i18n="pdfa.recheck"></button>
+                  <button type="button" id="pdfa-open-settings" class="ghost-button" data-i18n="pdfa.openSettings"></button>
+                </div>
+              </div>
+              <div id="pdfa-options">
+                <div class="section-head"><div><h2 data-i18n="pdfa.level"></h2><p data-i18n="pdfa.levelHelp"></p></div></div>
+                <div class="segmented three">
+                  <button type="button" class="segment" data-pdfa-level="2b" aria-pressed="true"><b data-i18n="pdfa.l2b"></b><small data-i18n="pdfa.l2bHelp"></small></button>
+                  <button type="button" class="segment" data-pdfa-level="3b" aria-pressed="false"><b data-i18n="pdfa.l3b"></b><small data-i18n="pdfa.l3bHelp"></small></button>
+                  <button type="button" class="segment" data-pdfa-level="1b" aria-pressed="false"><b data-i18n="pdfa.l1b"></b><small data-i18n="pdfa.l1bHelp"></small></button>
+                </div>
+                <p class="notice neutral batch-hint"><svg class="i"><use href="#i-info" /></svg><span data-i18n="pdfa.limits"></span></p>
+              </div>
+            </section>
+
             <!-- Repair -->
             <section class="section" data-tools="repair" hidden>
               <div class="section-head"><div><h2 data-i18n="repair.section"></h2><p data-i18n="repair.sectionHelp"></p></div></div>
@@ -414,6 +458,60 @@
                   </div>
                   <figcaption id="crop-caption" class="muted"></figcaption>
                 </figure>
+              </div>
+            </section>
+
+            <!-- Clean up scan -->
+            <section class="section" data-tools="scan" hidden>
+              <div class="section-head"><div><h2 data-i18n="scan.steps"></h2><p data-i18n="scan.stepsHelp"></p></div></div>
+              <div class="form-grid card scan-steps">
+                <div class="scan-step wide">
+                  <label class="check-row"><input id="scan-blank" type="checkbox" checked /><span><b data-i18n="scan.blank"></b><small data-i18n="scan.blankHelp"></small></span></label>
+                  <div class="scan-sub">
+                    <label class="field"><span data-i18n="scan.sensitivity"></span>
+                      <select id="scan-sensitivity">
+                        <option value="low" data-i18n="scan.sensLow"></option>
+                        <option value="medium" selected data-i18n="scan.sensMedium"></option>
+                        <option value="high" data-i18n="scan.sensHigh"></option>
+                      </select></label>
+                    <label class="check-row"><input id="scan-report-only" type="checkbox" /><span data-i18n="scan.reportOnly"></span></label>
+                  </div>
+                </div>
+                <div class="scan-step wide">
+                  <label class="check-row"><input id="scan-rotate" type="checkbox" checked /><span><b data-i18n="scan.rotate"></b><small data-i18n="scan.rotateHelp"></small></span></label>
+                  <p id="scan-rotate-hint" class="muted scan-sub" data-i18n="scan.rotateNoOcr" hidden></p>
+                </div>
+                <div class="scan-step wide">
+                  <label class="check-row"><input id="scan-deskew" type="checkbox" checked /><span><b data-i18n="scan.deskew"></b><small data-i18n="scan.deskewHelp"></small></span></label>
+                </div>
+                <div class="scan-step wide">
+                  <label class="check-row"><input id="scan-enhance" type="checkbox" /><span><b data-i18n="scan.enhance"></b><small data-i18n="scan.enhanceHelp"></small></span></label>
+                  <div class="scan-sub scan-enhance-fields" id="scan-enhance-fields" hidden>
+                    <label class="field"><span data-i18n="scan.mode"></span>
+                      <select id="scan-mode">
+                        <option value="gray" data-i18n="scan.modeGray"></option>
+                        <option value="color" data-i18n="scan.modeColor"></option>
+                        <option value="bw" data-i18n="scan.modeBw"></option>
+                      </select></label>
+                    <label class="field"><span data-i18n="scan.dpi"></span>
+                      <select id="scan-dpi">
+                        <option value="150">150 dpi</option>
+                        <option value="200" selected>200 dpi</option>
+                        <option value="300">300 dpi</option>
+                        <option value="original" data-i18n="scan.dpiOriginal"></option>
+                      </select></label>
+                    <label class="check-row"><input id="scan-sharpen" type="checkbox" /><span data-i18n="scan.sharpen"></span></label>
+                  </div>
+                </div>
+                <p class="muted wide" data-i18n="scan.note"></p>
+              </div>
+              <div class="scan-analyze" data-scan-single>
+                <button type="button" id="scan-analyze" class="ghost-button" data-i18n="scan.analyze"></button>
+                <span id="scan-analyze-status" class="muted" aria-live="polite"></span>
+              </div>
+              <div id="scan-preview" class="scan-preview" data-scan-single hidden>
+                <p id="scan-summary" class="muted"></p>
+                <ul id="scan-pages" class="scan-pages"></ul>
               </div>
             </section>
 
@@ -525,6 +623,230 @@
               </div>
             </section>
 
+            <!-- Signatures: certificate and options (digital signature only) -->
+            <section class="section" data-tools="digisign" hidden>
+              <div class="section-head"><div><h2 data-i18n="digisign.cert"></h2></div></div>
+              <div class="form-grid card">
+                <label class="field wide"><span data-i18n="digisign.certFile"></span><input id="dsig-cert" type="file" accept=".p12,.pfx,application/x-pkcs12" /><small data-i18n="digisign.certHelp"></small></label>
+                <label class="field wide"><span data-i18n="digisign.password"></span><span class="pw-wrap"><input id="dsig-password" type="password" maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false" /><button type="button" class="icon-button" data-toggle-password="dsig-password" aria-pressed="false" data-i18n-aria="pw.show" data-i18n-title="pw.show"><svg class="i"><use href="#i-eye" /></svg></button></span></label>
+                <label class="field wide"><span data-i18n="digisign.reason"></span><input id="dsig-reason" type="text" maxlength="200" autocomplete="off" data-i18n-placeholder="digisign.reasonPlaceholder" /></label>
+                <label class="field"><span data-i18n="digisign.location"></span><input id="dsig-location" type="text" maxlength="200" autocomplete="off" /></label>
+                <label class="field"><span data-i18n="digisign.contact"></span><input id="dsig-contact" type="text" maxlength="200" autocomplete="off" /></label>
+              </div>
+              <div class="section-head spaced"><div><h2 data-i18n="digisign.type"></h2></div></div>
+              <div class="segmented two" data-setting="digiType">
+                <button type="button" class="segment" data-value="approval"><b data-i18n="digisign.approval"></b><small data-i18n="digisign.approvalHelp"></small></button>
+                <button type="button" class="segment" data-value="certify"><b data-i18n="digisign.certify"></b><small data-i18n="digisign.certifyHelp"></small></button>
+              </div>
+              <div class="form-grid sig-gap" data-dsig-only="certify" hidden>
+                <label class="field wide"><span data-i18n="digisign.permission"></span>
+                  <select id="dsig-permission">
+                    <option value="form_filling" data-i18n="digisign.permForms"></option>
+                    <option value="no_changes" data-i18n="digisign.permNone"></option>
+                    <option value="form_filling_and_annotations" data-i18n="digisign.permAnnotations"></option>
+                  </select></label>
+              </div>
+              <p class="muted sig-gap" data-i18n="digisign.profile"></p>
+              <div class="sig-card sig-gap">
+                <label class="check-row"><input id="dsig-tsa-on" type="checkbox" /><span data-i18n="digisign.tsaOn"></span></label>
+                <div class="form-grid" id="dsig-tsa-fields" hidden>
+                  <label class="field wide"><span data-i18n="digisign.tsaUrl"></span><input id="dsig-tsa-url" type="url" maxlength="2048" autocomplete="off" spellcheck="false" data-i18n-placeholder="digisign.tsaPlaceholder" /></label>
+                </div>
+                <p class="muted sig-note" data-i18n="digisign.tsaNote"></p>
+              </div>
+              <div class="sig-card sig-gap">
+                <label class="check-row"><input id="dsig-visible" type="checkbox" /><span data-i18n="digisign.visible"></span></label>
+                <p class="muted sig-note" data-i18n="digisign.visibleHelp"></p>
+                <div class="sig-look" id="dsig-look" hidden>
+                  <div class="segmented two" data-setting="digiLook">
+                    <button type="button" class="segment" data-value="text"><b data-i18n="digisign.lookText"></b><small data-i18n="digisign.lookTextHelp"></small></button>
+                    <button type="button" class="segment" data-value="image"><b data-i18n="digisign.lookImage"></b><small data-i18n="digisign.lookImageHelp"></small></button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Signatures: the signature picture (visual signature; optional for a visible digital one) -->
+            <section class="section" data-tools="sign digisign" hidden>
+              <div id="sig-maker" hidden>
+                <div class="section-head"><div><h2 data-i18n="sigmaker.title"></h2></div></div>
+                <div class="notice warn sig-warning" data-sign-only="sign"><svg class="i"><use href="#i-alert" /></svg><p data-i18n="sigmaker.notCryptographic"></p></div>
+                <div class="notice warn sig-warning" id="sig-replaces" hidden><svg class="i"><use href="#i-alert" /></svg><p id="sig-replaces-text"></p></div>
+                <div class="segmented three" data-setting="signSource">
+                  <button type="button" class="segment" data-value="draw"><b data-i18n="sigmaker.draw"></b><small data-i18n="sigmaker.drawHelp"></small></button>
+                  <button type="button" class="segment" data-value="type"><b data-i18n="sigmaker.type"></b><small data-i18n="sigmaker.typeHelp"></small></button>
+                  <button type="button" class="segment" data-value="upload"><b data-i18n="sigmaker.upload"></b><small data-i18n="sigmaker.uploadHelp"></small></button>
+                </div>
+                <div class="sig-pane" data-sig-source="draw">
+                  <div class="sig-canvas-wrap">
+                    <canvas id="sig-canvas" width="1200" height="400" role="img" data-i18n-aria="sigmaker.canvasLabel"></canvas>
+                    <span class="sig-canvas-hint muted" id="sig-canvas-hint" data-i18n="sigmaker.drawHint"></span>
+                  </div>
+                  <div class="sig-tools">
+                    <label class="field"><span data-i18n="sigmaker.width"></span><input id="sig-width" type="range" min="2" max="18" value="6" /></label>
+                    <label class="field"><span data-i18n="sigmaker.color"></span><input id="sig-color" type="color" value="#14213d" /></label>
+                    <button type="button" id="sig-undo" class="ghost-button" data-i18n="sigmaker.undo"></button>
+                    <button type="button" id="sig-clear" class="ghost-button danger" data-i18n="sigmaker.clear"></button>
+                  </div>
+                </div>
+                <div class="sig-pane" data-sig-source="type" hidden>
+                  <div class="form-grid">
+                    <label class="field wide"><span data-i18n="sigmaker.name"></span><input id="sig-name-text" type="text" maxlength="80" autocomplete="off" data-i18n-placeholder="sigmaker.namePlaceholder" /></label>
+                    <label class="field"><span data-i18n="sigmaker.color"></span><input id="sig-type-color" type="color" value="#14213d" /></label>
+                  </div>
+                </div>
+                <div class="sig-pane" data-sig-source="upload" hidden>
+                  <label class="field"><span data-i18n="sigmaker.file"></span><input id="sig-upload" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" /><small data-i18n="sigmaker.fileHelp"></small></label>
+                </div>
+                <div class="sig-preview-row">
+                  <figure class="sig-preview" id="sig-preview-box"><img id="sig-preview" alt="" hidden /><figcaption class="muted" id="sig-status" role="status" aria-live="polite"></figcaption></figure>
+                </div>
+                <div class="form-grid sig-gap" data-sign-only="sign">
+                  <label class="check-row"><input id="sig-caption-on" type="checkbox" /><span data-i18n="sigmaker.captionName"></span></label>
+                  <label class="field" id="sig-caption-field" hidden><input id="sig-caption-text" type="text" maxlength="80" autocomplete="off" data-i18n-placeholder="sigmaker.captionNamePlaceholder" /></label>
+                  <label class="check-row wide"><input id="sig-caption-date" type="checkbox" /><span data-i18n="sigmaker.captionDate"></span></label>
+                </div>
+                <div class="form-grid sig-gap" data-sign-only="digisign" hidden>
+                  <label class="check-row"><input id="dsig-show-name" type="checkbox" checked /><span data-i18n="digisign.showName"></span></label>
+                  <label class="check-row"><input id="dsig-show-date" type="checkbox" checked /><span data-i18n="digisign.showDate"></span></label>
+                </div>
+              </div>
+            </section>
+
+            <!-- Signatures: placement on the page -->
+            <section class="section" data-tools="sign digisign" hidden>
+              <div id="sig-place" hidden>
+                <div class="section-head"><div><h2 data-i18n="sigplace.title"></h2><p id="sig-hint"></p></div></div>
+                <div class="sig-layout">
+                  <figure class="sig-viewer" id="sig-viewer" hidden>
+                    <div class="redact-pager">
+                      <button type="button" id="sig-prev" class="icon-button" data-i18n-title="sigplace.prev" data-i18n-aria="sigplace.prev"><svg class="i"><use href="#i-up" /></svg></button>
+                      <label class="redact-page-input"><span data-i18n="sigplace.page"></span> <input id="sig-page" type="number" min="1" value="1" inputmode="numeric" /> <span id="sig-page-total"></span></label>
+                      <button type="button" id="sig-next" class="icon-button" data-i18n-title="sigplace.next" data-i18n-aria="sigplace.next"><svg class="i"><use href="#i-down" /></svg></button>
+                    </div>
+                    <div class="sig-stage" id="sig-stage">
+                      <img id="sig-page-image" alt="" draggable="false" />
+                      <div class="sig-layer" id="sig-layer"></div>
+                    </div>
+                    <figcaption id="sig-caption" class="muted"></figcaption>
+                  </figure>
+                  <div class="sig-controls" id="sig-controls">
+                    <div class="form-grid" id="sig-scope-box" data-sign-only="sign" hidden>
+                      <label class="field wide"><span data-i18n="sigplace.scope"></span>
+                        <select id="sig-scope">
+                          <option value="page" data-i18n="sigplace.scopePage"></option>
+                          <option value="all" data-i18n="sigplace.scopeAll"></option>
+                          <option value="pages" data-i18n="sigplace.scopePages"></option>
+                        </select></label>
+                      <label class="field wide" id="sig-scope-pages-field" hidden><input id="sig-scope-pages" type="text" autocomplete="off" data-i18n-placeholder="sigplace.pagesPlaceholder" data-i18n-aria="sigplace.scopePages" /></label>
+                    </div>
+                    <ul id="sig-boxes" class="redact-results" hidden></ul>
+                    <p id="sig-none" class="muted"></p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Fill form / flatten (forms.js) -->
+            <section class="section" data-tools="forms" hidden>
+              <div class="section-head"><div><h2 data-i18n="forms.fields"></h2></div></div>
+              <p id="frm-status" class="muted" role="status"></p>
+              <div id="frm-notices" class="frm-notices"></div>
+              <div class="frm-layout" id="frm-layout" hidden>
+                <ul id="frm-list" class="frm-list"></ul>
+                <figure class="frm-viewer" id="frm-viewer">
+                  <div class="redact-pager">
+                    <button type="button" id="frm-prev" class="icon-button" data-i18n-title="forms.prev" data-i18n-aria="forms.prev"><svg class="i"><use href="#i-up" /></svg></button>
+                    <label class="redact-page-input"><span data-i18n="forms.viewerPage"></span> <input id="frm-page" type="number" min="1" value="1" inputmode="numeric" /> <span id="frm-page-total"></span></label>
+                    <button type="button" id="frm-next" class="icon-button" data-i18n-title="forms.next" data-i18n-aria="forms.next"><svg class="i"><use href="#i-down" /></svg></button>
+                  </div>
+                  <div class="frm-stage" id="frm-stage">
+                    <img id="frm-page-image" alt="" draggable="false" />
+                    <div class="frm-layer" id="frm-layer"></div>
+                  </div>
+                  <figcaption id="frm-caption" class="muted"></figcaption>
+                </figure>
+              </div>
+              <div class="form-grid card frm-options" id="frm-options" hidden>
+                <label class="check-row wide"><input id="frm-flatten" type="checkbox" /><span data-i18n="forms.flatten"></span></label>
+                <p class="muted wide" data-i18n="forms.flattenHelp"></p>
+                <label class="check-row wide" id="frm-flatten-all-row" hidden><input id="frm-flatten-all" type="checkbox" /><span data-i18n="forms.flattenAll"></span></label>
+                <label class="check-row wide" id="frm-allow-row" hidden><input id="frm-allow-sig" type="checkbox" /><span data-i18n="forms.allowSig"></span></label>
+                <p id="frm-validation" class="muted wide" role="status"></p>
+              </div>
+            </section>
+
+            <!-- Flatten (batch) -->
+            <section class="section" data-tools="batch-flatten" hidden>
+              <div class="form-grid card">
+                <label class="check-row wide"><input id="bflat-all" type="checkbox" /><span data-i18n="forms.flattenAll"></span></label>
+                <label class="check-row wide"><input id="bflat-sig" type="checkbox" /><span data-i18n="forms.allowSig"></span></label>
+              </div>
+            </section>
+
+            <!-- PDF -> PowerPoint -->
+            <section class="section" data-tools="powerpoint" hidden>
+              <div class="section-head"><div><h2 data-i18n="powerpoint.approach"></h2><p data-i18n="powerpoint.approachHelp"></p></div></div>
+              <div class="option-cards" data-setting="pptxMode">
+                <button type="button" class="option-card" data-value="fidelity"><span class="option-top"><b data-i18n="powerpoint.fidelity"></b><em data-i18n="badge.recommended"></em></span><small data-i18n="powerpoint.fidelityHelp"></small></button>
+                <button type="button" class="option-card" data-value="editable"><span class="option-top"><b data-i18n="powerpoint.editable"></b><em data-i18n="badge.flexible"></em></span><small data-i18n="powerpoint.editableHelp"></small></button>
+              </div>
+              <div class="form-grid">
+                <div class="field"><span data-i18n="powerpoint.dpi"></span>
+                  <div class="segmented compact" data-setting="pptxDpi"><button type="button" class="segment" data-value="100"><b>100</b></button><button type="button" class="segment" data-value="150"><b>150</b></button><button type="button" class="segment" data-value="200"><b>200</b></button></div></div>
+                <label class="field"><span data-i18n="powerpoint.pages"></span><input id="pptx-pages" type="text" data-i18n-placeholder="powerpoint.pagesPlaceholder" autocomplete="off" /></label>
+                <label class="check-row wide"><input id="pptx-notes" type="checkbox" /><span data-i18n="powerpoint.notes"></span></label>
+              </div>
+            </section>
+
+            <!-- Compare PDFs (compare.js) -->
+            <section class="section" data-tools="compare" hidden>
+              <div class="section-head"><div><h2 data-i18n="compare.mode"></h2></div></div>
+              <div class="segmented three" data-setting="compareMode">
+                <button type="button" class="segment" data-value="text"><b data-i18n="compare.modeText"></b><small data-i18n="compare.modeTextHelp"></small></button>
+                <button type="button" class="segment" data-value="visual"><b data-i18n="compare.modeVisual"></b><small data-i18n="compare.modeVisualHelp"></small></button>
+                <button type="button" class="segment" data-value="both"><b data-i18n="compare.modeBoth"></b><small data-i18n="compare.modeBothHelp"></small></button>
+              </div>
+              <div class="form-grid">
+                <label class="field"><span data-i18n="compare.pages"></span><input id="cmp-pages" type="text" data-i18n-placeholder="compare.pagesPlaceholder" autocomplete="off" /></label>
+                <div class="field" data-cmp-visual><span data-i18n="compare.sensitivity"></span>
+                  <div class="segmented compact" data-setting="compareSens"><button type="button" class="segment" data-value="80"><b data-i18n="compare.sensLow"></b></button><button type="button" class="segment" data-value="40"><b data-i18n="compare.sensNormal"></b></button><button type="button" class="segment" data-value="15"><b data-i18n="compare.sensHigh"></b></button></div></div>
+              </div>
+              <div id="cmp-output" class="cmp-output" hidden>
+                <div class="section-head spaced"><div><h2 data-i18n="compare.summaryTitle"></h2><p id="cmp-legend" class="muted"></p></div>
+                  <div class="section-actions"><button type="button" id="cmp-report" class="ghost-button" data-i18n-title="compare.reportHelp"><svg class="i"><use href="#i-download" /></svg><span data-i18n="compare.report"></span></button></div></div>
+                <div id="cmp-summary" class="cmp-summary"></div>
+                <div class="cmp-layout">
+                  <ul id="cmp-list" class="cmp-list"></ul>
+                  <div class="cmp-viewer" id="cmp-viewer">
+                    <div class="redact-pager">
+                      <button type="button" id="cmp-prev" class="icon-button" data-i18n-title="compare.prev" data-i18n-aria="compare.prev"><svg class="i"><use href="#i-up" /></svg></button>
+                      <span id="cmp-pair" class="cmp-pair"></span>
+                      <button type="button" id="cmp-next" class="icon-button" data-i18n-title="compare.next" data-i18n-aria="compare.next"><svg class="i"><use href="#i-down" /></svg></button>
+                    </div>
+                    <div class="cmp-sides">
+                      <figure class="cmp-side"><figcaption data-i18n="compare.old"></figcaption>
+                        <div class="cmp-stage" id="cmp-stage-old"><img id="cmp-image-old" alt="" draggable="false" /><div class="cmp-layer" id="cmp-layer-old"></div><p class="cmp-missing" id="cmp-missing-old" hidden data-i18n="compare.noPage"></p></div></figure>
+                      <figure class="cmp-side"><figcaption data-i18n="compare.new"></figcaption>
+                        <div class="cmp-stage" id="cmp-stage-new"><img id="cmp-image-new" alt="" draggable="false" /><div class="cmp-layer" id="cmp-layer-new"></div><p class="cmp-missing" id="cmp-missing-new" hidden data-i18n="compare.noPage"></p></div></figure>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <!-- Verify signatures: the report -->
+            <section class="section" data-tools="verify" hidden>
+              <div class="verify-head">
+                <p id="verify-summary" class="muted" role="status" aria-live="polite"></p>
+                <div class="verify-actions">
+                  <button type="button" id="verify-trust" class="ghost-button" data-i18n="verify.manageTrust"></button>
+                  <button type="button" id="verify-save" class="ghost-button" data-i18n="verify.save" hidden></button>
+                </div>
+              </div>
+              <p id="verify-trust-note" class="muted" hidden></p>
+              <div id="verify-results" class="verify-results"></div>
+            </section>
+
             <section id="result" class="result" hidden aria-live="polite">
               <span class="result-icon"><svg class="i"><use href="#i-check" /></svg></span>
               <div class="result-copy"><strong id="result-title"></strong><small id="result-detail"></small></div>
@@ -603,6 +925,36 @@
             </div>
             <a class="setting-link" href="https://www.libreoffice.org/download/download/" target="_blank" rel="noopener"><svg class="i"><use href="#i-open" /></svg><span data-i18n="office.download"></span></a>
           </div>
+          <div class="setting-row stacked">
+            <div><strong>Ghostscript</strong><small id="gs-setting-status" aria-live="polite"></small><small data-i18n="gs.help"></small></div>
+            <div class="path-row">
+              <input id="gs-path" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="gs.pathPlaceholder" data-i18n-aria="gs.pathLabel" />
+              <button type="button" id="gs-save" class="ghost-button" data-i18n="gs.save"></button>
+              <button type="button" id="gs-auto" class="ghost-button" data-i18n="gs.auto"></button>
+            </div>
+            <a class="setting-link" href="https://www.ghostscript.com/releases/gsdnld.html" target="_blank" rel="noopener"><svg class="i"><use href="#i-open" /></svg><span data-i18n="gs.download"></span></a>
+          </div>
+        </section>
+        <section class="settings-group" id="settings-ocrlang-group" aria-labelledby="settings-ocrlang">
+          <h3 id="settings-ocrlang" data-i18n="ocrlang.title"></h3>
+          <div class="setting-row stacked">
+            <div><small data-i18n="ocrlang.help"></small></div>
+            <div class="path-row"><input id="ocrlang-search" type="search" spellcheck="false" autocomplete="off" data-i18n-placeholder="ocrlang.search" data-i18n-aria="ocrlang.searchLabel" /></div>
+            <div id="ocrlang-list" class="ocrlang-list" aria-live="polite"></div>
+          </div>
+        </section>
+        <section class="settings-group" id="settings-trust-group" aria-labelledby="settings-trust">
+          <h3 id="settings-trust" data-i18n="trust.title"></h3>
+          <div class="setting-row stacked">
+            <div><strong data-i18n="trust.title"></strong><small data-i18n="trust.help"></small><small id="trust-builtin"></small></div>
+            <ul id="trust-list" class="trust-list"></ul>
+            <div class="path-row">
+              <input id="trust-file" type="file" accept=".cer,.crt,.pem,.der" hidden />
+              <button type="button" id="trust-add" class="ghost-button"><svg class="i"><use href="#i-plus" /></svg><span data-i18n="trust.add"></span></button>
+              <span class="muted" data-i18n="trust.addHelp"></span>
+            </div>
+            <small id="trust-status" aria-live="polite"></small>
+          </div>
         </section>
       </div>
     </dialog>
@@ -644,6 +996,13 @@
       <div><svg class="i"><use href="#i-upload" /></svg><strong data-i18n="drop.overlay"></strong></div>
     </div>
     <script src="/static/i18n.js" defer></script>
+    <script src="/static/sign-i18n.js" defer></script>
+    <script src="/static/forms-i18n.js" defer></script>
+    <script src="/static/packs-i18n.js" defer></script>
     <script src="/static/app.js" defer></script>
+    <script src="/static/sign.js" defer></script>
+    <script src="/static/forms.js" defer></script>
+    <script src="/static/compare.js" defer></script>
+    <script src="/static/packs.js" defer></script>
   </body>
 </html>

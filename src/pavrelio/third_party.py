@@ -204,7 +204,7 @@ NATIVE_LIBRARIES: list[tuple[str, dict]] = [
     (r"^libdeflate", _native("libdeflate", "MIT", "https://github.com/ebiggers/libdeflate",
      ["MIT"])),
     (r"^libexpat", _native("Expat", "MIT", "https://libexpat.github.io/", ["MIT"])),
-    (r"^lib(gcc_s|stdc\+\+|gomp|quadmath|atomic)", _native(
+    (r"^lib(gcc_s|stdc\+\+|gomp|atomic)", _native(
         "GCC runtime libraries", "GPL-3.0-or-later WITH GCC-exception-3.1",
         "https://gcc.gnu.org/", ["GPL-3.0-only", "GCC-exception-3.1"],
         "Covered by the GCC Runtime Library Exception.")),
@@ -437,6 +437,9 @@ def apply_license_choices(components: list[Component]) -> None:
 
 
 GCC_EXCEPTION_RE = re.compile(r"GCC RUNTIME LIBRARY EXCEPTION", re.I)
+# libquadmath is LGPL-2.1 *without* the runtime exception (bundled by NumPy 2.3/2.4 wheels for
+# Linux and macOS, not by 2.5+): never classified with the GCC runtime, always reported.
+QUADMATH_RE = re.compile(r"^Name:\s*libquadmath\b", re.I | re.M)
 
 
 def copyleft_text(component: Component) -> bool:
@@ -447,6 +450,8 @@ def copyleft_text(component: Component) -> bool:
     """
     for text in component.texts:
         body = text.get("text", "")
+        if QUADMATH_RE.search(body):
+            return True
         head = body[:600]
         if COPYLEFT_HEADER_RE.search(head) and not GCC_EXCEPTION_RE.search(head):
             return True
@@ -548,6 +553,20 @@ def classify_bundled_binaries(
     return list(dists.values()), natives
 
 
+def bundled_data_components() -> list[Component]:
+    """Data files (not code) shipped inside the package: the sRGB profile of PDF/A output."""
+    path = LICENSE_DIR / "ICC-sRGB2014.txt"
+    if not path.is_file():
+        return []
+    return [Component(
+        name="sRGB2014 ICC color profile", license="ICC free-distribution license",
+        url="https://registry.color.org/rgb-registry/srgbprofiles", kind="native",
+        files=["sRGB2014.icc"],
+        note="Embedded unmodified as the output intent of PDF/A files.",
+        texts=[{"title": "ICC license", "text": path.read_text(encoding="utf-8")}],
+    )]
+
+
 def build_inventory(
     library_files: list[str] | None = None,
     license_files: dict[str, dict] | None = None,
@@ -565,7 +584,10 @@ def build_inventory(
     ]
     python = [python_component(dist) for dist in closure]
     natives, unknown = native_library_components(library_files or [], license_files)
-    natives = sorted(natives + list(extra_components or []), key=lambda item: item.name.lower())
+    natives = sorted(
+        natives + list(extra_components or []) + bundled_data_components(),
+        key=lambda item: item.name.lower(),
+    )
     apply_license_choices(natives)
     missing = [item.name for item in python if not item.texts]
     if strict:

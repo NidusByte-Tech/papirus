@@ -8,10 +8,12 @@ from zipfile import ZipFile
 
 import pytest
 from fastapi.testclient import TestClient
+from forms_helpers import make_form
 from pypdf import PdfReader, PdfWriter
 from reportlab.pdfgen import canvas
+from scan_synth import blank_scan, pdf_from_images, scanned, text_page
 
-from pavrelio import batch_service, i18n, office, spool
+from pavrelio import batch_service, ghostscript, i18n, office, spool
 from pavrelio.app import app, batches, results
 from pavrelio.batch_service import OPERATIONS, Operation, Produced
 from pavrelio.errors import PdfToolError
@@ -152,12 +154,35 @@ def check_office(archive, names):
     assert PdfReader(BytesIO(archive.read("tablo.pdf"))).pages
 
 
+def check_scan(archive, names):
+    assert names[0] == "A-iyilestirilmis.pdf"
+    assert len(_pdf_of(archive, names[0]).pages) == 1  # the blank page is gone
+
+
 def check_unlock(archive, names):
     assert names[0] == "A-parolasiz.pdf"
     assert not _pdf_of(archive, names[0]).is_encrypted
 
 
+def check_pdfa(archive, names):
+    assert names == ["A-pdfa.pdf"]
+    assert _pdf_of(archive, names[0]).pages
+
+
 # operation -> (options, input factory, checker)
+def check_flatten(archive, names):
+    import pikepdf
+    assert names == ["F-duzlestirildi.pdf"]
+    with pikepdf.open(BytesIO(archive.read(names[0]))) as pdf:
+        assert "/AcroForm" not in pdf.Root
+
+
+def check_powerpoint(archive, names):
+    from pptx import Presentation
+    assert names == ["A.pptx"]
+    assert len(Presentation(BytesIO(archive.read("A.pptx"))).slides) == 2
+
+
 CASES = {
     "compress": ({"level": "strong"}, three, check_compress),
     "protect": ({"user_password": "pw"}, three, check_protect),
@@ -179,6 +204,18 @@ CASES = {
     ),
     "ocr": ({"languages": "eng", "mode": "all"}, lambda: [("A.pdf", make_pdf(1))], check_ocr),
     "office": ({}, lambda: [("tablo.csv", b"a,b\n1,2\n")], check_office),
+    "scan": (
+        {"remove_blank": True, "enhance": True, "mode": "bw", "dpi": 150},
+        lambda: [("A.pdf", pdf_from_images([scanned(text_page()), blank_scan()]))],
+        check_scan,
+    ),
+    "pdfa": ({"level": "2b"}, lambda: [("A.pdf", make_pdf(1))], check_pdfa),
+    "flatten": ({}, lambda: [("F.pdf", make_form())], check_flatten),
+    "powerpoint": (
+        {"mode": "editable", "dpi": 72},
+        lambda: [("A.pdf", make_pdf(2, "Merhaba"))],
+        check_powerpoint,
+    ),
 }
 
 
@@ -190,6 +227,10 @@ def test_registry_is_covered_by_the_cases():
 def test_every_operation_end_to_end(client, operation):
     if operation == "ocr" and find_tesseract() is None:
         pytest.skip("Tesseract is not installed")
+    if operation == "pdfa":
+        ghostscript.find_ghostscript(refresh=True)
+        if ghostscript.find_ghostscript() is None:
+            pytest.skip("Ghostscript is not installed")
     if operation == "office":
         office.find_soffice(refresh=True)
         if office.find_soffice() is None:

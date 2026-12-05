@@ -130,7 +130,9 @@ def _kill_tree(process: subprocess.Popen) -> None:
         process.wait(timeout=10)
 
 
-def _run(argv: list[str], timeout: float, scratch: Path) -> RunResult:
+def _run(
+    argv: list[str], timeout: float, scratch: Path, env: dict[str, str] | None = None
+) -> RunResult:
     """Run a fixed argv (no shell) with output going to a file (never a pipe a lingering child
     could keep open), killing the whole process tree when ``timeout`` runs out."""
     log_path = scratch / f"run-{time.monotonic_ns()}.log"
@@ -146,7 +148,7 @@ def _run(argv: list[str], timeout: float, scratch: Path) -> RunResult:
     with open(log_path, "wb") as sink:
         process = subprocess.Popen(
             argv, stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT,
-            cwd=scratch, env=_clean_env(), close_fds=True, **options,
+            cwd=scratch, env=_clean_env() if env is None else env, close_fds=True, **options,
         )
         try:
             returncode: int | None = process.wait(timeout=timeout)

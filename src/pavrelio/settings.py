@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .paths import data_dir
 
-KNOWN_KEYS = {"libreoffice_path"}
+KNOWN_KEYS = {"libreoffice_path", "ghostscript_path"}
 MAX_VALUE_LENGTH = 1024
 _lock = threading.Lock()
 

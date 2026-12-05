@@ -7,13 +7,18 @@ name = "pavrelio"
 dynamic = ["version"]
 description = "Free, open-source and fully offline desktop PDF toolbox: merge, split, organize, compress, OCR and convert PDFs."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = { file = "LICENSE" }
 authors = [{ name = "Pavrelio contributors" }]
 dependencies = [
   "fastapi>=0.115,<1",
   "openpyxl>=3.1,<4",
   "Pillow>=10,<13",
+  # Scan clean-up (blank pages, deskew, enhancement). NumPy 2.5+ wheels bundle only OpenBLAS (BSD)
+  # and the libgfortran runtime (GPL + GCC Runtime Library Exception); 2.3/2.4 wheels for Linux
+  # and macOS also ship LGPL-2.1 libquadmath, which the release gate rejects, so release builds
+  # use Python 3.12+ (NumPy 2.5 requires it; requires-python is 3.12 for that reason).
+  "numpy>=2.5,<3",
   "pdfplumber>=0.11,<1",
   # Structural PDF engine (QPDF): fast merge/split, repairs damaged files, writes compact output.
   # 10.x ships wheels for Windows x64, macOS arm64/x86_64 and Linux x86_64 (CPython 3.11-3.14).
@@ -24,6 +29,8 @@ dependencies = [
   "pypdf>=5,<7",
   "pypdfium2>=4.30,<6",
   "python-docx>=1.1,<2",
+  # PDF -> PowerPoint (MIT). Pulls in XlsxWriter (BSD-2-Clause), lxml and typing_extensions.
+  "python-pptx>=1,<2",
   "python-multipart>=0.0.18,<1",
   "reportlab>=4.2,<5",
   # AES-256 PDF encryption (pypdf) needs cryptography.
@@ -34,6 +41,11 @@ dependencies = [
   # Linux desktop window uses Qt WebEngine (LGPL PySide6); Windows/macOS use the OS webview.
   "pywebview[pyside6]>=5.3; sys_platform == 'linux'",
   "uvicorn[standard]>=0.34,<1",
+  # Digital signatures (PAdES) and signature validation; offline unless a TSA URL is entered.
+  "pyHanko>=0.38,<0.40",
+  "pyhanko-certvalidator>=0.33,<0.35",
+  # Mozilla root certificates: the default trust store of the signature verifier.
+  "certifi>=2024.1.1",
 ]
 classifiers = [
   "Development Status :: 5 - Production/Stable",
@@ -60,8 +72,6 @@ Releases = "https://github.com/berksemerci/pavrelio/releases"
 dev = [
   "httpx>=0.28,<1",
   "pytest>=8,<10",
-  # Only to build a real .pptx in the LibreOffice tests; not shipped with the app.
-  "python-pptx>=1,<2",
   "ruff>=0.11,<1",
 ]
 build = [
@@ -86,7 +96,7 @@ addopts = "-q"
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]

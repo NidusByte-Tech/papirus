@@ -26,6 +26,7 @@ _FILE_TYPES = {
     "zip": "ZIP arşivi (*.zip)",
     "docx": "Word belgesi (*.docx)",
     "xlsx": "Excel çalışma kitabı (*.xlsx)",
+    "pptx": "PowerPoint sunusu (*.pptx)",
 }
 
 

@@ -6,7 +6,7 @@ import unicodedata
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from fastapi import FastAPI, File, Form, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -15,19 +15,38 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
-from . import __version__, batch_service, office, spool, workers
+from . import (
+    __version__,
+    batch_service,
+    ghostscript,
+    ocr_languages,
+    office,
+    sign_digital,
+    sign_visual,
+    signature_image,
+    spool,
+    trust_store,
+    verify_service,
+    workers,
+)
+from .compare_service import build_report as build_compare_report
+from .compare_service import compare_pdfs
 from .compress_service import CompressOptions, compress_pdf_report, parse_dpi
 from .conversion_service import pdf_to_docx, pdf_to_xlsx
 from .crop_service import crop_pdf, detect_page_margins, page_geometry
 from .errors import PdfToolError
 from .extract_service import extract_content
+from .forms_service import fill_form, flatten_pdf, list_fields
 from .i18n import language, suffix, translate
 from .ocr import find_tesseract, ocr_pdf, ocr_status
 from .pdf_service import compose_pdfs, merge_pdfs, page_count, split_pdf
+from .pptx_service import pdf_to_pptx
 from .preview import PDFIUM_LOCK, render_thumbnail
 from .redact_search import parse_spec
 from .redact_service import find_matches, redact_pdf
 from .repair_service import repair_pdf
+from .scan_service import ScanOptions, analyze_scan, clean_scan
+from .scan_service import parse_dpi as parse_scan_dpi
 from .security_service import decrypt_pdf, encrypt_pdf
 from .spool import Blob
 from .store import MemoryStore
@@ -52,6 +71,7 @@ PDF_TYPE = "application/pdf"
 ZIP_TYPE = "application/zip"
 DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+PPTX_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 TEXT_TYPE = "text/plain; charset=utf-8"
 IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "zip": ZIP_TYPE}
 
@@ -115,6 +135,41 @@ async def pdf_error_handler(request: Request, exc: PdfToolError) -> JSONResponse
 
 def not_found(request: Request, message: str) -> JSONResponse:
     return JSONResponse(status_code=404, content={"detail": translate(message, lang(request))})
+
+
+CROSS_ORIGIN_MESSAGE = "Bu işlem yalnızca uygulamanın kendi penceresinden yapılabilir."
+_UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def _is_cross_origin(request: Request) -> bool:
+    """True when a web page from another origin could have sent this request.
+
+    Any website can make the browser POST a form (multipart, no CORS preflight) to 127.0.0.1;
+    the response stays unreadable to it, but the request still runs. Browsers always send
+    ``Sec-Fetch-Site`` (and usually ``Origin``) and the app's own window is same-origin; scripts
+    and tests that send neither are local clients and pass."""
+    site = request.headers.get("sec-fetch-site")
+    origin = request.headers.get("origin")
+    foreign = site is not None and site not in {"same-origin", "none"}
+    if origin == "null":
+        foreign = True
+    elif origin is not None:
+        foreign = foreign or urlsplit(origin).netloc != request.headers.get("host", "")
+    return foreign
+
+
+@app.middleware("http")
+async def same_origin_writes(request: Request, call_next: Callable) -> Response:
+    """No other website may change state or run tools through the local API (CSRF)."""
+    if (
+        request.method in _UNSAFE_METHODS
+        and request.url.path.startswith("/api/")
+        and _is_cross_origin(request)
+    ):
+        return JSONResponse(
+            status_code=403, content={"detail": translate(CROSS_ORIGIN_MESSAGE, lang(request))}
+        )
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -222,7 +277,8 @@ async def uploads() -> AsyncIterator[Uploads]:
         scope.close()
 
 
-MULTI_FILE_PATHS = {"/api/merge", "/api/organize", "/api/images-to-pdf", "/api/convert/office"}
+MULTI_FILE_PATHS = {"/api/merge", "/api/organize", "/api/images-to-pdf", "/api/convert/office",
+                    "/api/compare", "/api/compare/report"}
 
 
 @app.middleware("http")
@@ -355,10 +411,10 @@ async def update_check(force: bool = False) -> dict[str, object]:
 
 
 @app.get("/api/ocr/status")
-async def get_ocr_status(refresh: bool = False) -> dict[str, object]:
+async def get_ocr_status(request: Request, refresh: bool = False) -> dict[str, object]:
     if refresh:  # the user may have installed Tesseract while the app was open
         find_tesseract.cache_clear()
-    return await run_in_threadpool(ocr_status)
+    return await run_in_threadpool(ocr_status, lang(request))
 
 
 @app.get("/api/office/status")
@@ -378,6 +434,84 @@ async def set_office_settings(path: str = Form("")) -> dict[str, object]:
     file is a working LibreOffice."""
     status = await run_in_threadpool(office.set_office_path, path)
     return {**status, "configured_path": office.configured_path()}
+
+
+# ───────────── OCR language packs (opt-in downloads, see ocr_languages.py) ─────────────
+
+def _language_row(request: Request, row: dict[str, object]) -> dict[str, object]:
+    if row.get("error"):
+        row["error"] = translate(str(row["error"]), lang(request))
+    return row
+
+
+@app.get("/api/ocr/languages")
+async def list_ocr_languages(request: Request) -> Response:
+    """The downloadable languages with their install / download state, plus the bundled ones."""
+    rows = await run_in_threadpool(ocr_languages.catalog_status, lang(request))
+    return JSONResponse(
+        {
+            "bundled": list(ocr_languages.BUNDLED),
+            "languages": [_language_row(request, row) for row in rows],
+            "source": ocr_languages.REPOSITORY,
+        },
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.post("/api/ocr/languages/{code}", status_code=202)
+async def download_ocr_language(request: Request, code: str) -> Response:
+    """Start the background download of one language file (verified against a pinned hash)."""
+    state = await run_in_threadpool(ocr_languages.start_download, code)
+    return JSONResponse(_language_row(request, state), status_code=202,
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.delete("/api/ocr/languages/{code}", status_code=204)
+async def remove_ocr_language(code: str) -> Response:
+    """Remove a downloaded language (or cancel its running download)."""
+    await run_in_threadpool(ocr_languages.remove, code)
+    return Response(status_code=204)
+
+
+# ───────────── PDF/A through the user's Ghostscript ─────────────
+
+@app.get("/api/pdfa/status")
+async def get_pdfa_status(refresh: bool = False) -> dict[str, object]:
+    return await run_in_threadpool(ghostscript.ghostscript_status, refresh)
+
+
+@app.get("/api/settings/ghostscript")
+async def get_ghostscript_settings() -> dict[str, object]:
+    status = await run_in_threadpool(ghostscript.ghostscript_status)
+    return {**status, "configured_path": ghostscript.configured_path()}
+
+
+@app.post("/api/settings/ghostscript")
+async def set_ghostscript_settings(path: str = Form("")) -> dict[str, object]:
+    """Save the user's Ghostscript path (empty = clear, auto-detect). Nothing is saved unless the
+    file is a working Ghostscript 9.55 or newer."""
+    status = await run_in_threadpool(ghostscript.set_ghostscript_path, path)
+    return {**status, "configured_path": ghostscript.configured_path()}
+
+
+@app.post("/api/pdfa")
+async def convert_pdfa(
+    request: Request, file: UploadFile = File(...), level: str = Form(ghostscript.DEFAULT_LEVEL)
+) -> Response:
+    """Convert a PDF to PDF/A (``level``: ``1b``, ``2b`` or ``3b``) with the installed
+    Ghostscript. The basic self-check result is reported in ``X-Pavrelio-Pdfa`` (ASCII JSON)."""
+    level = ghostscript.check_level(level)
+    if await run_in_threadpool(ghostscript.find_ghostscript) is None:
+        raise ghostscript.missing_error()
+    async with uploads() as up:
+        document = await up.pdf(file)
+        result, report = await run_in_threadpool(ghostscript.convert_to_pdfa, document, level)
+    return download(
+        result,
+        PDF_TYPE,
+        output_name(file.filename, "pdfa", "pdf", lang(request)),
+        {"X-Pavrelio-Pdfa": json.dumps(report, ensure_ascii=True, separators=(",", ":"))},
+    )
 
 
 @app.get("/api/startup-files")
@@ -604,6 +738,91 @@ async def crop_preview(
     return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
 
+# ───────────── Clean up scans ─────────────
+
+def _scan_options(
+    remove_blank: bool, blank_sensitivity: str, blank_report_only: bool, auto_rotate: bool,
+    deskew: bool, enhance: bool, mode: str, dpi: str, orient_confidence: float,
+    despeckle: bool, sharpen: bool, keep_pages: str,
+) -> ScanOptions:
+    return ScanOptions(
+        remove_blank=remove_blank, sensitivity=blank_sensitivity, report_only=blank_report_only,
+        auto_rotate=auto_rotate, deskew=deskew, enhance=enhance, mode=mode,
+        dpi=parse_scan_dpi(dpi), orient_confidence=orient_confidence, despeckle=despeckle,
+        sharpen=sharpen, keep_pages=keep_pages,
+    )
+
+
+@app.post("/api/scan/analyze")
+async def scan_analyze(
+    request: Request,
+    document_id: str | None = Form(None),
+    file: UploadFile | None = File(None),
+    blank_sensitivity: str = Form("medium"),
+    auto_rotate: bool = Form(True),
+    deskew: bool = Form(True),
+    orient_confidence: float = Form(5.0),
+) -> Response:
+    """Detections per page for the preview of "Clean up scan": blank (yes/no and ink share),
+    orientation (angle, confidence) and skew angle. Send a registered ``document_id`` or a
+    ``file``."""
+    options = _scan_options(
+        True, blank_sensitivity, False, auto_rotate, deskew, False, "gray", "200",
+        orient_confidence, True, False, "",
+    )
+    async with uploads() as up:
+        if document_id:
+            document = documents.get(document_id)
+            if document is None:
+                return not_found(request, "Belge önizlemesi bulunamadı.")
+            source = document.blob.source
+            result = await run_in_threadpool(analyze_scan, source, options)
+        elif file is not None:
+            blob = await up.pdf(file)
+            result = await run_in_threadpool(analyze_scan, blob.source, options)
+        else:
+            raise PdfToolError("En az bir PDF seçin.")
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/scan/clean")
+async def scan_clean(
+    request: Request,
+    file: UploadFile = File(...),
+    remove_blank: bool = Form(False),
+    blank_sensitivity: str = Form("medium"),
+    blank_report_only: bool = Form(False),
+    auto_rotate: bool = Form(False),
+    deskew: bool = Form(False),
+    enhance: bool = Form(False),
+    mode: str = Form("gray"),
+    dpi: str = Form("200"),
+    orient_confidence: float = Form(5.0),
+    despeckle: bool = Form(True),
+    sharpen: bool = Form(False),
+    keep_pages: str = Form(""),
+) -> Response:
+    """Remove blank pages, auto-rotate, deskew and enhance scans, page by page. Only image-only
+    pages are ever re-rendered; text and drawing pages keep their content. ``mode`` is
+    ``color``/``gray``/``bw``, ``dpi`` 150/200/300/``original``. What was done is in
+    ``X-Pavrelio-Scan`` (ASCII JSON)."""
+    options = _scan_options(
+        remove_blank, blank_sensitivity, blank_report_only, auto_rotate, deskew, enhance, mode,
+        dpi, orient_confidence, despeckle, sharpen, keep_pages,
+    )
+    async with uploads() as up:
+        blob = await up.pdf(file)
+        result, report = await run_in_threadpool(
+            lambda: clean_scan(blob.source, options, spool=True)
+        )
+    return download(
+        result,
+        PDF_TYPE,
+        output_name(file.filename, "iyilestirilmis", "pdf", lang(request)),
+        {"X-Pavrelio-Scan": json.dumps(report, ensure_ascii=True, separators=(",", ":"))},
+    )
+
+
 @app.get("/api/documents/{document_id}/pages/{page_number}/geometry")
 async def page_geometry_info(request: Request, document_id: str, page_number: int) -> Response:
     """Displayed size (points) and rotation of a page's visible area, for the crop overlay."""
@@ -824,6 +1043,223 @@ async def unlock(
     return download(result, PDF_TYPE, output_name(file.filename, "parolasiz", "pdf", lang(request)))
 
 
+# ───────────── Signatures ─────────────
+# Visual signature (an image stamp, not cryptographic), certified digital signature (pyHanko,
+# incremental update) and verification (offline). The PKCS#12 password and file travel only in the
+# POST form, are used in memory and never logged, stored or echoed. Every form field is optional
+# at the framework level and checked by the services, so a malformed request never gets a
+# validation error that repeats the submitted values.
+
+SIGN_IMAGE_TOO_BIG = "İmza görseli en fazla 12 MB olabilir."
+
+
+async def _small_upload(up: Uploads, file: UploadFile | None, limit: int, message: str) -> bytes:
+    """A small helper upload (signature image, certificate), read fully and released at once."""
+    if file is None:
+        return b""
+    blob = await up._store(file, limit, lambda: PdfToolError(message))
+    data = blob.read()
+    up.release(blob)
+    return data
+
+
+def _flag(value: str) -> bool:
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _same_origin_only(request: Request) -> None:
+    """Refuse a request that a web page from another origin could have triggered. A form on any
+    website can POST multipart data to 127.0.0.1 without a preflight, so endpoints that change
+    what verification trusts must come from this app's own page: browsers always send
+    ``Sec-Fetch-Site`` (and usually ``Origin``) and the UI is same-origin; scripts and tests
+    that send neither are local clients and pass."""
+    if _is_cross_origin(request):  # also enforced for every /api write by same_origin_writes
+        raise PdfToolError(CROSS_ORIGIN_MESSAGE)
+
+
+def _json_value(raw: str, message: str):
+    try:
+        return json.loads(raw or "null")
+    except ValueError:
+        raise PdfToolError(message) from None
+
+
+def _sign_report(report: dict[str, object]) -> dict[str, str]:
+    text = json.dumps(report, ensure_ascii=True, separators=(",", ":"))
+    return {"X-Pavrelio-Sign": text}
+
+
+@app.post("/api/sign/image")
+async def sign_image(
+    mode: str = Form("upload"),
+    file: UploadFile | None = File(None),
+    name: str = Form(""),
+    color: str = Form(""),
+) -> Response:
+    """The signature picture as a transparent, trimmed PNG: ``mode`` ``text`` renders ``name`` in
+    ``color``; ``upload`` (a photo/scan; the light background becomes transparent) and ``draw``
+    (the canvas PNG) clean up ``file``."""
+    async with uploads() as up:
+        data = await _small_upload(up, file, signature_image.MAX_IMAGE_BYTES, SIGN_IMAGE_TOO_BIG)
+    png = await run_in_threadpool(signature_image.prepare, mode, data, name, color)
+    return Response(content=png, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/sign/visual")
+async def sign_visual_endpoint(
+    request: Request,
+    file: UploadFile | None = File(None),
+    image: UploadFile | None = File(None),
+    placements: str = Form("[]"),
+    name: str = Form(""),
+    show_date: str = Form("false"),
+) -> Response:
+    """Stamp a signature picture (``image``, PNG) at ``placements`` (JSON ``[{page, x, y, w, h}]``
+    in displayed points, origin top left of the visible page, ``page`` may be ``"all"``), with an
+    optional name and date caption. This is only a picture: it is not a cryptographic signature."""
+    if file is None:
+        raise PdfToolError("En az bir PDF seçin.")
+    code = lang(request)
+    async with uploads() as up:
+        picture = await _small_upload(
+            up, image, signature_image.MAX_IMAGE_BYTES, SIGN_IMAGE_TOO_BIG
+        )
+        blob = await up.pdf(file)
+        result, report = await run_in_threadpool(
+            lambda: sign_visual.apply_visual_signature(
+                blob.source, picture, placements, name=name, show_date=_flag(show_date),
+                language=code, spool=True,
+            )
+        )
+    return download(
+        result, PDF_TYPE, output_name(file.filename, "imzali", "pdf", code), _sign_report(report)
+    )
+
+
+@app.post("/api/sign/digital")
+async def sign_digital_endpoint(
+    request: Request,
+    file: UploadFile | None = File(None),
+    certificate: UploadFile | None = File(None),
+    password: str = Form(""),
+    reason: str = Form(""),
+    location: str = Form(""),
+    contact: str = Form(""),
+    certify: str = Form("false"),
+    permission: str = Form("form_filling"),
+    timestamp_url: str = Form(""),
+    image: UploadFile | None = File(None),
+    placement: str = Form(""),
+    show_name: str = Form("true"),
+    show_date: str = Form("true"),
+) -> Response:
+    """Sign with a PKCS#12 certificate (``certificate`` + ``password``) as an incremental PAdES
+    update (existing signatures stay valid). ``certify`` makes it a certification signature with
+    DocMDP ``permission`` (``no_changes`` | ``form_filling`` | ``form_filling_and_annotations``).
+    A ``placement`` (JSON ``{page, x, y, w, h}``, displayed points) makes the signature visible,
+    optionally with an ``image``. ``timestamp_url`` adds an RFC 3161 timestamp: the only network
+    request of this tool, made only when the URL is given."""
+    if file is None:
+        raise PdfToolError("En az bir PDF seçin.")
+    code = lang(request)
+    options = sign_digital.DigitalSignOptions(
+        reason=reason, location=location, contact=contact, certify=_flag(certify),
+        permission=permission, timestamp_url=timestamp_url, language=code,
+    )
+    async with uploads() as up:
+        p12 = await _small_upload(
+            up, certificate, sign_digital.MAX_P12_BYTES, sign_digital.P12_TOO_BIG
+        )
+        picture = await _small_upload(
+            up, image, signature_image.MAX_IMAGE_BYTES, SIGN_IMAGE_TOO_BIG
+        )
+        data = await up.pdf_bytes(file)
+    appearance = None
+    if placement.strip():
+        if picture:
+            signature_image.load_png(picture)
+        spot = _json_value(placement, sign_visual.INVALID_PLACEMENT)
+        if isinstance(spot, list) and len(spot) == 1:
+            spot = spot[0]
+        appearance = {
+            "placement": spot,
+            "image": picture or None,
+            "show_name": _flag(show_name),
+            "show_date": _flag(show_date),
+        }
+    # The result is already the final, incrementally signed file: it must not be re-saved.
+    result, report = await run_in_threadpool(
+        sign_digital.sign_pdf, data, p12, password, options, appearance
+    )
+    return download(
+        result, PDF_TYPE, output_name(file.filename, "dijital-imzali", "pdf", code),
+        _sign_report(report),
+    )
+
+
+def _verify_too_big() -> PdfToolError:
+    limit = MEMORY_BOUND_LIMIT // (1024 * 1024)
+    return PdfToolError(f"Bu araç en fazla {limit} MB boyutundaki dosyalarla çalışır.")
+
+
+@app.get("/api/verify")
+async def verify_registered(request: Request, document_id: str = Query("")) -> Response:
+    """Verify the signatures of a document registered with ``/api/documents``."""
+    document = documents.get(document_id)
+    if document is None:
+        return not_found(request, "Belge önizlemesi bulunamadı.")
+    if document.blob.size > MEMORY_BOUND_LIMIT:
+        raise _verify_too_big()
+    report = await run_in_threadpool(verify_service.verify_pdf, document.blob.read())
+    report["message"] = translate(report["message"], lang(request))
+    return JSONResponse(report, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/verify")
+async def verify_upload(request: Request, file: UploadFile | None = File(None)) -> Response:
+    """Verify the digital signatures of an uploaded PDF (offline; see ``verify_service.py``)."""
+    if file is None:
+        raise PdfToolError("En az bir PDF seçin.")
+    async with uploads() as up:
+        data = await up.pdf_bytes(file)
+    report = await run_in_threadpool(verify_service.verify_pdf, data)
+    report["message"] = translate(report["message"], lang(request))
+    return JSONResponse(report, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/settings/trust")
+async def trust_list() -> Response:
+    """The certificates the user added as trust anchors, plus the size of the built-in store."""
+    mozilla = await run_in_threadpool(lambda: len(trust_store.mozilla_roots()))
+    certificates = await run_in_threadpool(trust_store.list_user)
+    return JSONResponse(
+        {"certificates": certificates, "mozilla_roots": mozilla},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.post("/api/settings/trust")
+async def trust_add(request: Request, file: UploadFile | None = File(None)) -> Response:
+    """Add the certificates of a .cer / .crt / .pem / .der file as trust anchors."""
+    _same_origin_only(request)
+    if file is None:
+        raise PdfToolError(trust_store.NOT_A_CERTIFICATE)
+    async with uploads() as up:
+        data = await _small_upload(up, file, trust_store.MAX_FILE_BYTES, trust_store.TOO_BIG)
+    added = await run_in_threadpool(trust_store.add, data)
+    certificates = await run_in_threadpool(trust_store.list_user)
+    return JSONResponse(
+        {"added": added, "certificates": certificates}, headers={"Cache-Control": "no-store"}
+    )
+
+
+@app.delete("/api/settings/trust/{identifier}")
+async def trust_remove(request: Request, identifier: str) -> Response:
+    _same_origin_only(request)
+    await run_in_threadpool(trust_store.remove, identifier)
+    return Response(status_code=204)
+
+
 # ───────────── Conversions ─────────────
 
 def _locked_docx(data: bytes, mode: str) -> bytes:
@@ -962,6 +1398,165 @@ async def convert_images_to_pdf(
         )
     name = output_name(files[0].filename, "gorsellerden", "pdf", lang(request))
     return download(result, PDF_TYPE, name)
+
+
+# ───────────── PDF -> PowerPoint ─────────────
+
+def _locked_pptx(data: bytes, mode: str, dpi: str, pages: str, notes: bool) -> bytes:
+    with PDFIUM_LOCK:
+        return pdf_to_pptx(data, mode=mode, dpi=dpi, pages=pages, notes=notes)
+
+
+@app.post("/api/convert/powerpoint")
+async def convert_powerpoint(
+    request: Request,
+    file: UploadFile = File(...),
+    mode: str = Form("fidelity"),
+    dpi: str = Form("150"),
+    pages: str = Form("all"),
+    notes: bool = Form(False),
+) -> Response:
+    """PDF -> .pptx, a slide per page: ``mode`` ``fidelity`` (page pictures) or ``editable``
+    (text boxes, pictures, simple shapes; see ``pptx_service``); ``notes`` puts the page text
+    into the speaker notes."""
+    async with uploads() as up:
+        data = await up.pdf_bytes(file)
+    result = await run_in_threadpool(_locked_pptx, data, mode, dpi, pages or "all", notes)
+    return download(result, PPTX_TYPE, output_name(file.filename, "", "pptx", lang(request)))
+
+
+# ───────────── Forms (fill, flatten) and comparison ─────────────
+
+async def _pdf_source(up: Uploads, file: UploadFile | None, document_id: str = ""):
+    """A PDF from an upload or, when the page already registered it, from the document store."""
+    if document_id:
+        document = documents.get(document_id)
+        if document is None:
+            raise PdfToolError("Belge önizlemesi bulunamadı.")
+        if document.blob.size > MEMORY_BOUND_LIMIT:
+            raise _too_big(MEMORY_BOUND_LIMIT)()
+        return document.blob.source
+    if file is None:
+        raise PdfToolError("En az bir PDF seçin.")
+    return (await up.pdf(file, MEMORY_BOUND_LIMIT)).source
+
+
+def _forms_report(report: dict[str, object]) -> dict[str, str]:
+    return {"X-Pavrelio-Forms": json.dumps(report, ensure_ascii=True, separators=(",", ":"))}
+
+
+@app.post("/api/forms/fields")
+async def forms_fields(
+    file: UploadFile | None = File(None), document_id: str = Form("")
+) -> Response:
+    """The AcroForm fields of a PDF (type, value, options, flags, widgets with page and displayed
+    rectangles in points). ``xfa`` is ``none``, ``hybrid`` or ``only`` (not supported)."""
+    async with uploads() as up:
+        source = await _pdf_source(up, file, document_id)
+        result = await run_in_threadpool(list_fields, source)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/forms/fill")
+async def forms_fill(
+    request: Request,
+    file: UploadFile = File(...),
+    values: str = Form("{}"),
+    flatten: bool = Form(False),
+    flatten_all: bool = Form(False),
+    allow_breaking_signatures: bool = Form(False),
+    check_required: bool = Form(False),
+) -> Response:
+    """Set field ``values`` (JSON ``{name: value}``: text, true/false for a checkbox, the export
+    value for a radio group / choice) and optionally flatten. Flatten without values merges the
+    form into the page content. A file with digital signatures needs ``allow_breaking_signatures``.
+    The outcome is in ``X-Pavrelio-Forms`` (ASCII JSON)."""
+    code = lang(request)
+    parsed = _json_value(values, "Geçersiz form değerleri.") or {}
+    if not parsed and not flatten:
+        raise PdfToolError("Geçersiz form değerleri.")
+    async with uploads() as up:
+        blob = await up.pdf(file, MEMORY_BOUND_LIMIT)
+        if parsed:
+            result, report = await run_in_threadpool(
+                lambda: fill_form(
+                    blob.source, parsed, flatten=flatten, flatten_all=flatten_all,
+                    allow_breaking_signatures=allow_breaking_signatures,
+                    check_required=check_required, spool=True,
+                )
+            )
+        else:
+            result, report = await run_in_threadpool(
+                lambda: flatten_pdf(
+                    blob.source, flatten_all=flatten_all,
+                    allow_breaking_signatures=allow_breaking_signatures, spool=True,
+                )
+            )
+    tag = ("dolduruldu-duzlestirildi" if parsed else "duzlestirildi") if flatten or not parsed \
+        else "dolduruldu"
+    return download(
+        result, PDF_TYPE, output_name(file.filename, tag, "pdf", code), _forms_report(report)
+    )
+
+
+async def _compare_sources(
+    up: Uploads, old: UploadFile | None, new: UploadFile | None, old_id: str, new_id: str
+):
+    return await _pdf_source(up, old, old_id), await _pdf_source(up, new, new_id)
+
+
+@app.post("/api/compare")
+async def compare(
+    old: UploadFile | None = File(None),
+    new: UploadFile | None = File(None),
+    old_id: str = Form(""),
+    new_id: str = Form(""),
+    mode: str = Form("both"),
+    pages: str = Form("all"),
+    dpi: int = Form(100),
+    tolerance: int = Form(40),
+) -> Response:
+    """Compare two PDFs (uploads or registered ``old_id`` / ``new_id``): ``mode`` ``text``,
+    ``visual`` or ``both``. Boxes are displayed points (origin top left of the page)."""
+    async with uploads() as up:
+        old_source, new_source = await _compare_sources(up, old, new, old_id, new_id)
+        result = await run_in_threadpool(
+            lambda: compare_pdfs(
+                old_source, new_source, mode, pages or "all", dpi=dpi, tolerance=tolerance
+            )
+        )
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/compare/report")
+async def compare_report(
+    request: Request,
+    old: UploadFile | None = File(None),
+    new: UploadFile | None = File(None),
+    old_id: str = Form(""),
+    new_id: str = Form(""),
+    mode: str = Form("both"),
+    pages: str = Form("all"),
+    dpi: int = Form(100),
+    tolerance: int = Form(40),
+) -> Response:
+    """The new document with highlights (green inserted / changed text, yellow visual change)
+    after a summary page that also lists deletions."""
+    code = lang(request)
+    async with uploads() as up:
+        old_source, new_source = await _compare_sources(up, old, new, old_id, new_id)
+
+        def work():
+            report = compare_pdfs(
+                old_source, new_source, mode, pages or "all", dpi=dpi, tolerance=tolerance
+            )
+            return build_compare_report(new_source, report, code, spool=True)
+
+        result = await run_in_threadpool(work)
+    name = new.filename if new is not None else (
+        documents.get(new_id).name if documents.get(new_id) is not None else None
+    )
+    return download(result, PDF_TYPE, output_name(name, "karsilastirma", "pdf", code))
 
 
 # ───────────── Batch processing ─────────────

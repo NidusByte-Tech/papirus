@@ -7,7 +7,9 @@ visual quality and file structure of the PDF are preserved.
 
 from __future__ import annotations
 
+import dataclasses
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -19,6 +21,7 @@ from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter, Transformation
 
+from . import ocr_languages
 from .errors import PdfToolError
 from .pdf_service import _reader, _write
 from .preview import PDFIUM_LOCK
@@ -39,6 +42,7 @@ class Tesseract:
     tessdata: str | None
     version: str
     languages: tuple[str, ...]
+    data_dir: str | None = None  # the folder Tesseract reads its language files from
 
 
 def _bundled_dir() -> Path | None:
@@ -113,23 +117,74 @@ def find_tesseract() -> Tesseract | None:
             sorted(line.strip() for line in lines[1:] if line.strip() and line.strip() != "osd")
         )
         first_line = (version.stdout or version.stderr).decode("utf-8", "replace").splitlines()
+        shown = re.search(r'"(.+)"', lines[0]) if lines else None
+        base = tessdata or (shown.group(1) if shown else None)
         return Tesseract(
-            executable, tessdata, first_line[0] if first_line else "tesseract", languages
+            executable, tessdata, first_line[0] if first_line else "tesseract", languages,
+            base,
         )
     return None
 
 
-def ocr_status() -> dict[str, object]:
+def user_languages(engine: Tesseract) -> tuple[str, ...]:
+    """Languages the user installed in Settings that the engine's own folder does not have."""
+    return tuple(sorted(ocr_languages.installed_codes() - set(engine.languages) - {"osd"}))
+
+
+def available_languages(engine: Tesseract) -> tuple[str, ...]:
+    """Bundled / system languages plus the user-installed ones."""
+    return tuple(sorted(set(engine.languages) | set(user_languages(engine))))
+
+
+def ocr_status(lang: str = "tr") -> dict[str, object]:
     engine = find_tesseract()
     if engine is None:
         return {"available": False, "languages": [], "version": None}
-    return {
-        "available": True,
-        "version": engine.version,
-        "languages": [
-            {"code": code, "name": LANGUAGE_NAMES.get(code, code)} for code in engine.languages
-        ],
-    }
+    own = set(engine.languages)
+    entries = []
+    for code in available_languages(engine):
+        entry = ocr_languages.CATALOG.get(code)
+        fallback = (entry.en if lang == "en" else entry.tr) if entry else code
+        entries.append({
+            "code": code, "name": LANGUAGE_NAMES.get(code, fallback),
+            "source": "bundled" if code in own else "user",
+        })
+    return {"available": True, "version": engine.version, "languages": entries}
+
+
+def _link_or_copy(source: Path, target: Path) -> None:
+    try:
+        os.link(source, target)
+    except OSError:
+        shutil.copyfile(source, target)
+
+
+def _merged_engine(engine: Tesseract, wanted: list[str], folder: Path) -> Tesseract:
+    """Tesseract reads language data from one folder only. When a user-installed language is
+    needed, build a private folder for this run: the engine's small support files (``pdf.ttf``,
+    ``configs``, ``tessconfigs``), plus hard links (copies when linking is impossible, e.g. across
+    drives) of just the language files that are needed, taken from the engine's own folder or
+    from the user's folder. The engine's folder is never modified and nothing is installed into
+    it, which works the same for a frozen app (read-only bundle) and a system Tesseract."""
+    if not any(code not in engine.languages for code in wanted):
+        return engine
+    base = Path(engine.data_dir) if engine.data_dir else None
+    if base is None or not base.is_dir():
+        raise PdfToolError("Tesseract için yüklü dil paketi bulunamadı.")
+    merged = folder / "tessdata"
+    merged.mkdir()
+    for name in ("configs", "tessconfigs"):
+        if (base / name).is_dir():
+            shutil.copytree(base / name, merged / name)
+    if (base / "pdf.ttf").is_file():
+        _link_or_copy(base / "pdf.ttf", merged / "pdf.ttf")
+    for code in wanted:
+        own = base / f"{code}.traineddata"
+        source = own if code in engine.languages and own.is_file() else (
+            ocr_languages.user_file(code)
+        )
+        _link_or_copy(source, merged / f"{code}.traineddata")
+    return dataclasses.replace(engine, tessdata=str(merged))
 
 
 def _page_has_text(page) -> bool:
@@ -168,9 +223,10 @@ def ocr_pdf(
     engine = find_tesseract()
     if engine is None:
         raise PdfToolError("Metin tanıma için Tesseract OCR bulunamadı.")
-    wanted = [code for code in (languages or ["tur", "eng"]) if code in engine.languages]
+    available = available_languages(engine)
+    wanted = [code for code in (languages or ["tur", "eng"]) if code in available]
     if not wanted:
-        wanted = ["eng"] if "eng" in engine.languages else list(engine.languages[:1])
+        wanted = ["eng"] if "eng" in available else list(available[:1])
     if not wanted:
         raise PdfToolError("Tesseract için yüklü dil paketi bulunamadı.")
     language_arg = "+".join(wanted[:4])
@@ -185,6 +241,7 @@ def ocr_pdf(
         return document, 0, len(reader.pages)
 
     with spool_workdir() as workdir:  # page images live in the private temp folder
+        engine = _merged_engine(engine, wanted[:4], Path(workdir))
         images: dict[int, Path] = {}
         with PDFIUM_LOCK:
             pdf = pdfium.PdfDocument(document)
@@ -228,3 +285,38 @@ def ocr_pdf(
             Transformation().scale(scale_x, scale_y).translate(float(box.left), float(box.bottom)),
         )
     return _write(writer), len(targets), len(reader.pages) - len(targets)
+
+
+# ───────────── Page orientation (used by the scan clean-up tool) ─────────────
+
+
+
+def detect_orientation(
+    image_path: str | Path, engine: Tesseract | None = None, timeout: float = 90
+) -> tuple[int, float] | None:
+    """Tesseract orientation detection (``--psm 0``) of one page image.
+
+    Returns ``(degrees, confidence)``: the clockwise rotation (0/90/180/270) that makes the
+    page upright, and Tesseract's orientation confidence. ``None`` when Tesseract or its
+    ``osd`` data is missing, or when the page has too little text to decide.
+    """
+    import re
+
+    engine = engine or find_tesseract()
+    if engine is None:
+        return None
+    try:
+        result = _run(
+            [engine.executable, str(image_path), "stdout", "--psm", "0"],
+            engine.tessdata, timeout=timeout,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    text = (result.stdout or b"").decode("utf-8", "replace")
+    rotate = re.search(r"^Rotate:\s*(\d+)", text, re.M)
+    confidence = re.search(r"^Orientation confidence:\s*([\d.]+)", text, re.M)
+    if not rotate or not confidence:
+        return None
+    return int(rotate.group(1)) % 360, float(confidence.group(1))
