@@ -89,7 +89,9 @@ def parse_version(text: str) -> tuple[int, ...] | None:
 
 def _version_key(path: str) -> tuple[int, ...]:
     """Sort key from a folder such as ``gs10.04.0`` (unknown -> lowest)."""
-    for part in reversed(Path(path).parts):
+    # Split on both separators: Windows paths are also sorted (and tested) on macOS/Linux,
+    # where Path() would not split "C:\Program Files\gs\gs10.04.0\bin\gswin64c.exe".
+    for part in reversed(re.split(r"[\\/]", path)):
         found = re.fullmatch(r"gs(\d+(?:\.\d+)*)", part, re.I)
         if found:
             return tuple(int(x) for x in found.group(1).split("."))
@@ -293,18 +295,18 @@ def set_ghostscript_path(value: str) -> dict[str, object]:
 # ───────────── PDFA_def.ps ─────────────
 
 def ps_string(text: str) -> str:
-    """A PostScript string literal for ``text`` (backslash and parentheses escaped; control
-    characters written as octal escapes; the path is forward-slashed, which Ghostscript accepts
-    on Windows too)."""
-    text = text.replace("\\", "/")
+    """A pure-ASCII PostScript string literal for ``text``: the path is forward-slashed (which
+    Ghostscript accepts on Windows too), parentheses and backslashes are escaped, and every byte
+    of the UTF-8 encoding outside printable ASCII becomes an octal escape. Ghostscript opens
+    files by those UTF-8 bytes, so a folder such as "Çalışma" stays exactly that."""
     out = []
-    for char in text:
-        if char in "()":
-            out.append("\\" + char)
-        elif ord(char) < 0x20 or ord(char) == 0x7F:
-            out.append(f"\\{ord(char):03o}")
+    for byte in text.replace("\\", "/").encode("utf-8"):
+        if byte in b"()\\":
+            out.append("\\" + chr(byte))
+        elif byte < 0x20 or byte >= 0x7F:
+            out.append(f"\\{byte:03o}")
         else:
-            out.append(char)
+            out.append(chr(byte))
     return "(" + "".join(out) + ")"
 
 
@@ -392,9 +394,10 @@ def self_check(path: Path, level: str) -> dict[str, object]:
         raise PdfToolError(SELF_CHECK_MESSAGE) from exc
     with pdf:
         xmp = _xmp_text(pdf)
-        # Both XMP forms: attribute (pdfaid:part="2") and element (<pdfaid:part ...>2</...>).
-        found_part = re.search(r'pdfaid:part(?:\s*=\s*"|[^>]*>)\s*(\d)', xmp)
-        found_conf = re.search(r'pdfaid:conformance(?:\s*=\s*"|[^>]*>)\s*([A-Za-z])', xmp)
+        # Both XMP forms: attribute (pdfaid:part="2", or with single quotes as Ghostscript
+        # writes it) and element (<pdfaid:part ...>2</...>).
+        found_part = re.search(r"""pdfaid:part(?:\s*=\s*["']|[^>]*>)\s*(\d)""", xmp)
+        found_conf = re.search(r"""pdfaid:conformance(?:\s*=\s*["']|[^>]*>)\s*([A-Za-z])""", xmp)
         intents = pdf.Root.get("/OutputIntents")
         has_intent = False
         if intents is not None:

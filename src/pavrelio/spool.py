@@ -129,7 +129,19 @@ def workdir() -> Iterator[Path]:
     try:
         yield path
     finally:
+        remove_tree(path)
+
+
+def remove_tree(path: Path, attempts: int = 10, delay: float = 0.2) -> None:
+    """Delete a folder, retrying briefly: on Windows a process that was just killed (or has just
+    exited) can keep a file such as its log open for a moment, and a single rmtree would then
+    silently leave it behind. Whatever still remains is removed at app exit with the spool."""
+    for attempt in range(attempts):
         shutil.rmtree(path, ignore_errors=True)
+        if not path.exists():
+            return
+        if attempt + 1 < attempts:
+            time.sleep(delay)
 
 
 @contextmanager

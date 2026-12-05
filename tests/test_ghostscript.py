@@ -418,6 +418,11 @@ def test_large_files_use_the_spool_path(client, fake, monkeypatch):
 def test_postscript_string_escaping():
     assert ghostscript.ps_string(r"C:\Users\a (b)\x.icc") == "(C:/Users/a \\(b\\)/x.icc)"
     assert ghostscript.ps_string("a\nb") == "(a\\012b)"
+    # Non-ASCII folders (Ghostscript 9.55 on Linux failed on "Çalışma"): UTF-8 bytes as octal
+    # escapes, so the generated PDFA_def.ps stays pure ASCII and names the real file.
+    escaped = ghostscript.ps_string("/tmp/Çalışma (kopya)/srgb.icc")
+    assert escaped == r"(/tmp/\303\207al\304\261\305\237ma \(kopya\)/srgb.icc)"
+    assert escaped.isascii()
     text = ghostscript.pdfa_definition(r"C:\tmp\a)b\srgb.icc")
     assert "/ICCProfile (C:/tmp/a\\)b/srgb.icc) def" in text
 
@@ -481,3 +486,27 @@ def test_csrf_guard_covers_the_pdfa_and_settings_endpoints(client, fake):
         "/api/settings/ghostscript", data={"path": ""}, headers=headers
     ).status_code == 403
     assert not Path(os.environ["FAKE_GS_LOG"]).exists()
+
+
+def test_self_check_reads_ghostscripts_single_quoted_xmp(tmp_path):
+    """Ghostscript writes pdfaid:part='2' (single quotes); the self-check must accept it."""
+    pdf = pikepdf.Pdf.new()
+    pdf.add_blank_page()
+    xmp = (
+        b"<?xpacket begin='' id='W5M0MpCehiHzreSzNTczkc9d'?>"
+        b"<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF "
+        b"xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>"
+        b"<rdf:Description rdf:about='' xmlns:pdfaid='http://www.aiim.org/pdfa/ns/id/' "
+        b"pdfaid:part='2' pdfaid:conformance='B'/></rdf:RDF></x:xmpmeta>"
+        b"<?xpacket end='w'?>"
+    )
+    pdf.Root.Metadata = pdf.make_stream(xmp, Type=pikepdf.Name.Metadata,
+                                        Subtype=pikepdf.Name.XML)
+    icc = pdf.make_stream(ghostscript.ICC_PROFILE.read_bytes(), N=3)
+    pdf.Root.OutputIntents = pikepdf.Array([pikepdf.Dictionary(
+        Type=pikepdf.Name.OutputIntent, S=pikepdf.Name.GTS_PDFA1, DestOutputProfile=icc,
+        OutputConditionIdentifier=pikepdf.String("sRGB"))])
+    path = tmp_path / "gs.pdf"
+    pdf.save(path)
+    report = ghostscript.self_check(path, "2b")
+    assert report["part"] == 2 and str(report["conformance"]).upper() == "B"
