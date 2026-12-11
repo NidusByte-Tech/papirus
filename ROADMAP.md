@@ -127,16 +127,29 @@ Editing, automation and long-term performance.
 | # | Feature | Proposed technology | Impact | Status |
 |---:|---|---|---|:---:|
 | 31 | HTML → PDF | Chromium / Playwright | Medium | ⬜ |
-| 32 | Create PDF forms | ReportLab / pypdf | High | ⬜ |
+| 32 | Create PDF forms | ReportLab / pypdf | High | ✅ |
 | 33 | Edit PDF content | Advanced PDF editing engine | Very high | ⬜ |
-| 34 | Annotations and markup | pypdf / PDFium | High | ⬜ |
-| 35 | Bookmark management | pypdf | Medium | ⬜ |
-| 36 | Attachment management | pypdf / pikepdf | Medium | ⬜ |
-| 37 | More PDF → image formats | Pillow | Medium | ⬜ |
+| 34 | Annotations and markup | pypdf / PDFium | High | ✅ |
+| 35 | Bookmark management | pypdf | Medium | ✅ |
+| 36 | Attachment management | pypdf / pikepdf | Medium | ✅ |
+| 37 | More PDF → image formats | Pillow | Medium | ✅ |
 | 38 | Workflow automation (pipelines) | Python / JSON-based engine | Very high | ⬜ |
 | 39 | Ready-made processing presets | JSON | High | ⬜ |
 | 40 | More interface languages | Existing i18n infrastructure | High | ⬜ |
 | 41 | Optimise performance-critical modules | Rust / PyO3 | High | ⬜ |
+
+### Notes on P3
+
+<!-- editor-tools:start -->
+- **Page editor surface (shared by #32, #34 and the future #33):** `static/editor.js` (`PavEditor`, the plugin API is documented at the top of the file), `static/editor-i18n.js`, `editor_core.py`, `GET /api/documents/{id}/pages/{n}/image?width=` (PDFium JPEG up to 2400 px for zooming). A tool-agnostic component: page viewer with zoom and page navigation, one SVG overlay in displayed points (so /Rotate and CropBox are handled once, by `editor_core`), select / move / resize with handles, snapshot-based undo / redo, keyboard delete / nudge, and a side list. Item types register `render / bounds / hitTest / move / resize / label / serialize / onDelete`; tools register a drawing mode (`rect`, `line`, `path`, `click`, `custom`).
+- **#34 (annotations and markup):** `annotate_service.py`, `static/annotate.js`, `POST /api/annotate`, `GET|POST /api/annotations`, `POST /api/annotate/words`. Highlight / underline / strikeout (word boxes from the redaction engine's glyph walker, grouped per line; /QuadPoints top-left, top-right, bottom-left, bottom-right; highlight uses the Multiply blend mode), sticky note (/Text with /Popup, author from a localStorage setting), free text (/DA with /Helv from /AcroForm /DR, appearance by ReportLab with the Unicode font when needed), ink, rectangle, ellipse, line and arrow (/LE), and stamps. Every annotation has a real /AP; appearances are drawn upright in the displayed frame and given a /Matrix for /Rotate. Existing annotations are listed (id `page:index`), can be deleted (their popup and replies go too) and their contents edited (a FreeText is redrawn). "Flatten" burns the new annotations (or all with `flatten_all`) in with QPDF, setting links and widgets aside and protecting /AcroForm. Digital signatures are refused unless `allow_breaking_signatures`. Open: squiggly, polygons, replies, moving existing annotations, a batch "remove annotations".
+- **#32 (create forms):** `forms_create.py`, `static/formcreate.js`, `POST /api/forms/create`, `POST /api/forms/describe`. Text, multi-line, date (a text field; the format is a /TU hint plus a private /PavFormat key, no JavaScript), checkbox, radio group, drop-down, list and empty signature fields with name validation (unique, no dots), tooltip, required, read-only, default value, colours; /MK /R keeps widgets upright on rotated pages; text and choice appearances reuse `forms_service.write_appearances`, buttons get on/off streams; /NeedAppearances false. Existing fields can be moved (in place), edited (rewritten) or deleted. /DR /Helv carries the Turkish letters through /Differences; full Unicode lives in the generated appearances. Open: push buttons, comb fields, password fields (kept but not editable), calculation / format scripts.
+<!-- editor-tools:end -->
+<!-- bookmarks-attachments-images:start -->
+- **#35 (bookmarks):** `bookmarks_service.py`, `bookmarks_detect.py`, `edit_guard.py`, `static/bookmarks.js`, `POST /api/bookmarks/{list,save,detect}`, batch `bookmarks-auto` / `bookmarks-remove`. The outline is read by walking `/First` / `/Next` (loop and size safe), resolving named destinations (`/Dests`, `/Names`) and `/GoTo` actions; URI actions are kept, other actions are preserved by reference. Saving rebuilds the whole outline with `/Parent /Prev /Next /First /Last /Count` (negative for closed items) and Unicode titles; the rest of the file is untouched except `/PageMode`. Heading detection uses pdfplumber lines: body size = the most common size, headings = clearly larger lines (or short bold lines), running headers and page numbers dropped, styles ranked into levels. Signed files need `allow_breaking_signatures`. Open: `/FitR` round trip, structure-element links, headings of scanned pages.
+- **#36 (attachments):** `attachments_service.py`, `static/attachments.js`, `POST /api/attachments/{list,save,extract}`, batch `attachments-remove`. Embedded files and `/FileAttachment` annotations are listed; added files get a size, dates, MD5 and optional `/AFRelationship` + `/AF`. `safe_filename` removes paths, reserved Windows names and over-long names; risky extensions are flagged `dangerous`. Attachments are never opened. Open: attachments inside portfolios (`/Collection`), per-file replace.
+- **#37 (image formats):** `image_formats.py`, `static/imageformats.js`; WebP, TIFF, BMP, GIF and colour modes for PDF → images and the batch `images` operation. A multi-page TIFF is appended page by page with Pillow's `AppendingTiffWriter` (`save_all` would gather the pages in a list); pages are rendered by the worker pool into scratch PNGs first. Images → PDF now turns each frame of a multi-page TIFF into a page.
+<!-- bookmarks-attachments-images:end -->
 
 ## Guiding rules
 

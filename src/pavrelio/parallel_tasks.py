@@ -118,13 +118,21 @@ def render_pages(
     dpi: int,
     digits: int,
     out_dir: str | None = None,
+    options=None,
 ) -> list[tuple[int, str, bytes | str]]:
     """Render pages (0-based ``indexes``) with PDFium. Returns (index, file name, data).
 
     With ``out_dir`` every image is written there and the third item is its path instead of
     the bytes, so a document with thousands of pages never piles up in memory.
+
+    ``options`` (``image_formats.ImageOptions``) selects WebP / TIFF / BMP / GIF and the colour
+    mode; with ``options.multipage`` each page is stored as a lossless PNG (``.png``) for the
+    multi-page TIFF writer. PNG/JPG without options are saved exactly as before.
     """
     import pypdfium2 as pdfium
+
+    if options is not None and not options.plain:
+        return _render_with_options(indexes, source, dpi, digits, out_dir, options)
 
     formats = {"png": "PNG", "jpg": "JPEG"}
     rendered = []
@@ -150,6 +158,46 @@ def render_pages(
             output = BytesIO()
             image.save(output, format=formats[image_format], dpi=(dpi, dpi), **save_args)
             rendered.append((index, name, output.getvalue()))
+    finally:
+        pdf.close()
+    return rendered
+
+
+def _render_with_options(indexes, source, dpi, digits, out_dir, options):
+    """``render_pages`` for the extra formats and colour modes (see ``image_formats``)."""
+    import pypdfium2 as pdfium
+
+    from . import image_formats
+
+    rendered = []
+    pdf = pdfium.PdfDocument(source)
+    try:
+        for index in indexes:
+            page = pdf[index]
+            try:
+                bitmap = page.render(scale=dpi / 72, draw_annots=True)
+                try:
+                    image = bitmap.to_pil().convert("RGB")
+                finally:
+                    bitmap.close()
+            finally:
+                page.close()
+            extension = "png" if options.multipage else options.extension
+            name = f"{index + 1:0{digits}d}.{extension}"
+            if options.multipage:
+                if out_dir is None:
+                    raise ValueError("multi-page output needs a scratch folder")
+                target = os.path.join(out_dir, name)
+                image_formats.intermediate(image, options, target, dpi)
+                rendered.append((index, name, target))
+            elif out_dir is not None:
+                target = os.path.join(out_dir, name)
+                image_formats.encode(image, target, options, dpi)
+                rendered.append((index, name, target))
+            else:
+                output = BytesIO()
+                image_formats.encode(image, output, options, dpi)
+                rendered.append((index, name, output.getvalue()))
     finally:
         pdf.close()
     return rendered

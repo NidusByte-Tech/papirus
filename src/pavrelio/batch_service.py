@@ -25,7 +25,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from . import engine, ghostscript, office, spool
+from . import engine, ghostscript, image_formats, office, spool
+from .attachments_service import remove_all as remove_all_attachments
+from .bookmarks_detect import auto_bookmarks
+from .bookmarks_service import remove_bookmarks
 from .compress_service import (
     DPI_CHOICES,
     MAX_QUALITY,
@@ -292,16 +295,31 @@ def _rotate_run(blob: Blob, _name: str, angle: Any, _lang: str) -> Produced:
 
 def _images_parse(o: dict[str, Any]) -> dict[str, Any]:
     image_format = _text(o, "format", "png")
-    if image_format not in {"png", "jpg"}:
+    if image_format not in {"png", "jpg", "webp", "tiff", "tif", "bmp", "gif"}:
         raise PdfToolError("Geçersiz görsel biçimi.")
     dpi = _int(o, "dpi", 150)
     if dpi not in {72, 96, 150, 200, 300}:
         raise PdfToolError("Geçersiz çözünürlük.")
-    return {"format": image_format, "dpi": dpi, "pages": _text(o, "pages", "all") or "all"}
+    params = {
+        "format": image_format, "dpi": dpi, "pages": _text(o, "pages", "all") or "all",
+        "quality": _int(o, "quality", 0), "lossless": _flag(o, "lossless", False),
+        "compression": _text(o, "compression", "lzw"), "multipage": _flag(o, "multipage", False),
+        "color_mode": _text(o, "color_mode", "color"), "threshold": _int(o, "threshold", 128),
+    }
+    image_formats.normalize(  # refuse bad values up front instead of failing every file
+        image_format, quality=params["quality"], lossless=params["lossless"],
+        compression=params["compression"], multipage=params["multipage"],
+        color_mode=params["color_mode"], threshold=params["threshold"],
+    )
+    return params
 
 
 def _images_run(blob: Blob, _name: str, p: Any, _lang: str) -> Produced:
-    result, extension = pdf_to_images(_source(blob), p["format"], p["dpi"], p["pages"], spool=True)
+    extra = {key: p[key] for key in
+             ("quality", "lossless", "compression", "multipage", "color_mode", "threshold")}
+    result, extension = pdf_to_images(
+        _source(blob), p["format"], p["dpi"], p["pages"], spool=True, **extra
+    )
     return Produced(result, extension, "gorseller" if extension == "zip" else "gorsel")
 
 
@@ -440,8 +458,10 @@ OPERATIONS: dict[str, Operation] = _define(
               names=("belge-bilgileri", "metadata")),
     Operation("rotate", "pdf", frozenset({"angle"}), _rotate_parse, _rotate_run,
               names=("dondur", "rotate")),
-    Operation("images", "pdf", frozenset({"format", "dpi", "pages"}), _images_parse, _images_run,
-              names=("gorsel", "images")),
+    Operation("images", "pdf",
+              frozenset({"format", "dpi", "pages", "quality", "lossless", "compression",
+                         "multipage", "color_mode", "threshold"}),
+              _images_parse, _images_run, names=("gorsel", "images")),
     Operation("extract", "pdf", frozenset({"mode", "layout", "pages"}), _extract_parse,
               _extract_run, limit=_extract_limit, names=("cikar", "extract")),
     Operation("ocr", "pdf", frozenset({"languages", "mode"}), _ocr_parse, _ocr_run,
@@ -503,6 +523,64 @@ OPERATIONS.update(_define(
     Operation("powerpoint", "pdf", frozenset({"mode", "dpi", "pages", "notes"}),
               _powerpoint_parse, _powerpoint_run, limit=_memory,
               names=("powerpoint", "powerpoint")),
+))
+
+
+# Bookmarks (auto-create from headings, remove) and attachments (remove). They change the file, so
+# like "flatten" they refuse a signed PDF unless ``allow_breaking_signatures``.
+def _guarded(o: dict[str, Any]) -> bool:
+    return bool(_flag(o, "allow_breaking_signatures", False))
+
+
+def _bookmarks_auto_parse(o: dict[str, Any]) -> dict[str, Any]:
+    levels = _int(o, "max_levels", 3)
+    if not 1 <= levels <= 6:
+        raise PdfToolError("Geçersiz yer imi listesi.")
+    return {
+        "max_levels": levels, "replace": bool(_flag(o, "replace", False)),
+        "show_on_open": bool(_flag(o, "show_on_open", True)),
+        "allow_breaking_signatures": _guarded(o),
+    }
+
+
+def _bookmarks_auto_run(blob: Blob, _name: str, p: Any, _lang: str) -> Produced:
+    result, _report = auto_bookmarks(
+        _source(blob), p["max_levels"], replace=p["replace"], show_on_open=p["show_on_open"],
+        allow_breaking_signatures=p["allow_breaking_signatures"], spool=True,
+    )
+    return Produced(result, "pdf", "yer-imli")
+
+
+def _guard_parse(o: dict[str, Any]) -> dict[str, bool]:
+    return {"allow_breaking_signatures": _guarded(o)}
+
+
+def _bookmarks_remove_run(blob: Blob, _name: str, p: Any, _lang: str) -> Produced:
+    result, _report = remove_bookmarks(
+        _source(blob), allow_breaking_signatures=p["allow_breaking_signatures"], spool=True
+    )
+    return Produced(result, "pdf", "yer-imsiz")
+
+
+def _attachments_remove_run(blob: Blob, _name: str, p: Any, _lang: str) -> Produced:
+    result, _report = remove_all_attachments(
+        _source(blob), allow_breaking_signatures=p["allow_breaking_signatures"], spool=True
+    )
+    return Produced(result, "pdf", "eksiz")
+
+
+OPERATIONS.update(_define(
+    Operation(
+        "bookmarks-auto", "pdf",
+        frozenset({"max_levels", "replace", "show_on_open", "allow_breaking_signatures"}),
+        _bookmarks_auto_parse, _bookmarks_auto_run, limit=_memory,
+        names=("yer-imleri-olustur", "bookmarks-auto"),
+    ),
+    Operation("bookmarks-remove", "pdf", frozenset({"allow_breaking_signatures"}), _guard_parse,
+              _bookmarks_remove_run, names=("yer-imleri-sil", "bookmarks-remove")),
+    Operation("attachments-remove", "pdf", frozenset({"allow_breaking_signatures"}),
+              _guard_parse, _attachments_remove_run,
+              names=("ekleri-sil", "attachments-remove")),
 ))
 
 

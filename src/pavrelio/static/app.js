@@ -40,6 +40,12 @@ const configs = {
   forms: { group: "nav.edit", endpoint: "/api/forms/fill", kind: "pdf", multiple: false, queue: "single", drop: "single" },
   powerpoint: { group: "nav.convert", endpoint: "/api/convert/powerpoint", kind: "pdf", multiple: false, queue: "single", drop: "single" },
   compare: { group: "nav.convert", endpoint: "/api/compare", kind: "pdf", multiple: true, minFiles: 2, maxFiles: 2, queue: "compare" },
+  // Annotate and Create form (editor.js, annotate.js, formcreate.js): appended so the Ctrl/Cmd+1-9 shortcuts stay unchanged.
+  annotate: { group: "nav.edit", endpoint: "/api/annotate", kind: "pdf", multiple: false, queue: "single", drop: "single" },
+  formcreate: { group: "nav.edit", endpoint: "/api/forms/create", kind: "pdf", multiple: false, queue: "single", drop: "single" },
+  // Bookmarks (bookmarks.js) and attachments (attachments.js): appended last, in the edit group.
+  bookmarks: { group: "nav.edit", endpoint: "/api/bookmarks/save", kind: "pdf", multiple: false, queue: "single", drop: "single" },
+  attachments: { group: "nav.edit", endpoint: "/api/attachments/save", kind: "pdf", multiple: false, queue: "single", drop: "single" },
 };
 // Tools implemented in their own files register hooks here (sign.js):
 // { select(previous), render(), ready(), build(formData), submit(), detail(response), language(), settings(), clearSecrets() }
@@ -2471,6 +2477,7 @@ function buildRequest() {
       data.append("format", s.imageFormat);
       data.append("dpi", s.imageDpi);
       data.append("pages", $("#image-pages").value.trim() || "all");
+      toolExtensions.images?.build?.(data); // WebP / TIFF / BMP / GIF options (imageformats.js)
       break;
     case "fromimages":
       data.append("page_size", s.pageSize);
@@ -3011,7 +3018,7 @@ function batchOptions() {
     case "rotate":
       return { angle: Number(s.batchRotate) };
     case "images":
-      return { format: s.imageFormat, dpi: Number(s.imageDpi), pages: $("#image-pages").value.trim() || "all" };
+      return { format: s.imageFormat, dpi: Number(s.imageDpi), pages: $("#image-pages").value.trim() || "all", ...(toolExtensions["batch:images"]?.options?.() ?? {}) };
     case "extract":
       return {
         mode: s.extractMode,

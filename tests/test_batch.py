@@ -183,7 +183,50 @@ def check_powerpoint(archive, names):
     assert len(Presentation(BytesIO(archive.read("A.pptx"))).slides) == 2
 
 
+def check_bookmarks_auto(archive, names):
+    from test_bookmarks import read
+    assert names == ["R-yer-imli.pdf"]
+    listing = read(archive.read(names[0]))
+    assert [n["title"] for n in listing["bookmarks"]][:2] == ["Chapter 1", "Chapter 2"]
+    assert listing["show_on_open"]
+
+
+def check_bookmarks_remove(archive, names):
+    from test_bookmarks import read
+    assert names == ["O-yer-imsiz.pdf"]
+    assert read(archive.read(names[0]))["bookmarks"] == []
+
+
+def check_attachments_remove(archive, names):
+    from test_attachments import listing
+    assert names == ["E-eksiz.pdf"]
+    assert listing(archive.read(names[0]))["count"] == 0
+
+
+def _report_pdf():
+    from test_bookmarks import make_report
+    return make_report(3)
+
+
+def _bookmarked_pdf():
+    from test_bookmarks import node, save, with_outline
+    return save(with_outline(), [node("Eski", 1)])[0]
+
+
+def _pdf_with_attachment():
+    from test_attachments import add, blank
+    return add(blank(), [("a.txt", b"hello")])[0]
+
+
 CASES = {
+    "bookmarks-auto": (
+        {"max_levels": 2},
+        lambda: [("R.pdf", _report_pdf())],
+        check_bookmarks_auto,
+    ),
+    "bookmarks-remove": ({}, lambda: [("O.pdf", _bookmarked_pdf())], check_bookmarks_remove),
+    "attachments-remove": ({}, lambda: [("E.pdf", _pdf_with_attachment())],
+                           check_attachments_remove),
     "compress": ({"level": "strong"}, three, check_compress),
     "protect": ({"user_password": "pw"}, three, check_protect),
     "unlock": (

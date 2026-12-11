@@ -17,7 +17,10 @@ from starlette.background import BackgroundTask
 
 from . import (
     __version__,
+    attachments_service,
     batch_service,
+    bookmarks_detect,
+    bookmarks_service,
     ghostscript,
     ocr_languages,
     office,
@@ -29,13 +32,16 @@ from . import (
     verify_service,
     workers,
 )
+from .annotate_service import annotate_pdf, list_annotations, page_words
 from .compare_service import build_report as build_compare_report
 from .compare_service import compare_pdfs
 from .compress_service import CompressOptions, compress_pdf_report, parse_dpi
 from .conversion_service import pdf_to_docx, pdf_to_xlsx
 from .crop_service import crop_pdf, detect_page_margins, page_geometry
+from .editor_core import page_image
 from .errors import PdfToolError
 from .extract_service import extract_content
+from .forms_create import create_form, describe_fields
 from .forms_service import fill_form, flatten_pdf, list_fields
 from .i18n import language, suffix, translate
 from .ocr import find_tesseract, ocr_pdf, ocr_status
@@ -73,7 +79,8 @@ DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.docu
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 PPTX_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 TEXT_TYPE = "text/plain; charset=utf-8"
-IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "zip": ZIP_TYPE}
+IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "zip": ZIP_TYPE,
+               "webp": "image/webp", "tiff": "image/tiff", "bmp": "image/bmp", "gif": "image/gif"}
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -1292,11 +1299,23 @@ async def convert_images(
     format: str = Form("png"),  # noqa: A002 - form field name
     dpi: int = Form(150),
     pages: str = Form("all"),
+    quality: int = Form(0),  # JPG / WebP / TIFF-JPEG quality, 0 = the format's default
+    lossless: bool = Form(False),  # WebP
+    compression: str = Form("lzw"),  # TIFF: lzw, deflate, jpeg, none (1-bit pages use CCITT G4)
+    multipage: bool = Form(False),  # TIFF: one multi-page file instead of one file per page
+    color_mode: str = Form("color"),  # color, gray, bw
+    threshold: int = Form(128),  # bw: pixels at or above this value become white
 ) -> Response:
+    """PDF pages as PNG, JPG, WebP, TIFF, BMP or GIF: one image, or a ZIP (one multi-page TIFF
+    with ``multipage``)."""
     async with uploads() as up:
         blob = await up.pdf(file)
         result, extension = await run_in_threadpool(
-            lambda: pdf_to_images(blob.source, format, dpi, pages, spool=True)
+            lambda: pdf_to_images(
+                blob.source, format, dpi, pages, spool=True, quality=quality, lossless=lossless,
+                compression=compression, multipage=multipage, color_mode=color_mode,
+                threshold=threshold,
+            )
         )
     tag = "gorseller" if extension == "zip" else "gorsel"
     return download(
@@ -1559,6 +1578,130 @@ async def compare_report(
     return download(result, PDF_TYPE, output_name(name, "karsilastirma", "pdf", code))
 
 
+# ───────────── Page editor tools: Annotate (#34) and Create form (#32) ─────────────
+# Coordinates are displayed points (see editor_core); the editor surface is static/editor.js.
+
+@app.get("/api/documents/{document_id}/pages/{page_number}/image")
+async def editor_page_image(
+    request: Request,
+    document_id: str,
+    page_number: int,
+    width: int = Query(900, ge=160, le=2400),
+) -> Response:
+    """A page as JPEG for the editor, up to 2400 px wide so zooming stays sharp (never cached)."""
+    document = documents.get(document_id)
+    if document is None:
+        return not_found(request, "Belge önizlemesi bulunamadı.")
+    image = await run_in_threadpool(page_image, document.blob.source, page_number, width)
+    return Response(content=image, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/annotate/words")
+async def annotate_words(
+    file: UploadFile | None = File(None), document_id: str = Form(""), page: int = Form(1)
+) -> Response:
+    """The words of one page with displayed-point boxes and a line number, for the highlight /
+    underline / strikeout tools."""
+    async with uploads() as up:
+        source = await _pdf_source(up, file, document_id)
+        result = await run_in_threadpool(page_words, source, page)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/annotations")
+async def annotations_get(document_id: str = Query(...)) -> Response:
+    """The annotations of a registered document (id, page, type, author, contents, date, rect)."""
+    async with uploads() as up:
+        source = await _pdf_source(up, None, document_id)
+        result = await run_in_threadpool(list_annotations, source)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/annotations")
+async def annotations_list(
+    file: UploadFile | None = File(None), document_id: str = Form("")
+) -> Response:
+    async with uploads() as up:
+        source = await _pdf_source(up, file, document_id)
+        result = await run_in_threadpool(list_annotations, source)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/annotate")
+async def annotate(
+    request: Request,
+    file: UploadFile | None = File(None),
+    document_id: str = Form(""),
+    items: str = Form("[]"),
+    delete: str = Form("[]"),
+    edits: str = Form("{}"),
+    author: str = Form(""),
+    flatten: bool = Form(False),
+    flatten_all: bool = Form(False),
+    allow_breaking_signatures: bool = Form(False),
+) -> Response:
+    """Add annotations (``items``: JSON list, displayed points), delete existing ones (``delete``:
+    ids from ``/api/annotations``), change the contents of existing ones (``edits``:
+    ``{id: {"contents": text}}``) and optionally burn them into the page. The outcome is in
+    ``X-Pavrelio-Annotate``."""
+    code = lang(request)
+    async with uploads() as up:
+        source = await _pdf_source(up, file, document_id)
+        result, report = await run_in_threadpool(
+            lambda: annotate_pdf(
+                source, items, delete, edits, author=author, flatten=flatten,
+                flatten_all=flatten_all, allow_breaking_signatures=allow_breaking_signatures,
+                spool=True,
+            )
+        )
+    name = file.filename if file is not None else (
+        documents.get(document_id).name if documents.get(document_id) is not None else None
+    )
+    return download(
+        result, PDF_TYPE, output_name(name, "aciklamali", "pdf", code),
+        {"X-Pavrelio-Annotate": json.dumps(report, ensure_ascii=True, separators=(",", ":"))},
+    )
+
+
+@app.post("/api/forms/describe")
+async def forms_describe(
+    file: UploadFile | None = File(None), document_id: str = Form("")
+) -> Response:
+    """``/api/forms/fields`` plus tooltip, font size, alignment, colours and date format."""
+    async with uploads() as up:
+        source = await _pdf_source(up, file, document_id)
+        result = await run_in_threadpool(describe_fields, source)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/forms/create")
+async def forms_create(
+    request: Request,
+    file: UploadFile | None = File(None),
+    document_id: str = Form(""),
+    fields: str = Form("[]"),
+    delete: str = Form("[]"),
+    allow_breaking_signatures: bool = Form(False),
+) -> Response:
+    """Create, edit (``replace`` / ``geometry_only``) and delete (``delete``: names) AcroForm fields
+    drawn on the page editor; see ``forms_create``. The outcome is in ``X-Pavrelio-Forms``."""
+    code = lang(request)
+    async with uploads() as up:
+        source = await _pdf_source(up, file, document_id)
+        result, report = await run_in_threadpool(
+            lambda: create_form(
+                source, fields, delete,
+                allow_breaking_signatures=allow_breaking_signatures, spool=True,
+            )
+        )
+    name = file.filename if file is not None else (
+        documents.get(document_id).name if documents.get(document_id) is not None else None
+    )
+    return download(
+        result, PDF_TYPE, output_name(name, "form", "pdf", code), _forms_report(report)
+    )
+
+
 # ───────────── Batch processing ─────────────
 # One tool applied to many files in a background job; see batch_service.py.
 
@@ -1631,3 +1774,199 @@ async def batch_delete(job_id: str) -> Response:
     if job is not None:
         batches.delete(job)
     return Response(status_code=204)
+
+
+# ───────────── Bookmarks (#35) and attachments (#36) ─────────────
+
+MULTI_FILE_PATHS.add("/api/attachments/save")  # several uploads in one request
+NO_ATTACHMENT_CHOSEN = "En az bir ekli dosya seçin."
+
+
+async def _pdf_any_size(up: Uploads, file: UploadFile | None, document_id: str = "",
+                        limit: int | None = None):
+    """A PDF from an upload or the document store, for tools that QPDF reads from a file (no
+    ``limit``) or that need the whole file in memory (``limit``)."""
+    if document_id:
+        document = documents.get(document_id)
+        if document is None:
+            raise PdfToolError("Belge önizlemesi bulunamadı.")
+        if limit is not None and document.blob.size > limit:
+            raise _too_big(limit)()
+        return document.blob.source
+    if file is None:
+        raise PdfToolError("En az bir PDF seçin.")
+    return (await up.pdf(file, limit)).source
+
+
+def _report_header(name: str, report: dict[str, object]) -> dict[str, str]:
+    return {name: json.dumps(report, ensure_ascii=True, separators=(",", ":"))}
+
+
+@app.post("/api/bookmarks/list")
+async def bookmarks_list(
+    file: UploadFile | None = File(None), document_id: str = Form("")
+) -> Response:
+    """The bookmark tree of a PDF (an upload or a registered ``document_id``): nested nodes with
+    title, 1-based ``page``, view, open state, style and ``external`` (URI) actions."""
+    async with uploads() as up:
+        source = await _pdf_any_size(up, file, document_id)
+        result = await run_in_threadpool(bookmarks_service.read_bookmarks, source)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/bookmarks/save")
+async def bookmarks_save(
+    request: Request,
+    file: UploadFile = File(...),
+    tree: str = Form("[]"),
+    show_on_open: bool = Form(False),
+    allow_breaking_signatures: bool = Form(False),
+) -> Response:
+    """Replace the bookmarks with ``tree`` (JSON, the shape ``/api/bookmarks/list`` returns); an
+    empty list removes them. ``show_on_open`` sets ``/PageMode /UseOutlines``. A file with digital
+    signatures needs ``allow_breaking_signatures``."""
+    parsed = _json_value(tree, bookmarks_service.INVALID_TREE)
+    async with uploads() as up:
+        blob = await up.pdf(file)
+        result, report = await run_in_threadpool(
+            lambda: bookmarks_service.save_bookmarks(
+                blob.source, parsed, show_on_open=show_on_open,
+                allow_breaking_signatures=allow_breaking_signatures, spool=True,
+            )
+        )
+    tag = "yer-imli" if report["bookmarks"] else "yer-imsiz"
+    return download(
+        result, PDF_TYPE, output_name(file.filename, tag, "pdf", lang(request)),
+        _report_header("X-Pavrelio-Bookmarks", report),
+    )
+
+
+@app.post("/api/bookmarks/detect")
+async def bookmarks_detect_endpoint(
+    request: Request,
+    file: UploadFile | None = File(None),
+    document_id: str = Form(""),
+    mode: str = Form("headings"),
+    pages: str = Form("all"),
+    max_levels: int = Form(3),
+    every: int = Form(1),
+) -> Response:
+    """Proposed bookmarks, nothing is written: ``mode`` ``headings`` (by font size / bold, 1 to 6
+    levels) or ``pages`` (one per page, or per ``every`` pages)."""
+    if mode not in {"headings", "pages"}:
+        raise PdfToolError(bookmarks_service.INVALID_TREE)
+    code = lang(request)
+    async with uploads() as up:
+        source = await _pdf_any_size(up, file, document_id, MEMORY_BOUND_LIMIT)
+        if mode == "headings":
+            result = await run_in_threadpool(
+                bookmarks_detect.propose_tree, source, pages or "all", max_levels
+            )
+        else:
+            total = await run_in_threadpool(page_count, source)
+            label = "Page {n}" if code == "en" else "Sayfa {n}"
+            tree = bookmarks_service.page_bookmarks(total, every, label)
+            result = {"bookmarks": tree, "count": len(tree), "pages_scanned": total}
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/attachments/list")
+async def attachments_list(
+    file: UploadFile | None = File(None), document_id: str = Form("")
+) -> Response:
+    """The files embedded in a PDF (name tree and FileAttachment annotations): name, safe name,
+    description, size, MIME type, dates, ``/AFRelationship``, checksum and a ``dangerous`` flag."""
+    async with uploads() as up:
+        source = await _pdf_any_size(up, file, document_id)
+        result = await run_in_threadpool(attachments_service.list_attachments, source)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+async def _attachment_upload(up: Uploads, file: UploadFile) -> tuple[str, bytes]:
+    name = file.filename or "attachment"
+
+    def too_big() -> PdfToolError:
+        safe = attachments_service.safe_filename(name)
+        return PdfToolError(attachments_service.too_big_file(safe))
+
+    blob = await up._store(file, attachments_service.MAX_FILE_BYTES, too_big)
+    data = blob.read()
+    up.release(blob)
+    return name, data
+
+
+@app.post("/api/attachments/save")
+async def attachments_save(
+    request: Request,
+    file: UploadFile = File(...),
+    files: list[UploadFile] | None = File(None),
+    metadata: str = Form("[]"),
+    delete: str = Form("[]"),
+    renames: str = Form("{}"),
+    allow_breaking_signatures: bool = Form(False),
+) -> Response:
+    """Add ``files`` (at most 50, each up to 100 MB; ``metadata`` is a JSON list in the same
+    order: ``description``, ``relationship`` Source / Data / Alternative / Supplement /
+    Unspecified which also lists the file in ``/AF``, optional ``name``), delete the attachments
+    in ``delete`` (JSON list of ids from ``/api/attachments/list``) and rename ``renames`` (JSON
+    ``{id: new name}``). A file with digital signatures needs ``allow_breaking_signatures``.
+    The outcome is in ``X-Pavrelio-Attachments``."""
+    uploaded = files or []
+    if len(uploaded) > attachments_service.MAX_FILES:
+        raise PdfToolError(attachments_service.TOO_MANY_FILES)
+    meta = _json_value(metadata, attachments_service.INVALID_DATA) or []
+    drop = _json_value(delete, attachments_service.INVALID_DATA) or []
+    rename = _json_value(renames, attachments_service.INVALID_DATA) or {}
+    if not isinstance(drop, list) or not isinstance(rename, dict):
+        raise PdfToolError(attachments_service.INVALID_DATA)
+    async with uploads() as up:
+        blob = await up.pdf(file)
+        added, total = [], 0
+        for item in uploaded:
+            name, data = await _attachment_upload(up, item)
+            total += len(data)
+            if total > attachments_service.MAX_TOTAL_BYTES:
+                raise PdfToolError(attachments_service.TOO_BIG_TOTAL)
+            added.append((name, data))
+        result, report = await run_in_threadpool(
+            lambda: attachments_service.save_attachments(
+                blob.source, added, meta, drop, rename,
+                allow_breaking_signatures=allow_breaking_signatures, spool=True,
+            )
+        )
+    tag = "ekli" if report["added"] else "duzenlenmis"
+    return download(
+        result, PDF_TYPE, output_name(file.filename, tag, "pdf", lang(request)),
+        _report_header("X-Pavrelio-Attachments", report),
+    )
+
+
+@app.post("/api/attachments/extract")
+async def attachments_extract(
+    request: Request,
+    file: UploadFile | None = File(None),
+    document_id: str = Form(""),
+    names: str = Form("[]"),
+    all: bool = Form(False),  # noqa: A002 - form field name
+) -> Response:
+    """One attachment (``names``: one id) as a download, or several / ``all`` as a ZIP. The file
+    names are sanitised (no folders, no reserved Windows names) and the content is only ever sent
+    as ``application/octet-stream``: nothing is opened or run."""
+    chosen = _json_value(names, attachments_service.INVALID_DATA) or []
+    if not isinstance(chosen, list):
+        raise PdfToolError(attachments_service.INVALID_DATA)
+    if not all and not chosen:
+        raise PdfToolError(NO_ATTACHMENT_CHOSEN)
+    async with uploads() as up:
+        source = await _pdf_any_size(up, file, document_id)
+        data, name, kind = await run_in_threadpool(
+            lambda: attachments_service.extract_attachments(
+                source, None if all else chosen, spool=True
+            )
+        )
+    if kind == "zip":
+        return download(
+            data, ZIP_TYPE,
+            output_name(file.filename if file else "", "ekler", "zip", lang(request)),
+        )
+    return download(data, "application/octet-stream", name)

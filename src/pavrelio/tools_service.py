@@ -207,11 +207,30 @@ MARGINS = {"none": 0.0, "small": 20.0, "large": 48.0}
 MAX_IMAGE_PIXELS = 120_000_000
 
 
-def _load_image(data: Source, name: str) -> tuple[Image.Image, bool]:
+MAX_TIFF_FRAMES = 2000  # pages taken from one multi-page TIFF
+
+
+def _frame_count(data: Source, name: str) -> int:
+    """Pages of an image file: every frame of a multi-page TIFF, one for anything else (GIF and
+    animated WebP use their first frame)."""
+    try:
+        with Image.open(BytesIO(data) if spool_module.is_memory(data) else os.fspath(data)) as im:
+            if im.format == "TIFF":
+                return min(max(getattr(im, "n_frames", 1), 1), MAX_TIFF_FRAMES)
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+        raise PdfToolError(f"{name} okunabilir bir görsel değil.") from exc
+    return 1
+
+
+def _load_image(data: Source, name: str, frame: int = 0) -> tuple[Image.Image, bool]:
     try:
         image = Image.open(BytesIO(data) if spool_module.is_memory(data) else os.fspath(data))
         if image.width * image.height > MAX_IMAGE_PIXELS:  # checked before decoding
             raise PdfToolError(f"{name} çok büyük bir görsel.")
+        if frame:
+            image.seek(frame)
+            if image.width * image.height > MAX_IMAGE_PIXELS:
+                raise PdfToolError(f"{name} çok büyük bir görsel.")
         image.load()
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise PdfToolError(f"{name} okunabilir bir görsel değil.") from exc
@@ -259,8 +278,13 @@ def _draw_images(images, page_size, orientation, margin, buffer):
     sheet = canvas.Canvas(buffer)
     sheet.setTitle("")
     pad = MARGINS[margin]
-    for name, data in images:
-        image, passthrough = _load_image(data, name)
+    pages = [
+        (name, data, frame) for name, data in images for frame in range(_frame_count(data, name))
+    ]
+    if len(pages) > MAX_TIFF_FRAMES:
+        raise PdfToolError(f"Görsellerden en fazla {MAX_TIFF_FRAMES} sayfa oluşturulabilir.")
+    for name, data, frame in pages:
+        image, passthrough = _load_image(data, name, frame)
         image_w, image_h = image.size
         dpi = image.info.get("dpi", (96, 96))[0] or 96
         dpi = min(max(float(dpi), 72), 600)
@@ -304,6 +328,32 @@ def _draw_images(images, page_size, orientation, margin, buffer):
 IMAGE_FORMATS = {"png": "PNG", "jpg": "JPEG"}
 
 
+def _multipage_tiff(rendered, options, dpi: int, spool: bool):
+    """One TIFF from the per-page scratch images, appended page by page (see
+    ``image_formats.write_multipage_tiff``); each scratch file is deleted once it is written."""
+    from . import image_formats
+
+    target = spool_module.new_path(".tiff")
+
+    def pages():
+        for _name, path in rendered:
+            with Image.open(path) as image:
+                image.load()
+                yield image
+            os.unlink(path)
+
+    try:
+        image_formats.write_multipage_tiff(target, pages(), options, dpi)
+        if spool:
+            return spool_module.Blob.from_path(target)
+        data = target.read_bytes()
+    except BaseException:
+        spool_module.remove_file(target)
+        raise
+    spool_module.remove_file(target)
+    return data
+
+
 def pdf_to_images(
     document: Source,
     image_format: str = "png",
@@ -311,17 +361,31 @@ def pdf_to_images(
     pages: str = "all",
     *,
     spool: bool = False,
+    quality: int | None = 0,
+    lossless: bool = False,
+    compression: str = "lzw",
+    multipage: bool = False,
+    color_mode: str = "color",
+    threshold: int | None = 128,
 ):
     """Render pages to images. Returns (data, extension): one image or a ZIP.
 
     For a document stored in a file, pages are rendered into a private scratch folder and
     streamed into the ZIP, so even thousands of pages never pile up in memory.
+
+    Formats: PNG, JPG (``quality``), WebP (``quality`` or ``lossless``), TIFF (``compression``
+    lzw / deflate / jpeg / none, CCITT G4 for 1-bit pages; ``multipage`` writes ONE TIFF whose
+    pages are appended one at a time), BMP and GIF (palette). ``color_mode`` is ``color``,
+    ``gray`` or ``bw`` (1-bit, pixels below ``threshold`` turn black).
     """
-    from . import parallel_tasks, workers
+    from . import image_formats, parallel_tasks, workers
     from .preview import PDFIUM_LOCK
 
-    if image_format not in IMAGE_FORMATS:
-        raise PdfToolError("Geçersiz görsel biçimi.")
+    options = image_formats.normalize(
+        image_format, quality=quality, lossless=lossless, compression=compression,
+        multipage=multipage, color_mode=color_mode, threshold=threshold,
+    )
+    image_format = options.format
     if dpi not in {72, 96, 150, 200, 300}:
         raise PdfToolError("Geçersiz çözünürlük.")
     page_count = engine.page_count(document)
@@ -332,7 +396,9 @@ def pdf_to_images(
     parallel = workers.should_parallelize(len(indexes))
     chunks = workers.split_chunks(indexes, workers.worker_count() if parallel else 1)
     with ExitStack() as stack:
-        out_dir = str(stack.enter_context(spool_module.workdir())) if on_disk else None
+        # A multi-page TIFF always goes through scratch files, whatever the document size.
+        scratch = on_disk or options.multipage
+        out_dir = str(stack.enter_context(spool_module.workdir())) if scratch else None
         if parallel:
             # Child processes read the document from a file instead of getting a copy each.
             source = str(stack.enter_context(spool_module.as_path(document)))
@@ -340,6 +406,7 @@ def pdf_to_images(
             source = document if not on_disk else str(document)
         batches = workers.run_chunks(
             parallel_tasks.render_pages, chunks, source, image_format, dpi, digits, out_dir,
+            None if options.plain else options,
             parallel=parallel, serial_lock=PDFIUM_LOCK,
         )
         rendered_by_page = {
@@ -347,6 +414,8 @@ def pdf_to_images(
         }
         rendered = [rendered_by_page[index] for index in indexes]
 
+        if options.multipage:
+            return _multipage_tiff(rendered, options, dpi, spool), "tiff"
         if len(rendered) == 1:
             data = rendered[0][1]
             if isinstance(data, str):
