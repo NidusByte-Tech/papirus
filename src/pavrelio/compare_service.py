@@ -370,7 +370,7 @@ def _summary_pages(report: dict, language: str) -> bytes:
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfgen import canvas
 
-    text = _TEXT["en" if language == "en" else "tr"]
+    text = _TEXT["en" if language != "tr" else "tr"]
     font = fonts.unicode_font()
     buffer = io.BytesIO()
     sheet = canvas.Canvas(buffer, pagesize=A4, pageCompression=1)
@@ -482,7 +482,7 @@ def _highlight(pdf: pikepdf.Pdf, page: pikepdf.Page, rect, color, note: str) -> 
 
 def build_report(new: Source, report: dict, language: str = "tr", *, spool: bool = False):
     """The new document with highlights, preceded by the summary page(s)."""
-    text = _TEXT["en" if language == "en" else "tr"]
+    text = _TEXT["en" if language != "tr" else "tr"]
     green, yellow = (0.1, 0.75, 0.25), (1.0, 0.85, 0.0)
     with engine.open_pdf(new) as pdf, pikepdf.open(io.BytesIO(_summary_pages(report, language))) \
             as summary:

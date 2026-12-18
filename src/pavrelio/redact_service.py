@@ -644,7 +644,7 @@ def _trace(walker: Walker, page: pikepdf.Page) -> None:
 # ───────────── The redaction itself ─────────────
 
 def _label(language: str) -> str:
-    return "REDACTED" if language == "en" else "KARARTILDI"
+    return "REDACTED" if language != "tr" else "KARARTILDI"
 
 
 def redact_pdf(

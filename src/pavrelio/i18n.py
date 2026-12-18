@@ -152,6 +152,14 @@ _ERRORS: list[tuple[str, str]] = [
      "The batch queue is full; wait for one to finish."),
     (r"Bu dosya işlenemedi\.", "This file could not be processed."),
     (r"İş akışına en az bir adım ekleyin\.", "Add at least one step to the workflow."),
+    (r"Bu dosya geçerli bir Pavrelio dil paketi değil\.",
+     "This file is not a valid Pavrelio language pack."),
+    (r"Türkçe ve İngilizce uygulamanın içinde; bu kodla dil paketi eklenemez\.",
+     "Turkish and English are built in; a language pack cannot use this code."),
+    (r"Bu dil paketi uygulamayla birlikte gelir; silinemez\.",
+     "This language pack comes with the app and cannot be deleted."),
+    (r"Dil paketi bulunamadı\.", "Language pack not found."),
+    (r"Dil paketi en fazla 4 MB olabilir\.", "A language pack can be at most 4 MB."),
     (r"Bir iş akışında en fazla (\d+) adım olabilir\.",
      r"A workflow can have at most \1 steps."),
     (r"Bu dönüşüm yalnızca ilk adım olabilir\.", "This conversion can only be the first step."),
@@ -405,31 +413,79 @@ _SUFFIXES = {
 }
 
 
+def _pack(lang: str):
+    """The language pack of ``lang`` (not tr / en), or None."""
+    if lang in SUPPORTED:
+        return None
+    from . import languages
+
+    return languages.get(lang)
+
+
 def language(value: str | None) -> str:
-    """Pick ``en`` or ``tr`` from an ``X-Lang`` / ``Accept-Language`` value."""
+    """Pick the UI language from an ``X-Lang`` / ``Accept-Language`` value: ``tr``, ``en`` or the
+    code of an installed language pack (``de``, ``pt-br`` ...); ``tr`` otherwise."""
     if not value:
         return "tr"
-    primary = value.split(",", 1)[0].split(";", 1)[0].strip().lower()[:2]
-    return primary if primary in SUPPORTED else "tr"
+    tag = value.split(",", 1)[0].split(";", 1)[0].strip().lower().replace("_", "-")[:20]
+    for candidate in (tag, tag.split("-", 1)[0]):
+        if candidate in SUPPORTED or _pack(candidate) is not None:
+            return candidate
+    return "tr"
+
+
+def english(lang: str) -> bool:
+    """Whether server-side texts without a pack translation (reports, labels) use English:
+    every language but Turkish."""
+    return lang != "tr"
 
 
 _STEP = re.compile(r"(\d+)\. adım: (.+)", re.DOTALL)
+_GROUP_REF = re.compile(r"\\(\d+)")
+
+
+def _expand(template: str, match: re.Match[str]) -> str:
+    """``\\1`` group references of a pack translation (nothing else is special)."""
+    return _GROUP_REF.sub(lambda ref: match.group(int(ref.group(1))) or "", template)
 
 
 def translate(message: str, lang: str) -> str:
-    if lang != "en":
+    if lang == "tr":
         return message
+    pack = _pack(lang)
     step = _STEP.fullmatch(message)  # workflow errors: "2. adım: <any message>"
     if step:
-        return f"Step {step.group(1)}: {translate(step.group(2), lang)}"
+        inner = translate(step.group(2), lang)
+        template = (pack.server.get("step") if pack else None) or "Step {n}: {message}"
+        return template.replace("{n}", step.group(1)).replace("{message}", inner)
     for pattern, replacement in _COMPILED:
-        if pattern.fullmatch(message):
+        match = pattern.fullmatch(message)
+        if match:
+            translated = pack.errors.get(replacement) if pack else None
+            if translated:
+                return _expand(translated, match)
             return pattern.sub(replacement, message)
     return message
 
 
+def english_templates() -> list[str]:
+    """The English replacement texts, in order: the keys of a pack's ``errors``."""
+    seen: dict[str, None] = {}
+    for _pattern, replacement in _ERRORS:
+        seen.setdefault(replacement, None)
+    return list(seen)
+
+
+def suffix_tags() -> set[str]:
+    return set(_SUFFIXES)
+
+
 def suffix(name: str, lang: str) -> str:
-    return _SUFFIXES.get(name, name) if lang == "en" else name
+    if lang == "tr":
+        return name
+    english_name = _SUFFIXES.get(name, name)
+    pack = _pack(lang)
+    return (pack.suffixes.get(name) if pack else None) or english_name
 
 
 def known_message(message: str) -> bool:

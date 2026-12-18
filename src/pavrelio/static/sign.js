@@ -675,7 +675,7 @@ $("#dsig-cert").addEventListener("change", updateSubmitState);
 function verifyDate(iso) {
   const moment = iso ? new Date(iso) : null;
   if (!moment || Number.isNaN(moment.getTime())) return "";
-  return moment.toLocaleString(I18N.lang === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
+  return moment.toLocaleString(I18N.locale(), { dateStyle: "medium", timeStyle: "short" });
 }
 
 function verifyRow(label, value, className = "") {

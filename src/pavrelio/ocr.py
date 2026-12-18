@@ -144,7 +144,7 @@ def ocr_status(lang: str = "tr") -> dict[str, object]:
     entries = []
     for code in available_languages(engine):
         entry = ocr_languages.CATALOG.get(code)
-        fallback = (entry.en if lang == "en" else entry.tr) if entry else code
+        fallback = (entry.en if lang != "tr" else entry.tr) if entry else code
         entries.append({
             "code": code, "name": LANGUAGE_NAMES.get(code, fallback),
             "source": "bundled" if code in own else "user",

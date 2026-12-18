@@ -1138,10 +1138,23 @@
           <h3 id="settings-language" data-i18n="lang.label"></h3>
           <div class="setting-row">
             <div><strong data-i18n="settings.interfaceLanguage"></strong><small data-i18n="settings.languageHelp"></small></div>
-            <div class="lang-switch" role="radiogroup" data-i18n-aria="lang.label">
+            <div id="lang-choices" class="lang-switch" role="radiogroup" data-i18n-aria="lang.label">
               <button type="button" data-lang-choice="tr" role="radio" aria-checked="true">Türkçe</button>
               <button type="button" data-lang-choice="en" role="radio" aria-checked="false">English</button>
             </div>
+          </div>
+        </section>
+        <section class="settings-group" id="settings-langpacks-group" aria-labelledby="settings-langpacks">
+          <h3 id="settings-langpacks" data-i18n="langpack.title"></h3>
+          <div class="setting-row stacked">
+            <div><small data-i18n="langpack.help"></small></div>
+            <ul id="langpack-list" class="trust-list"></ul>
+            <div class="path-row">
+              <input id="langpack-file" type="file" accept=".json,application/json" hidden />
+              <button type="button" id="langpack-add" class="ghost-button"><svg class="i"><use href="#i-plus" /></svg><span data-i18n="langpack.add"></span></button>
+              <button type="button" id="langpack-template" class="ghost-button"><svg class="i"><use href="#i-download" /></svg><span data-i18n="langpack.template"></span></button>
+            </div>
+            <small id="langpack-status" aria-live="polite"></small>
           </div>
         </section>
         <section class="settings-group" aria-labelledby="settings-updates">
@@ -1255,6 +1268,7 @@
     <script src="/static/editor-i18n.js" defer></script>
     <script src="/static/contentedit-i18n.js" defer></script>
     <script src="/static/workflow-i18n.js" defer></script>
+    <script src="/static/langpacks-i18n.js" defer></script>
     <script src="/static/app.js" defer></script>
     <script src="/static/sign.js" defer></script>
     <script src="/static/forms.js" defer></script>
@@ -1269,5 +1283,6 @@
     <script src="/static/imageformats.js" defer></script>
     <script src="/static/htmlpdf.js" defer></script>
     <script src="/static/workflow.js" defer></script>
+    <script src="/static/langpacks.js" defer></script>
   </body>
 </html>

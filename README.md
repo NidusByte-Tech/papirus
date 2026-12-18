@@ -93,7 +93,9 @@
 - Smart output names: `Report.pdf` → `Report-merged.pdf`, `Report.docx` …
 - "Open with" support: `pavrelio file.pdf` or the Linux desktop entry loads files straight away
 - **Settings window** (`Ctrl/⌘ + ,`): theme, interface language and update checks in one place, ready for more system preferences
-- **English and Turkish interface**; error messages and output file names follow the selected language
+- **Turkish, English and German interface**; error messages and output file names follow the selected language.
+  More languages come as **language packs** (Settings → Language packs): import a `.json` pack, or
+  download the translation template, translate it and import it. Texts a pack lacks are shown in English
 - **Update notifications:** when a new version is released, a download link appears in the sidebar;
   you can also check by hand under **Settings → Updates**
 
@@ -282,8 +284,8 @@ run `scripts/build.py` with the `WINDOWS_CERTIFICATE_PFX` (file path) and
 ## 🔌 Local HTTP API
 
 The interface talks to the same local API, which is reachable on `127.0.0.1` only. The OpenAPI
-schema is served at `/openapi.json`. Send `X-Lang: en` to get error messages and file names in
-English (Turkish is the default).
+schema is served at `/openapi.json`. Send `X-Lang: en` (or the code of an installed language pack,
+such as `de`) to get error messages and file names in that language (Turkish is the default).
 
 | Method | Path | Form fields | Description |
 |---|---|---|---|
@@ -351,6 +353,11 @@ English (Turkish is the default).
 | `DELETE` | `/api/settings/trust/{id}` | — | Removes one of your trust anchors |
 | `POST` | `/api/batch` | `files` (max 200, 20 GB total), `operation` (`compress`, `protect`, `unlock`, `repair`, `crop`, `scan`, `stamp`, `metadata`, `rotate`, `images`, `extract`, `ocr`, `office`, `flatten`, `powerpoint`), `options` (JSON object with the field names of the matching single-file endpoint, e.g. `{"level":"strong"}`; `rotate` takes `angle` 90/180/270; `metadata` only sets the non-empty fields and replaces `{name}` with the file name) | Queues a background job and answers at once with `{job_id}`. One job runs at a time; more than 3 waiting jobs are refused (422). A file the operation cannot accept (wrong type, too large) becomes a failed item, the rest still run |
 | `POST` | `/api/batch` with `operation=pipeline` | `files`, `options` = `{"steps": [{"operation": "repair", "options": {}}, {"operation": "compress", "options": {"level": "strong"}}]}` (1–12 steps, each validated like a single operation; Office / HTML only first, `images` / `extract` / `powerpoint` only last) | A workflow: the steps run one after the other on every file. Outputs are named `…-islenmis.pdf` / `…-processed.pdf` (a non-PDF last step keeps its own name), the ZIP `toplu-is-akisi.zip` / `batch-workflow.zip`; a step error names the step (`Step 2: …`), and status carries `steps` |
+| `GET` | `/api/languages` | — | Installed language packs: `{languages: [{code, name, english_name, builtin, ui, errors, removable, overrides_builtin}]}` |
+| `GET` | `/api/languages/{code}` | — | `{code, name, ui}`: the pack's interface texts |
+| `GET` | `/api/languages/template` | optional `code` | The server part of a pack for translators (`errors`, `suffixes`, `server`), in English or in `code`'s texts |
+| `POST` | `/api/languages` | `file` (.json, at most 4 MB) | Imports a language pack (checked; unsafe or unknown entries are dropped); a pack with the code of a built-in one overrides it |
+| `DELETE` | `/api/languages/{code}` | — | Deletes an imported pack (built-in packs cannot be deleted) |
 | `GET` | `/api/presets` | — | `{presets: [{id, name, description, steps, needs_password, kind, available, missing}]}` in the request language (`X-Lang`); `steps` are ready for `operation=pipeline`, `missing` lists engines that are not installed |
 | `GET` | `/api/batch/{job_id}` | — | `{state: queued\|running\|done\|cancelled\|failed, total, done, failed, current, items: [{name, state, error?, output_name?, size?}], result_name}`; `done` counts processed files (including failed ones), item `state` is `queued`, `running`, `done`, `failed` or `cancelled`, errors are localized (`X-Lang`) |
 | `POST` | `/api/batch/{job_id}/cancel` | — | Stops before the next file (a file already being processed is finished); the result ZIP then holds the finished outputs |
@@ -397,6 +404,7 @@ pavrelio/
 │   ├── scan_engine.py                       # Scan image algorithms (NumPy + Pillow)
 │   ├── scan_tasks.py                        # Per-page scan tasks run in worker processes
 │   ├── presets_service.py                   # Ready-made presets (data/presets.json)
+│   ├── languages.py                         # Interface language packs (data/languages, user packs)
 │   ├── batch_service.py                     # Batch processing: operation registry, workflows (pipelines), background jobs, result ZIP
 │   ├── redact_service.py                    # Redaction: boxes, document clean-up, verification
 │   ├── redact_engine.py                     # Redaction: content-stream surgery, glyph and image removal

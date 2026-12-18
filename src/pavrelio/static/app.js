@@ -165,7 +165,7 @@ function desktopApi() {
 }
 
 function formatBytes(bytes) {
-  const decimal = I18N.lang === "tr" ? "," : ".";
+  const decimal = (1.5).toLocaleString(I18N.locale()).charAt(1) === "," ? "," : ".";
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1048576) return `${Math.ceil(bytes / 1024)} KB`;
   return `${(bytes / 1048576).toFixed(1).replace(".", decimal)} MB`;
@@ -2153,7 +2153,7 @@ function fillMetadataForm() {
     return;
   }
   delete infoLine.dataset.i18n;
-  const date = (value) => (value ? new Date(value).toLocaleString(I18N.lang) : t("meta.unknown"));
+  const date = (value) => (value ? new Date(value).toLocaleString(I18N.locale()) : t("meta.unknown"));
   infoLine.textContent = t("meta.info", {
     producer: info.producer || t("meta.unknown"),
     created: date(info.created),
@@ -2742,12 +2742,7 @@ function applyLanguage() {
   Object.values(toolExtensions).forEach((extension) => extension.language?.());
   renderAll();
 }
-document.querySelectorAll("[data-lang-choice]").forEach((button) => {
-  button.addEventListener("click", () => {
-    I18N.set(button.dataset.langChoice);
-    applyLanguage();
-  });
-});
+// Language buttons (Türkçe, English and installed packs): click handling lives in langpacks.js.
 
 /* ───────────── Updates ───────────── */
 let appVersion = null;

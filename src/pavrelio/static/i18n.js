@@ -1235,20 +1235,38 @@ const MESSAGES = {
   },
 };
 
+// Turkish and English live in this file (and the *-i18n.js files). Other languages are language packs
+// (#40) fetched from /api/languages; a text a pack lacks falls back to English, then Turkish.
+const CORE_LANGUAGES = ["tr", "en"];
+
 const I18N = (() => {
   let current = "tr";
+  let wanted = null; // a pack language chosen earlier (or the system language), applied once loaded
+  let available = []; // [{ code, name, english_name, builtin, removable, ui, errors }]
   try {
     const stored = localStorage.getItem("pav-lang");
-    if (stored === "tr" || stored === "en") current = stored;
-    else current = (navigator.language || "tr").toLowerCase().startsWith("tr") ? "tr" : "en";
+    const system = (navigator.language || "tr").toLowerCase();
+    if (CORE_LANGUAGES.includes(stored)) current = stored;
+    else {
+      current = system.startsWith("tr") ? "tr" : "en";
+      wanted = stored || (system.startsWith("tr") || system.startsWith("en") ? null : system);
+    }
   } catch {
     current = "tr";
   }
 
+  function lookup(language, key, singular) {
+    const table = MESSAGES[language];
+    if (!table) return null;
+    return (singular && table[`${key}.one`]) || table[key] || null;
+  }
+
   function t(key, params = {}) {
     // "<key>.one" holds the singular form where a language needs one.
-    const singular = (params.count === 1 || params.pages === 1) && MESSAGES[current][`${key}.one`];
-    const template = singular || MESSAGES[current][key] || MESSAGES.tr[key] || key;
+    const singular = params.count === 1 || params.pages === 1;
+    const template = lookup(current, key, singular)
+      || (current !== "tr" && lookup("en", key, singular))
+      || lookup("tr", key, singular) || key;
     return template.replace(/\{(\w+)\}/g, (_, name) => (params[name] ?? `{${name}}`));
   }
 
@@ -1261,13 +1279,63 @@ const I18N = (() => {
   }
 
   function set(language) {
-    if (!MESSAGES[language]) return;
+    if (!MESSAGES[language]) return false;
     current = language;
+    wanted = null;
     try { localStorage.setItem("pav-lang", language); } catch { /* storage unavailable */ }
     apply();
+    return true;
   }
 
-  return { t, apply, set, get lang() { return current; } };
+  async function request(url) {
+    const response = await fetch(url, { headers: { "X-Lang": current } });
+    if (!response.ok) throw new Error(String(response.status));
+    return response.json();
+  }
+
+  // Fetch a pack's UI texts into MESSAGES (once; `force` reloads after an import).
+  async function load(code, force = false) {
+    if (CORE_LANGUAGES.includes(code)) return true;
+    if (MESSAGES[code] && !force) return true;
+    const body = await request(`/api/languages/${encodeURIComponent(code)}`);
+    MESSAGES[code] = body.ui || {};
+    return true;
+  }
+
+  // The installed packs; resolves to true when the language changed (a stored pack was applied).
+  async function refresh() {
+    try {
+      available = (await request("/api/languages")).languages || [];
+    } catch {
+      available = [];
+    }
+    if (!CORE_LANGUAGES.includes(current) && !available.some((pack) => pack.code === current)) {
+      set("en"); // the pack in use was deleted
+      return true;
+    }
+    if (!wanted) return false;
+    const match = available.find((pack) => pack.code === wanted) || available.find((pack) => pack.code === wanted.split("-")[0]);
+    if (!match) { wanted = null; return false; }
+    try {
+      await load(match.code);
+      return set(match.code);
+    } catch {
+      return false;
+    }
+  }
+
+  // The locale for dates and numbers.
+  function locale() {
+    if (current === "tr") return "tr-TR";
+    if (current === "en") return "en-GB";
+    return current;
+  }
+
+  return {
+    t, apply, set, load, refresh, locale,
+    get lang() { return current; },
+    get available() { return available; },
+  };
 })();
 
 const t = I18N.t;

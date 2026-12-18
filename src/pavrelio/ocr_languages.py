@@ -349,7 +349,7 @@ def catalog_status(lang: str = "tr") -> list[dict[str, object]]:
     for code, language in sorted(CATALOG.items(), key=lambda item: item[1].en.lower()):
         row = language_state(code)
         row.update({
-            "name": language.en if lang == "en" else language.tr,
+            "name": language.en if lang != "tr" else language.tr,
             "name_tr": language.tr, "name_en": language.en, "size": language.size,
         })
         rows.append(row)

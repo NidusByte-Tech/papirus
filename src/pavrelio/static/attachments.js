@@ -89,7 +89,7 @@ const ATT_DANGEROUS = new Set(["exe", "js", "bat", "cmd", "ps1", "vbs", "scr", "
 function attDate(value) {
   if (!value) return "";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(I18N.lang === "tr" ? "tr-TR" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(I18N.locale(), { dateStyle: "medium", timeStyle: "short" });
 }
 
 function attButton(label, handler, className = "ghost-button") {

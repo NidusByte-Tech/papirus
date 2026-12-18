@@ -221,7 +221,7 @@ def build_overlay(
 
 
 def format_date(moment: datetime, language: str = "tr", *, with_time: bool = False) -> str:
-    if language == "en":
+    if language != "tr":
         return moment.strftime("%Y-%m-%d %H:%M" if with_time else "%Y-%m-%d")
     return moment.strftime("%d.%m.%Y %H:%M" if with_time else "%d.%m.%Y")
 

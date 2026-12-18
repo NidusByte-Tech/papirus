@@ -24,6 +24,7 @@ from . import (
     browser,
     ghostscript,
     html_service,
+    languages,
     ocr_languages,
     office,
     presets_service,
@@ -336,7 +337,7 @@ async def limit_request_size(request: Request, call_next: Callable) -> Response:
 
 def output_name(source: str | None, tag: str, extension: str, language_code: str = "tr") -> str:
     """Build a friendly output filename such as ``rapor-birlestirilmis.pdf``."""
-    fallback = "document" if language_code == "en" else "belge"
+    fallback = "document" if language_code != "tr" else "belge"
     stem = Path(source or "").stem.strip() or fallback
     stem = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "-", stem)[:80].strip(" .-") or fallback
     tag = suffix(tag, language_code) if tag else ""
@@ -565,12 +566,12 @@ async def convert_html(
             return download(parts[0], PDF_TYPE, names[0])
         if merge:
             merged = await run_in_threadpool(office.merge_blobs, parts)
-            stem = "pages" if code == "en" else "sayfalar"
+            stem = "pages" if code != "tr" else "sayfalar"
             return download(merged, PDF_TYPE, output_name(stem, "birlesik", "pdf", code))
         archive = await run_in_threadpool(
             office.zip_pdfs, list(zip(office.unique_names(names), parts, strict=True))
         )
-        stem = "pages" if code == "en" else "sayfalar"
+        stem = "pages" if code != "tr" else "sayfalar"
         return download(archive, ZIP_TYPE, output_name(stem, "pdfler", "zip", code))
     finally:
         if len(parts) > 1:  # a single part is handed over to the download
@@ -970,7 +971,7 @@ async def stamp(
         watermark_angle=max(-90, min(watermark_angle, 90)),
         watermark_color=watermark_color,
         pages=pages,
-        page_word="Page" if lang(request) == "en" else "Sayfa",
+        page_word="Page" if lang(request) != "tr" else "Sayfa",
     )
     result = await run_in_threadpool(stamp_pdf, data, options)
     return download(result, PDF_TYPE, output_name(file.filename, "numarali", "pdf", lang(request)))
@@ -1482,12 +1483,12 @@ async def convert_office(
             return download(parts[0], PDF_TYPE, names[0])
         if merge:
             merged = await run_in_threadpool(office.merge_blobs, parts)
-            stem = "documents" if code == "en" else "belgeler"
+            stem = "documents" if code != "tr" else "belgeler"
             return download(merged, PDF_TYPE, output_name(stem, "birlesik", "pdf", code))
         archive = await run_in_threadpool(
             office.zip_pdfs, list(zip(office.unique_names(names), parts, strict=True))
         )
-        stem = "documents" if code == "en" else "belgeler"
+        stem = "documents" if code != "tr" else "belgeler"
         return download(archive, ZIP_TYPE, output_name(stem, "pdfler", "zip", code))
     finally:
         if len(parts) > 1:  # a single part is handed over to the download
@@ -1874,6 +1875,55 @@ async def batch_delete(job_id: str) -> Response:
     return Response(status_code=204)
 
 
+# ───────────── Language packs (#40) ─────────────
+# Languages other than Turkish and English; see languages.py.
+
+@app.get("/api/languages")
+async def languages_list() -> JSONResponse:
+    body = await run_in_threadpool(languages.listing)
+    return JSONResponse({"languages": body}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/languages/template")
+async def languages_template(code: str = Query("")) -> JSONResponse:
+    """Server texts for translators (English, or ``code``'s where the pack has them)."""
+    body = await run_in_threadpool(languages.template, code or None)
+    return JSONResponse(body, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/languages/{code}")
+async def languages_get(request: Request, code: str) -> Response:
+    pack = await run_in_threadpool(languages.get, code)
+    if pack is None:
+        return not_found(request, languages.NOT_FOUND)
+    return JSONResponse(
+        {"code": pack.code, "name": pack.name, "ui": pack.ui},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.post("/api/languages")
+async def languages_install(request: Request, file: UploadFile | None = File(None)) -> Response:
+    """Import a language pack (.json); it replaces an installed pack with the same code."""
+    _same_origin_only(request)
+    if file is None:
+        raise PdfToolError(languages.INVALID_PACK)
+    async with uploads() as up:
+        data = await _small_upload(up, file, languages.MAX_PACK_BYTES, languages.TOO_BIG)
+    pack = await run_in_threadpool(languages.install, data)
+    body = await run_in_threadpool(languages.listing)
+    return JSONResponse(
+        {"installed": pack.code, "languages": body}, headers={"Cache-Control": "no-store"}
+    )
+
+
+@app.delete("/api/languages/{code}")
+async def languages_remove(request: Request, code: str) -> Response:
+    _same_origin_only(request)
+    await run_in_threadpool(languages.remove, code)
+    return Response(status_code=204)
+
+
 # ───────────── Ready-made presets (#39) ─────────────
 # Workflows that ship with the app (data/presets.json); see presets_service.py.
 
@@ -1973,7 +2023,7 @@ async def bookmarks_detect_endpoint(
             )
         else:
             total = await run_in_threadpool(page_count, source)
-            label = "Page {n}" if code == "en" else "Sayfa {n}"
+            label = "Page {n}" if code != "tr" else "Sayfa {n}"
             tree = bookmarks_service.page_bookmarks(total, every, label)
             result = {"bookmarks": tree, "count": len(tree), "pages_scanned": total}
     return JSONResponse(result, headers={"Cache-Control": "no-store"})

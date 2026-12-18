@@ -252,7 +252,7 @@ def _stamp_parse(o: dict[str, Any]) -> dict[str, Any]:
 
 
 def _stamp_run(blob: Blob, _name: str, p: Any, lang: str) -> Produced:
-    options = StampOptions(**p, page_word="Page" if lang == "en" else "Sayfa")
+    options = StampOptions(**p, page_word="Page" if lang != "tr" else "Sayfa")
     return Produced(stamp_pdf(blob.read(), options), "pdf", "numarali")
 
 
@@ -767,7 +767,7 @@ def operation_names(operation: Operation, params: Any) -> tuple[str, str]:
 
 
 def zip_name(operation: Operation, language: str) -> str:
-    english = language == "en"
+    english = language != "tr"
     return f"{'batch' if english else 'toplu'}-{operation.names[1 if english else 0]}.zip"
 
 
@@ -839,11 +839,11 @@ _REPORT_TEXT = {
 
 
 def build_report(job: Job) -> str:
-    text = _REPORT_TEXT["en" if job.language == "en" else "tr"]
+    text = _REPORT_TEXT["en" if job.language != "tr" else "tr"]
     ok = sum(1 for item in job.items if item.state == "done")
     failed = sum(1 for item in job.items if item.state == "failed")
     cancelled = sum(1 for item in job.items if item.state in {"cancelled", "queued", "running"})
-    name = operation_names(job.operation, job.params)[1 if job.language == "en" else 0]
+    name = operation_names(job.operation, job.params)[1 if job.language != "tr" else 0]
     lines = [
         text["title"], "=" * len(text["title"]), "",
         f"{text['operation']}: {name}", f"{text['files']}: {len(job.items)}",
@@ -862,7 +862,7 @@ def build_report(job: Job) -> str:
 
 
 def report_name(language: str) -> str:
-    return "report.txt" if language == "en" else "rapor.txt"
+    return "report.txt" if language != "tr" else "rapor.txt"
 
 
 def unique_entry(name: str, taken: set[str]) -> str:
