@@ -26,6 +26,7 @@ from . import (
     html_service,
     ocr_languages,
     office,
+    presets_service,
     sign_digital,
     sign_visual,
     signature_image,
@@ -1871,6 +1872,17 @@ async def batch_delete(job_id: str) -> Response:
     if job is not None:
         batches.delete(job)
     return Response(status_code=204)
+
+
+# ───────────── Ready-made presets (#39) ─────────────
+# Workflows that ship with the app (data/presets.json); see presets_service.py.
+
+@app.get("/api/presets")
+async def presets_list(request: Request) -> JSONResponse:
+    """``{presets: [{id, name, description, steps, needs_password, kind, available, missing}]}``
+    in the request's language; ``missing`` lists engines that are not installed."""
+    body = await run_in_threadpool(presets_service.describe, lang(request))
+    return JSONResponse({"presets": body}, headers={"Cache-Control": "no-store"})
 
 
 # ───────────── Bookmarks (#35) and attachments (#36) ─────────────

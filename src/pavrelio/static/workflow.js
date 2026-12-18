@@ -325,17 +325,71 @@ $("#workflow-file").addEventListener("change", async (event) => {
   workflowUse(parsed);
 });
 
+/* ── Ready-made presets (#39): GET /api/presets, localized by the server ── */
+const presets = { list: null, loading: false, failed: false, lang: "" };
+
+async function presetsLoad() {
+  if (presets.loading) return;
+  presets.loading = true;
+  presets.failed = false;
+  const lang = I18N.lang;
+  presetsRender();
+  try {
+    const response = await api("/api/presets");
+    if (!response.ok) throw new Error(String(response.status));
+    presets.list = (await response.json()).presets;
+    presets.lang = lang;
+  } catch {
+    presets.failed = true;
+  } finally {
+    presets.loading = false;
+    presetsRender();
+  }
+}
+
+function presetsRender() {
+  const box = $("#preset-list");
+  if (!presets.list) {
+    box.replaceChildren(el("p", "muted", t(presets.failed ? "presets.error" : "presets.loading")));
+    return;
+  }
+  box.replaceChildren(...presets.list.map((preset) => {
+    const card = el("button", "preset-card");
+    card.type = "button";
+    card.dataset.preset = preset.id;
+    card.disabled = !preset.available;
+    card.append(el("b", "", preset.name), el("small", "", preset.description));
+    const notes = [preset.steps.map((step) => workflowOpName(step.operation)).join(" → ")];
+    if (preset.kind === "office" || preset.kind === "html") notes.push(t(`presets.${preset.kind}`));
+    if (preset.needs_password) notes.push(t("presets.password"));
+    card.append(el("small", "preset-steps", notes.join(" · ")));
+    if (!preset.available) card.append(el("small", "preset-missing", preset.missing.join(" ")));
+    card.addEventListener("click", () => {
+      hideMessage();
+      workflowUse({ name: preset.name, steps: preset.steps.map(workflowStripSecrets) });
+    });
+    return card;
+  }));
+}
+
 toolExtensions.workflow = {
   ready: workflowReady,
   requestOptions: workflowRequestOptions,
   clearSecrets: workflowClearSecrets,
-  render: workflowRender,
+  render() {
+    workflowRender();
+    // Fetched when the batch tool is first shown (engine availability is checked by the server).
+    if (currentTool === "batch" && !presets.loading && (!presets.list || presets.lang !== I18N.lang) && !presets.failed) presetsLoad();
+  },
   language() {
     workflowRenderSteps();
     workflowRenderLibrary();
+    if (presets.list && presets.lang !== I18N.lang) presetsLoad();
+    else presetsRender();
   },
 };
 
 workflowRenderSteps();
 workflowRenderLibrary();
 workflowRender();
+presetsRender();

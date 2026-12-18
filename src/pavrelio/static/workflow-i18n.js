@@ -44,6 +44,13 @@ Object.assign(MESSAGES.tr, {
   "workflow.sum.custom": "özel ayarlar",
   "workflow.sum.secret": "parola adımda girilir",
   "workflow.sum.pages": "sayfalar: {value}",
+  "presets.title": "Hazır ön ayarlar",
+  "presets.help": "Sık kullanılan iş akışlarını tek tıkla yükle; başlatmadan önce adımları değiştirebilirsin.",
+  "presets.loading": "Ön ayarlar yükleniyor…",
+  "presets.error": "Ön ayarlar yüklenemedi.",
+  "presets.password": "parola ister",
+  "presets.office": "Office dosyaları için",
+  "presets.html": "HTML dosyaları için",
 });
 
 Object.assign(MESSAGES.en, {
@@ -88,4 +95,11 @@ Object.assign(MESSAGES.en, {
   "workflow.sum.custom": "custom settings",
   "workflow.sum.secret": "password entered on the step",
   "workflow.sum.pages": "pages: {value}",
+  "presets.title": "Ready-made presets",
+  "presets.help": "Load a common workflow with one click; you can still change its steps before starting.",
+  "presets.loading": "Loading presets…",
+  "presets.error": "The presets could not be loaded.",
+  "presets.password": "needs a password",
+  "presets.office": "for Office files",
+  "presets.html": "for HTML files",
 });

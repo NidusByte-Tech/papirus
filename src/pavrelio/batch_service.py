@@ -26,8 +26,10 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from . import browser, engine, ghostscript, html_service, image_formats, office, spool
+from .attachments_service import NO_ATTACHMENTS
 from .attachments_service import remove_all as remove_all_attachments
-from .bookmarks_detect import auto_bookmarks
+from .bookmarks_detect import EXISTING as BOOKMARKS_EXIST
+from .bookmarks_detect import NO_HEADINGS, auto_bookmarks
 from .bookmarks_service import remove_bookmarks
 from .compress_service import (
     DPI_CHOICES,
@@ -41,7 +43,7 @@ from .crop_service import crop_pdf
 from .errors import PdfToolError
 from .extract_service import MODES as EXTRACT_MODES
 from .extract_service import extract_content
-from .forms_service import flatten_pdf
+from .forms_service import NO_FLATTEN, flatten_pdf
 from .i18n import translate
 from .ocr import find_tesseract, ocr_pdf
 from .pptx_service import DPI_CHOICES as PPTX_DPI_CHOICES
@@ -98,6 +100,9 @@ class Operation:
     check: Callable[[], None] | None = None  # raises when an engine is missing
     names: tuple[str, str] = ("", "")  # ZIP name part: (tr, en)
     pdf_output: bool = True  # False: the result is not a PDF (only the last step of a workflow)
+    # Errors that only mean "nothing to do for this file" (no form to flatten, not encrypted ...):
+    # inside a workflow of several steps the file then passes the step unchanged.
+    nothing_to_do: frozenset[str] = frozenset()
 
 
 # ───────────── Option helpers ─────────────
@@ -459,7 +464,8 @@ OPERATIONS: dict[str, Operation] = _define(
         _protect_parse, _protect_run, names=("parola-koy", "protect"),
     ),
     Operation("unlock", "pdf", frozenset({"password"}), _unlock_parse, _unlock_run,
-              names=("parola-kaldir", "unlock")),
+              names=("parola-kaldir", "unlock"),
+              nothing_to_do=frozenset({"Bu PDF parola korumalı değil."})),
     Operation("repair", "pdf", frozenset(), _no_options, _repair_run, names=("onar", "repair")),
     Operation(
         "crop", "pdf",
@@ -543,7 +549,8 @@ def _powerpoint_run(blob: Blob, _name: str, p: Any, _lang: str) -> Produced:
 
 OPERATIONS.update(_define(
     Operation("flatten", "pdf", frozenset({"flatten_all", "allow_breaking_signatures"}),
-              _flatten_parse, _flatten_run, names=("duzlestir", "flatten")),
+              _flatten_parse, _flatten_run, names=("duzlestir", "flatten"),
+              nothing_to_do=frozenset({NO_FLATTEN})),
     Operation("powerpoint", "pdf", frozenset({"mode", "dpi", "pages", "notes"}),
               _powerpoint_parse, _powerpoint_run, limit=_memory,
               names=("powerpoint", "powerpoint"), pdf_output=False),
@@ -599,12 +606,14 @@ OPERATIONS.update(_define(
         frozenset({"max_levels", "replace", "show_on_open", "allow_breaking_signatures"}),
         _bookmarks_auto_parse, _bookmarks_auto_run, limit=_memory,
         names=("yer-imleri-olustur", "bookmarks-auto"),
+        nothing_to_do=frozenset({NO_HEADINGS, BOOKMARKS_EXIST}),
     ),
     Operation("bookmarks-remove", "pdf", frozenset({"allow_breaking_signatures"}), _guard_parse,
               _bookmarks_remove_run, names=("yer-imleri-sil", "bookmarks-remove")),
     Operation("attachments-remove", "pdf", frozenset({"allow_breaking_signatures"}),
               _guard_parse, _attachments_remove_run,
-              names=("ekleri-sil", "attachments-remove")),
+              names=("ekleri-sil", "attachments-remove"),
+              nothing_to_do=frozenset({NO_ATTACHMENTS})),
 ))
 
 
@@ -722,6 +731,11 @@ def _pipeline_run(blob: Blob, name: str, steps: Any, language: str) -> Produced:
             except PdfToolError as exc:
                 if last == 0:
                     raise
+                if str(exc) in operation.nothing_to_do:  # e.g. no form: pass the file on as is
+                    if index == last:
+                        owned = None  # handed over with the result
+                        return Produced(current, "pdf", PIPELINE_TAG)
+                    continue
                 raise PdfToolError(step_error(index + 1, str(exc))) from None
             except Exception as exc:
                 if last == 0:

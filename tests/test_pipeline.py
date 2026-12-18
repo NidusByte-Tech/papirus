@@ -181,3 +181,26 @@ def test_workflow_zip_is_valid(client):
     job_id, _status = run(client, "pipeline", three(), steps(("repair", {}), ("rotate", {})))
     response, _archive = result_zip(client, job_id)
     assert ZipFile(BytesIO(response.content)).testzip() is None
+
+
+def test_a_step_with_nothing_to_do_passes_the_file_on(client):
+    """No form to flatten / not encrypted: inside a workflow the file goes on unchanged."""
+    options = steps(("rotate", {"angle": 90}), ("flatten", {}), ("unlock", {}))
+    job_id, status = run(client, "pipeline", [("A.pdf", make_pdf(2))], options)
+    assert status["state"] == "done" and status["failed"] == 0, status
+    _response, archive = result_zip(client, job_id)
+    reader = PdfReader(BytesIO(archive.read("A-islenmis.pdf")))
+    assert len(reader.pages) == 2 and reader.pages[0].rotation == 90
+
+
+def test_nothing_to_do_as_first_and_only_real_step(client):
+    options = steps(("flatten", {}), ("attachments-remove", {}))
+    job_id, status = run(client, "pipeline", [("A.pdf", make_pdf(1))], options)
+    assert status["failed"] == 0, status
+    _response, archive = result_zip(client, job_id)
+    assert len(PdfReader(BytesIO(archive.read("A-islenmis.pdf"))).pages) == 1
+
+
+def test_a_single_flatten_still_reports_nothing_to_do(client):
+    _job_id, status = run(client, "pipeline", [("A.pdf", make_pdf(1))], steps(("flatten", {})))
+    assert status["failed"] == 1
