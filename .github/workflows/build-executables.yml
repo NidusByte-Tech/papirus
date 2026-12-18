@@ -117,7 +117,22 @@ jobs:
 
       - name: Install Tesseract OCR (macOS)
         if: runner.os == 'macOS'
-        run: brew install tesseract dylibbundler
+        env:
+          # Use the runner's formulae as they are: no update, no upgrade of what is installed.
+          # Intel macOS is a Homebrew Tier 3 platform, so upgrades build from source (slow).
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_UPGRADE: "1"
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
+        run: |
+          if ! brew install tesseract dylibbundler; then
+            # A Python formula pulled in as a dependency can fail to link because the
+            # runner's own Python already owns those links; overwrite them and retry.
+            for formula in $(brew list --formula | grep '^python@'); do
+              brew link --overwrite "$formula" || true
+            done
+            brew install tesseract dylibbundler
+          fi
+          tesseract --version
 
       # Windows and Linux build Tesseract from source without its optional curl and
       # libarchive features, so the package contains no GPL/LGPL libraries and no
