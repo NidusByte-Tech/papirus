@@ -229,13 +229,15 @@ def _cross_check(document: Source, spec: SearchSpec, indexes: list[int], matches
         if plain.empty:
             return []
         found = Counter(match["page"] for match in matches if match["kind"] != "regex")
+        from . import text_tasks, workers
+
+        checked = indexes[:60]
+        texts = workers.map_pages(text_tasks.page_texts, document, checked)
         warnings = []
-        with _plumber(document) as plumber:
-            for index in indexes[:60]:
-                text = _plumber_text(plumber.pages[index])
-                extra = len(find_spans(plain, [text])[0]) - found.get(index + 1, 0)
-                if extra > 0:
-                    warnings.append({"page": index + 1, "count": extra})
+        for index in checked:
+            extra = len(find_spans(plain, [texts[index] or ""])[0]) - found.get(index + 1, 0)
+            if extra > 0:
+                warnings.append({"page": index + 1, "count": extra})
         return warnings
     except Exception:
         return []

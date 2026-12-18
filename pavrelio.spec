@@ -46,7 +46,8 @@ hiddenimports += ["pavrelio.parallel_tasks", "pavrelio.workers", "pavrelio.redac
 hiddenimports += ["pavrelio.scan_tasks", "pavrelio.scan_engine", "numpy"]
 # PDF comparison and PDF -> PowerPoint page tasks also run in worker processes (python-pptx's
 # default template is a data file collected with the package below).
-hiddenimports += ["pavrelio.compare_tasks", "pavrelio.pptx_tasks"]
+hiddenimports += ["pavrelio.compare_tasks", "pavrelio.pptx_tasks", "pavrelio.text_tasks"]
+hiddenimports += ["pavrelio_native"]  # Rust word diff (#41); optional, see native/README.md
 
 for package in (
     "pypdfium2", "pypdfium2_raw", "docx", "pptx", "multipart", "python_multipart", "reportlab",

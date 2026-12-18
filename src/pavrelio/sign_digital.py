@@ -217,7 +217,7 @@ def _appearance_style(overlay: bytes, rotation: int):
 
 def _caption(signer_name: str, language: str, with_image: bool, show_name: bool,
              show_date: bool) -> list[str]:
-    labels = LABELS.get(language, LABELS["tr"])
+    labels = LABELS.get(language, LABELS["en"])
     moment = datetime.now().astimezone()
     date = sign_visual.format_date(moment, language, with_time=True)
     if with_image:

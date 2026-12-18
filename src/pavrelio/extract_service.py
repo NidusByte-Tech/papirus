@@ -9,9 +9,9 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 import pikepdf
 from pikepdf import PdfImage
 
-from . import engine
+from . import engine, text_tasks, workers
 from . import spool as spool_module
-from .conversion_service import _open_pdf, _safe_cell, _table_data
+from .conversion_service import _open_pdf, _safe_cell
 from .errors import PdfToolError
 from .ranges import parse_page_range
 from .spool import Source
@@ -55,29 +55,27 @@ def extract_text(
 ) -> bytes:
     """UTF-8 text (no BOM, LF line ends) with a ``--- Sayfa N ---`` line before every page.
     Pages without a text layer are listed once in a note at the end."""
-    word = _PAGE_WORD.get(language, _PAGE_WORD["tr"])
+    word = _PAGE_WORD.get(language, _PAGE_WORD["en"])  # every language but Turkish: English
     empty: list[int] = []
     chunks: list[str] = []
     with _open_pdf(document) as pdf:
         if not pdf.pages:
             raise PdfToolError(engine.NO_PAGES_MESSAGE)
-        for index in _selected(pages, len(pdf.pages)):
-            page = pdf.pages[index]
-            try:
-                text = page.extract_text(layout=layout) or ""
-            except Exception as exc:
-                raise PdfToolError(engine.INVALID_MESSAGE) from exc
-            finally:
-                page.flush_cache()
-            text = text.replace("\r\n", "\n").replace("\r", "\n")
-            body = "\n".join(line.rstrip() for line in text.split("\n")).strip("\n")
-            if not body.strip():
-                empty.append(index + 1)
-                body = ""
-            chunks.append(f"--- {word} {index + 1} ---\n{body}\n")
+        indexes = _selected(pages, len(pdf.pages))
+    texts = workers.map_pages(text_tasks.page_texts, document, indexes, layout)
+    for index in indexes:
+        text = texts[index]
+        if text is None:
+            raise PdfToolError(engine.INVALID_MESSAGE)
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
+        body = "\n".join(line.rstrip() for line in text.split("\n")).strip("\n")
+        if not body.strip():
+            empty.append(index + 1)
+            body = ""
+        chunks.append(f"--- {word} {index + 1} ---\n{body}\n")
     output = "\n".join(chunks)
     if empty:
-        note = _NO_TEXT_NOTE.get(language, _NO_TEXT_NOTE["tr"]).format(pages=_page_list(empty))
+        note = _NO_TEXT_NOTE.get(language, _NO_TEXT_NOTE["en"]).format(pages=_page_list(empty))
         output += f"\n{note}\n"
     return output.encode("utf-8")
 
@@ -213,30 +211,27 @@ def extract_tables(document: bytes, pages: str = "all", *, spool: bool = False):
             raise PdfToolError(engine.NO_PAGES_MESSAGE)
         indexes = _selected(pages, len(pdf.pages))
         digits = max(3, len(str(len(pdf.pages))))
-        written = 0
-        archive = spool_module.make_sink(spool)
-        try:
-            with ZipFile(archive, "w", compression=ZIP_DEFLATED) as zip_file:
-                for index in indexes:
-                    page = pdf.pages[index]
-                    try:
-                        tables = _table_data(page)
-                    finally:
-                        page.flush_cache()
-                    number = 0
-                    for _bbox, rows in tables:
-                        if not any((cell or "").strip() for row in rows for cell in row):
-                            continue
-                        number += 1
-                        name = f"page-{index + 1:0{digits}d}-table-{number}.csv"
-                        zip_file.writestr(name, _csv_bytes(rows))
-                        written += 1
-            if not written:
-                raise PdfToolError(NO_TABLES_MESSAGE)
-        except BaseException:
-            spool_module.discard_sink(archive)
-            raise
-        return spool_module.finish_sink(archive)
+    per_page = workers.map_pages(text_tasks.page_tables, document, indexes)
+    written = 0
+    archive = spool_module.make_sink(spool)
+    try:
+        with ZipFile(archive, "w", compression=ZIP_DEFLATED) as zip_file:
+            for index in indexes:
+                tables = per_page[index]
+                number = 0
+                for _bbox, rows in tables:
+                    if not any((cell or "").strip() for row in rows for cell in row):
+                        continue
+                    number += 1
+                    name = f"page-{index + 1:0{digits}d}-table-{number}.csv"
+                    zip_file.writestr(name, _csv_bytes(rows))
+                    written += 1
+        if not written:
+            raise PdfToolError(NO_TABLES_MESSAGE)
+    except BaseException:
+        spool_module.discard_sink(archive)
+        raise
+    return spool_module.finish_sink(archive)
 
 
 def extract_content(

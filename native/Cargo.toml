@@ -1,0 +1,22 @@
+[package]
+name = "pavrelio-native"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Optional Rust accelerators for Pavrelio"
+publish = false
+
+[lib]
+name = "pavrelio_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+# abi3: one extension module for every CPython from 3.12 on.
+pyo3 = { version = "0.30", features = ["abi3-py312"] }
+# Word-level diff for PDF comparison; "std" enables deadlines, no text / Unicode helpers needed.
+similar = { version = "3", default-features = false, features = ["std"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

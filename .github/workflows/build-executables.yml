@@ -60,11 +60,19 @@ jobs:
           fi
           google-chrome --version
       - name: Install
-        run: uv sync --extra dev
+        # --extra native builds the Rust module (native/) with the runner's Rust toolchain.
+        run: uv sync --extra dev --extra native
       - name: Lint
         run: uv run ruff check src tests scripts
       - name: Test
         run: uv run pytest
+      - name: Test the pure-Python fallbacks (no Rust module)
+        env:
+          PAVRELIO_NATIVE: "0"
+        run: uv run pytest tests/test_native.py tests/test_compare.py
+      - name: Rust licence notice is up to date
+        if: runner.os == 'Linux'
+        run: uv run python native/notice.py --check
       - name: JavaScript syntax
         if: runner.os == 'Linux'
         # Every script the UI loads, including the per-tool files (sign.js, forms.js, ...).
@@ -163,7 +171,7 @@ jobs:
           "WINDOWS_CERTIFICATE_PFX=$path" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Install dependencies
-        run: uv sync --extra build
+        run: uv sync --extra build --extra native
 
       - name: Import macOS signing certificate
         if: runner.os == 'macOS' && env.HAS_MACOS_CERTIFICATE == 'true'

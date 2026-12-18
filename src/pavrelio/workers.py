@@ -126,3 +126,37 @@ def run_chunks(
         else:
             results.append(func(chunk, *args))
     return results
+
+
+def map_pages(
+    func: Callable[..., list],
+    source: Any,
+    indexes: Sequence[int],
+    *args: Any,
+    min_pages: int | None = None,
+    serial_lock: Any = None,
+) -> dict[int, Any]:
+    """Run a per-page task ``func(chunk, source, *args) -> [(index, value)]`` over ``indexes``
+    and return ``{index: value}``.
+
+    With enough pages the indexes are dealt round-robin to the worker processes, which read the
+    document from a file (``source`` bytes are written to the spool once, not pickled per
+    worker); otherwise everything runs here on ``source`` itself."""
+    from contextlib import ExitStack
+
+    from . import spool
+
+    items = list(indexes)
+    if min_pages is not None and len(items) < min_pages:
+        parallel = False
+    else:
+        parallel = should_parallelize(len(items))
+    chunks = split_chunks(items, worker_count() if parallel else 1) if items else []
+    with ExitStack() as stack:
+        if parallel:
+            path: Any = str(stack.enter_context(spool.as_path(source)))
+        else:
+            path = source if spool.is_memory(source) else str(source)
+        batches = run_chunks(func, chunks, path, *args, parallel=parallel,
+                             serial_lock=serial_lock)
+    return {index: value for batch in batches for index, value in batch}

@@ -23,7 +23,7 @@ The engine work everything else builds on: security, a stronger PDF core, and sc
 | 2 | PDF password removal | pypdf / pikepdf | Very high | ✅ |
 | 3 | Advanced PDF processing engine | pikepdf / QPDF | Very high | ✅ |
 | 4 | Memory optimisation for large files | Python / streaming / disk spooling | Very high | ✅ |
-| 5 | Multi-core parallel processing | ProcessPoolExecutor | High | 🟨 |
+| 5 | Multi-core parallel processing | ProcessPoolExecutor | High | ✅ |
 
 ### Notes on P0
 
@@ -48,6 +48,7 @@ The engine work everything else builds on: security, a stronger PDF core, and sc
   runs compression and PDF → images in parallel: about 3× faster on a 200-page scan, about 5× on
   1 GB. Inputs under 8 pages stay serial. Split showed no gain and OCR already runs Tesseract in
   parallel threads. Batch processing (#15) reuses it: its worker thread runs one file at a time and the services parallelise inside each file, so the pool is never nested.
+- **#5 completed:** every pdfplumber page loop now runs on the pool too (`text_tasks.py`, `workers.map_pages`): text and table extraction, PDF → Excel, PDF → Word (editable), heading detection for bookmarks and the redaction cross-check; compare, crop, PowerPoint and scan clean-up already did. pdfplumber is pure Python (~0.15 s per text page), so on a 150-page text document with 8 workers: text 20.5 → 3.2 s, tables 23.1 → 3.2 s, headings 24.0 → 3.3 s, Excel 20.9 → 3.7 s, redaction search 20.5 → 5.7 s. PDF → Word also merges neighbouring words of the same look into one run (python-docx spent most of the time creating ~120 000 runs): 5.8 s. Results are identical to the serial path (`tests/test_text_parallel.py`). Open: the redaction glyph walker (~30 ms per page, keeps pikepdf objects) and OCR's own page loop.
 - **Follow-ups:** expose linearised ("fast web view") output, tune Flate compression level.
 
 ## P1 · Core tools
@@ -136,7 +137,7 @@ Editing, automation and long-term performance.
 | 38 | Workflow automation (pipelines) | Python / JSON-based engine | Very high | ✅ |
 | 39 | Ready-made processing presets | JSON | High | ✅ |
 | 40 | More interface languages | Existing i18n infrastructure | High | ✅ |
-| 41 | Optimise performance-critical modules | Rust / PyO3 | High | ⬜ |
+| 41 | Optimise performance-critical modules | Rust / PyO3 | High | ✅ |
 
 ### Notes on P3
 
@@ -164,6 +165,7 @@ Editing, automation and long-term performance.
 - **#38 nothing to do:** `Operation.nothing_to_do` lists the errors that only mean "nothing to do for this file" (flatten: no form / annotation, attachments-remove: no attachments, unlock: not encrypted, bookmarks-auto: no headings / bookmarks already there). Inside a workflow of several steps the file then passes that step unchanged; a single operation still reports it.
 - **#39 (presets):** `data/presets.json` (`{"format": "pavrelio-presets", "version": 1, "presets": [...]}`, shipped in the PyInstaller `data` folder), `presets_service.py`, `GET /api/presets`, preset cards in `static/workflow.js`. A preset is a workflow with `name` / `description` in every UI language; an option value may be `{"tr", "en"}` (the confidential watermark). The loader refuses unknown operations or options, missing languages, duplicate ids and any password key; a test runs every shipped preset through `prepare_pipeline` in both languages. The API reports `available` / `missing` from each step's engine check (Tesseract, LibreOffice, Ghostscript, browser), so the UI disables a preset with the reason. Loading a preset fills the workflow editor (steps can still be changed, the protect password is typed on the step). Open: user-defined presets beyond saved workflows (shared via the existing JSON export), presets for the single-file tools.
 - **#40 (language packs):** `languages.py`, `data/languages/de.json` (German, shipped), `static/langpacks.js` (+ `-i18n`), `GET/POST /api/languages`, `GET/DELETE /api/languages/{code}`, `GET /api/languages/template`. Turkish and English stay in the code; every other language is a JSON pack `{"format": "pavrelio-language", "version": 1, "code", "name", "english_name", "ui", "errors", "suffixes", "server"}`. `ui` uses the `static/*i18n*.js` keys, `errors` is keyed by the English template of `i18n.py` (so a pack follows message changes the English text follows), `suffixes` by the Turkish output-name tag, `server.step` is `Step {n}: {message}`. Imported packs live in `<data>/languages` and override a built-in pack with the same code. A pack is data only: entries with `<`, control characters, too long texts, unknown keys / templates / tags, group refs the template lacks or unsafe file-name parts are dropped; the UI only uses `textContent`. Missing texts fall back to English (UI: pack → English → Turkish; server: any language other than `tr` gets English). `X-Lang` / `Accept-Language` pick an installed pack by full tag or primary subtag. Settings shows the language buttons for every pack, the list with coverage, import / delete and a translation template (the server part merged with the UI texts of the language in use). Open: plural rules beyond `.one`, right-to-left scripts, translated README.
+- **#41 (Rust):** measured first. pdfplumber's character building dominates the text tools, which is library code: the pool (#5) is the fix there. Our own hot spot was the word diff of Compare PDFs: `difflib` exact matching is quadratic (25-page pair, 21 000 words each: 97.5 s for the diff alone; it switched to the coarser "autojunk" mode only above 60 000 words, and even that took 27 s at 150 000). `native/` is a PyO3 + maturin crate (`pavrelio_native`, abi3 for CPython 3.12+) with `diff_opcodes`: `similar`'s patience diff with a 10 s refinement deadline, GIL released, difflib-style opcodes. The same pair now compares in 1.65 s end to end (diff 0.017 s), 300 000 words in 0.1 s, with exact-quality alignment (99.6-99.7 % kept vs difflib exact 99.6 %). The module is optional: `pavrelio/native.py` falls back to difflib (exact up to 8 000 words, autojunk above), `PAVRELIO_NATIVE=0` forces the fallback, CI tests both, release builds install the `native` extra and the packaged smoke test requires it (`/api/health` → `native`). Licences: pyo3, pyo3-ffi, libc, once_cell (MIT OR Apache-2.0, used under MIT) and similar (Apache-2.0) are listed in `native/NOTICE`, generated by `native/notice.py` (CI `--check`) and shipped in the wheel's dist-info, so the release licence gate sees them. Open: the redaction glyph walker, a Rust pdfplumber-compatible character extractor.
 <!-- workflows:end -->
 
 ## Guiding rules

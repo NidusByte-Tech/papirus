@@ -193,6 +193,10 @@ uv sync --extra dev
 uv run pavrelio
 ```
 
+Optional: `uv sync --extra dev --extra native` also builds the Rust accelerators in `native/`
+(needs a [Rust toolchain](https://rustup.rs)); without them PDF comparison uses a slower
+pure-Python diff. Release packages always include them.
+
 With `pip`:
 
 ```bash
@@ -385,6 +389,7 @@ pavrelio/
 ├── packaging/
 │   ├── windows/installer.iss                # Inno Setup installer
 │   └── linux/                               # AppImage AppRun and .desktop entry
+├── native/                                  # Rust/PyO3 accelerators (pavrelio_native, optional)
 ├── scripts/
 │   ├── build.py                             # Per-platform build + packaging
 │   ├── launcher.py                          # PyInstaller entry point
@@ -397,6 +402,8 @@ pavrelio/
 │   ├── engine.py                            # pikepdf/QPDF engine: open, save, page assembly
 │   ├── workers.py                           # Shared multi-core worker pool
 │   ├── parallel_tasks.py                    # Per-page tasks run in worker processes
+│   ├── text_tasks.py                        # Per-page pdfplumber tasks (text, tables, Excel, Word, headings)
+│   ├── native.py                            # Optional Rust accelerators, with Python fallbacks
 │   ├── pdf_service.py                       # Merge, split, organize
 │   ├── compress_service.py                  # Compression: images, DPI, structure clean-up
 │   ├── crop_service.py                      # Crop pages: margins and auto-trim
@@ -458,6 +465,7 @@ uv run pavrelio --browser       # inspect the UI with browser dev tools
 | Local API | FastAPI, Uvicorn |
 | PDF engine | pikepdf / QPDF (structure, passwords, repair-tolerant reading) |
 | PDF reading/writing | pypdf, pdfplumber |
+| Accelerators | Rust (PyO3, maturin): word diff for PDF comparison |
 | Page rendering | pypdfium2, Pillow |
 | Numbers, watermark, images → PDF | ReportLab |
 | Digital signatures | pyHanko, pyhanko-certvalidator (MIT); trust roots from certifi (Mozilla, MPL 2.0) |

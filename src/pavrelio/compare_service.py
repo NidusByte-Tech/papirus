@@ -1,8 +1,9 @@
 """Compare two PDFs (roadmap #23): words, pages and pixels.
 
 Text: the words of every selected page are read with pdfplumber (content-stream order) and the
-two documents are compared as ONE word sequence with ``difflib`` - so text that was only
-re-wrapped or moved to another page produces no change. Each difference is mapped back to its
+two documents are compared as ONE word sequence (``native.diff_opcodes``: a Rust patience diff,
+or difflib without the native module) - so text that was only re-wrapped or moved to another page
+produces no change. Each difference is mapped back to its
 pages and to line boxes (displayed points, origin top left of the page). Pages are paired from
 the words both versions share (a monotone majority match; leftovers between two anchors are paired
 by position); pages with no partner are reported as added / removed instead of as hundreds of words.
@@ -17,7 +18,6 @@ Page work (word extraction, rendering and diffing) goes through the worker pool 
 
 from __future__ import annotations
 
-import difflib
 import io
 import unicodedata
 from contextlib import ExitStack
@@ -25,7 +25,7 @@ from dataclasses import dataclass
 
 import pikepdf
 
-from . import compare_tasks, engine, fonts, workers
+from . import compare_tasks, engine, fonts, native, workers
 from . import spool as spool_module
 from .errors import PdfToolError
 from .preview import PDFIUM_LOCK
@@ -194,9 +194,9 @@ def _text_changes(old_pages, new_pages, skip_old: set[int], skip_new: set[int]):
     table: dict[str, int] = {}
     a = [table.setdefault(_norm(word[0]), len(table)) for _pos, word in flat_old]
     b = [table.setdefault(_norm(word[0]), len(table)) for _pos, word in flat_new]
-    matcher = difflib.SequenceMatcher(None, a, b, autojunk=len(a) + len(b) > 60_000)
-    equal = [(i1, j1, i2 - i1) for tag, i1, i2, j1, _j2 in matcher.get_opcodes() if tag == "equal"]
-    return flat_old, flat_new, matcher.get_opcodes(), equal
+    opcodes = native.diff_opcodes(a, b)
+    equal = [(i1, j1, i2 - i1) for tag, i1, i2, j1, _j2 in opcodes if tag == "equal"]
+    return flat_old, flat_new, opcodes, equal
 
 
 # ───────────── Main entry ─────────────

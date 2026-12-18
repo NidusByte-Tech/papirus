@@ -84,18 +84,16 @@ def detect_headings(
     plumber = _open(source)
     try:
         total = len(plumber.pages)
-        indexes = list(dict.fromkeys(parse_page_range(pages or "all", total)))
-        if len(indexes) > MAX_PAGES:
-            raise PdfToolError(TOO_LONG)
-        per_page: dict[int, list[dict]] = {}
-        heights: dict[int, float] = {}
-        for index in indexes:
-            page = plumber.pages[index]
-            heights[index] = float(page.height)
-            per_page[index] = _page_lines(page)
-            page.flush_cache()
     finally:
         plumber.close()
+    indexes = list(dict.fromkeys(parse_page_range(pages or "all", total)))
+    if len(indexes) > MAX_PAGES:
+        raise PdfToolError(TOO_LONG)
+    from . import text_tasks, workers
+
+    found = workers.map_pages(text_tasks.page_heading_lines, source, indexes)
+    heights: dict[int, float] = {index: found[index][0] for index in indexes}
+    per_page: dict[int, list[dict]] = {index: found[index][1] for index in indexes}
 
     sizes: Counter = Counter()
     for lines in per_page.values():

@@ -25,6 +25,7 @@ from . import (
     ghostscript,
     html_service,
     languages,
+    native,
     ocr_languages,
     office,
     presets_service,
@@ -438,6 +439,7 @@ async def health() -> dict[str, object]:
         "version": __version__,
         "desktop": bool(app.state.desktop),
         "parallel": workers.status(),
+        "native": native.status(),
     }
 
 

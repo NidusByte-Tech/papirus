@@ -12,8 +12,10 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+from . import text_tasks, workers
 from .errors import PdfToolError
 from .pdf_service import ensure_not_encrypted
+from .preview import PDFIUM_LOCK
 
 VALID_CONVERSION_MODES = {"editable", "fidelity"}
 
@@ -57,20 +59,6 @@ def _inside_region(bbox: tuple[float, ...], regions: list[tuple[float, ...]]) ->
         x0 <= center_x <= x1 and top <= center_y <= bottom
         for x0, top, x1, bottom in regions
     )
-
-
-def _table_data(page) -> list[tuple[tuple[float, ...], list[list[str | None]]]]:
-    tables = []
-    try:
-        for table in page.find_tables():
-            data = table.extract()
-            if data:
-                tables.append((tuple(table.bbox), data))
-    except Exception:
-        for number, data in enumerate(page.extract_tables() or []):
-            if data:
-                tables.append(((0.0, float(number), float(page.width), float(number + 1)), data))
-    return tables
 
 
 def _render_page(page, scale: float = 2.0):
@@ -178,16 +166,29 @@ def _add_docx_text_block(document: Document, block: dict) -> bool:
     for line_index, line in enumerate(lines):
         if line_index:
             paragraph.add_run().add_break()
+        # Neighbouring words with the same look share one run: Word shows the same text, and
+        # python-docx spends most of a conversion creating and styling runs.
+        runs: list[list] = []  # [text, bold, italic, size]
         for span in line.get("spans", []):
             text = span.get("text", "")
             if not text:
                 continue
-            run = paragraph.add_run(text)
             font_name = span.get("font", "").lower()
             flags = int(span.get("flags", 0))
-            run.bold = bool(flags & 16) or "bold" in font_name
-            run.italic = bool(flags & 2) or "italic" in font_name
-            run.font.size = Pt(min(max(float(span.get("size", 10)), 7), 30))
+            style = (
+                bool(flags & 16) or "bold" in font_name,
+                bool(flags & 2) or "italic" in font_name,
+                min(max(float(span.get("size", 10)), 7), 30),
+            )
+            if runs and tuple(runs[-1][1:]) == style:
+                runs[-1][0] += text
+            else:
+                runs.append([text, *style])
+        for text, bold, italic, size in runs:
+            run = paragraph.add_run(text)
+            run.bold = bold
+            run.italic = italic
+            run.font.size = Pt(size)
             wrote_text = True
     if not wrote_text:
         paragraph._element.getparent().remove(paragraph._element)
@@ -202,51 +203,36 @@ def _pdf_to_docx_editable(document: bytes) -> bytes:
         section.left_margin = Inches(0.6)
         section.right_margin = Inches(0.6)
 
-    render_pdf = _open_render_document(document)
-    try:
-        with _open_pdf(document) as layout_pdf:
-            for page_number, (render_page, layout_page) in enumerate(
-                zip(render_pdf, layout_pdf.pages, strict=False), start=1
-            ):
-                output_document.add_heading(f"Sayfa {page_number}", level=1)
-                tables = _table_data(layout_page)
-                table_regions = [bbox for bbox, _rows in tables]
-                content: list[tuple[float, str, object]] = []
-                for bbox, rows in tables:
-                    content.append((bbox[1], "table", rows))
-                for block in _text_blocks(layout_page, table_regions):
-                    content.append((block["bbox"][1], "text", block))
-                if layout_page.images:
-                    rendered_page = _render_page(render_page)
-                    for block in _image_blocks(layout_page, rendered_page):
-                        content.append((block["bbox"][1], "image", block))
-
-                added = False
-                for _position, kind, value in sorted(content, key=lambda item: item[0]):
-                    if kind == "table":
-                        _add_docx_table(output_document, value)
-                        added = True
-                    elif kind == "text":
-                        added = _add_docx_text_block(output_document, value) or added
-                    elif kind == "image":
-                        block = value
-                        try:
-                            width_points = max(36.0, float(block["bbox"][2] - block["bbox"][0]))
-                            output_document.add_picture(
-                                BytesIO(block["image"]), width=Inches(min(width_points / 72, 6.8))
-                            )
-                            added = True
-                        except Exception:
-                            continue
-
-                if not added:
-                    output_document.add_paragraph(
-                        "[Bu sayfada çıkarılabilir içerik bulunamadı]"
+    render_pdf = _open_render_document(document)  # checks the file (empty, encrypted, no pages)
+    page_count = len(render_pdf)
+    render_pdf.close()
+    contents = workers.map_pages(
+        text_tasks.page_docx_content, document, range(page_count), serial_lock=PDFIUM_LOCK
+    )
+    for index in range(page_count):
+        page_number = index + 1
+        output_document.add_heading(f"Sayfa {page_number}", level=1)
+        added = False
+        for _position, kind, value in contents[index]:
+            if kind == "table":
+                _add_docx_table(output_document, value)
+                added = True
+            elif kind == "text":
+                added = _add_docx_text_block(output_document, value) or added
+            elif kind == "image":
+                block = value
+                try:
+                    width_points = max(36.0, float(block["bbox"][2] - block["bbox"][0]))
+                    output_document.add_picture(
+                        BytesIO(block["image"]), width=Inches(min(width_points / 72, 6.8))
                     )
-                if page_number < len(render_pdf):
-                    output_document.add_page_break()
-    finally:
-        render_pdf.close()
+                    added = True
+                except Exception:
+                    continue
+        if not added:
+            output_document.add_paragraph("[Bu sayfada çıkarılabilir içerik bulunamadı]")
+        if page_number < page_count:
+            output_document.add_page_break()
 
     output = BytesIO()
     output_document.save(output)
@@ -348,25 +334,27 @@ def pdf_to_xlsx(document: bytes) -> bytes:
     with _open_pdf(document) as pdf:
         if not pdf.pages:
             raise PdfToolError("PDF dosyasında sayfa bulunamadı.")
-        for page_number, page in enumerate(pdf.pages, start=1):
-            tables = _table_data(page)
-            if tables:
-                for table_number, (_bbox, rows) in enumerate(tables, start=1):
-                    title = _unique_sheet_title(workbook, f"S{page_number}-Tablo{table_number}")
-                    sheet = workbook.create_sheet(title=title)
-                    for row in rows:
-                        sheet.append([_safe_cell(cell or "") for cell in row])
-                    _style_worksheet(sheet)
-            else:
-                title = _unique_sheet_title(workbook, f"Sayfa {page_number}")
+        page_count = len(pdf.pages)
+    sheets = workers.map_pages(text_tasks.page_sheets, document, range(page_count))
+    for page_number in range(1, page_count + 1):
+        tables, text = sheets[page_number - 1]
+        if tables:
+            for table_number, (_bbox, rows) in enumerate(tables, start=1):
+                title = _unique_sheet_title(workbook, f"S{page_number}-Tablo{table_number}")
                 sheet = workbook.create_sheet(title=title)
-                text = page.extract_text(layout=True) or ""
-                for line in text.splitlines():
-                    if line.strip():
-                        sheet.append([_safe_cell(line.strip())])
-                if not text.strip():
-                    sheet.append(["Bu sayfada çıkarılabilir veri bulunamadı"])
+                for row in rows:
+                    sheet.append([_safe_cell(cell or "") for cell in row])
                 _style_worksheet(sheet)
+        else:
+            title = _unique_sheet_title(workbook, f"Sayfa {page_number}")
+            sheet = workbook.create_sheet(title=title)
+            text = text or ""
+            for line in text.splitlines():
+                if line.strip():
+                    sheet.append([_safe_cell(line.strip())])
+            if not text.strip():
+                sheet.append(["Bu sayfada çıkarılabilir veri bulunamadı"])
+            _style_worksheet(sheet)
     output = BytesIO()
     workbook.save(output)
     return output.getvalue()

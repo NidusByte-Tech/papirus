@@ -145,6 +145,9 @@ def main() -> int:
     print(f"Pavrelio {info['version']} is up; worker pool: {info.get('parallel')}", flush=True)
     if info["parallel"]["workers"] < 2:
         raise SystemExit("smoke test needs at least 2 workers (set PAVRELIO_WORKERS=2)")
+    print(f"Rust module: {info.get('native')}", flush=True)
+    if not (info.get("native") or {}).get("available"):
+        raise SystemExit("the package is missing the Rust module pavrelio_native (#41)")
 
     first, second = make_pdf(12, "A"), make_pdf(4, "B")
 
