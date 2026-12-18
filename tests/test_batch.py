@@ -13,7 +13,7 @@ from pypdf import PdfReader, PdfWriter
 from reportlab.pdfgen import canvas
 from scan_synth import blank_scan, pdf_from_images, scanned, text_page
 
-from pavrelio import batch_service, ghostscript, i18n, office, spool
+from pavrelio import batch_service, browser, ghostscript, i18n, office, spool
 from pavrelio.app import app, batches, results
 from pavrelio.batch_service import OPERATIONS, Operation, Produced
 from pavrelio.errors import PdfToolError
@@ -154,6 +154,11 @@ def check_office(archive, names):
     assert PdfReader(BytesIO(archive.read("tablo.pdf"))).pages
 
 
+def check_html(archive, names):
+    assert names == ["sayfa.pdf"]
+    assert PdfReader(BytesIO(archive.read("sayfa.pdf"))).pages
+
+
 def check_scan(archive, names):
     assert names[0] == "A-iyilestirilmis.pdf"
     assert len(_pdf_of(archive, names[0]).pages) == 1  # the blank page is gone
@@ -247,6 +252,11 @@ CASES = {
     ),
     "ocr": ({"languages": "eng", "mode": "all"}, lambda: [("A.pdf", make_pdf(1))], check_ocr),
     "office": ({}, lambda: [("tablo.csv", b"a,b\n1,2\n")], check_office),
+    "html": (
+        {"paper": "a4", "margins": "narrow"},
+        lambda: [("sayfa.html", b"<!doctype html><meta charset=utf-8><h1>Merhaba</h1>")],
+        check_html,
+    ),
     "scan": (
         {"remove_blank": True, "enhance": True, "mode": "bw", "dpi": 150},
         lambda: [("A.pdf", pdf_from_images([scanned(text_page()), blank_scan()]))],
@@ -278,6 +288,10 @@ def test_every_operation_end_to_end(client, operation):
         office.find_soffice(refresh=True)
         if office.find_soffice() is None:
             pytest.skip("LibreOffice is not installed")
+    if operation == "html":
+        browser.find_browser(refresh=True)
+        if browser.find_browser() is None:
+            pytest.skip("No Chromium-based browser is installed")
     options, files, check = CASES[operation]
     job_id, status = run(client, operation, files(), options)
     assert status["state"] == "done", status

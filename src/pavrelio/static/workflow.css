@@ -1,0 +1,24 @@
+/* Workflow (#38, workflow.js): the step list and the saved-workflow library in the batch tool. */
+.workflow-card { padding: 16px; display: grid; gap: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.workflow-steps { margin: 0; padding: 0; display: grid; gap: 6px; list-style: none; counter-reset: workflow-step; }
+.workflow-steps:empty { display: none; }
+.workflow-step { padding: 8px 8px 8px 10px; display: grid; grid-template-columns: 26px 1fr auto; gap: 4px 10px; align-items: center; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); counter-increment: workflow-step; }
+.workflow-step::before { content: counter(workflow-step); width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; color: var(--accent-text); background: var(--accent-soft); font-size: 12px; font-weight: 700; }
+.workflow-step.invalid { border-color: var(--danger); }
+.workflow-step-text { min-width: 0; display: grid; gap: 1px; }
+.workflow-step-text b { font-size: 13.5px; }
+.workflow-step-text small { overflow: hidden; color: var(--text-3); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.workflow-step-text small.error { color: var(--danger); white-space: normal; }
+.workflow-step-tools { display: flex; gap: 2px; }
+.workflow-secrets { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.workflow-secrets input { flex: 1 1 160px; min-width: 0; height: 32px; padding: 0 9px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--text); background: var(--surface); font: inherit; font-size: 13px; }
+.workflow-secrets input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.workflow-empty { margin: 0; font-size: 13px; }
+.workflow-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.workflow-row .ghost-button { height: 38px; }
+.workflow-grow { flex: 1 1 220px; display: grid; gap: 6px; }
+.workflow-library { border-top: 1px solid var(--border); padding-top: 10px; }
+.workflow-library summary { cursor: pointer; font-weight: 600; font-size: 13.5px; }
+.workflow-library[open] summary { margin-bottom: 10px; }
+.workflow-library > .workflow-row + .workflow-row { margin-top: 10px; }
+.workflow-library p { margin: 10px 0 0; font-size: 12.5px; }

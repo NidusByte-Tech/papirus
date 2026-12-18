@@ -21,7 +21,9 @@ from . import (
     batch_service,
     bookmarks_detect,
     bookmarks_service,
+    browser,
     ghostscript,
+    html_service,
     ocr_languages,
     office,
     sign_digital,
@@ -38,6 +40,8 @@ from .compare_service import compare_pdfs
 from .compress_service import CompressOptions, compress_pdf_report, parse_dpi
 from .conversion_service import pdf_to_docx, pdf_to_xlsx
 from .crop_service import crop_pdf, detect_page_margins, page_geometry
+from .edit_objects import list_objects as list_edit_objects
+from .edit_service import MAX_IMAGE_BYTES, apply_edits
 from .editor_core import page_image
 from .errors import PdfToolError
 from .extract_service import extract_content
@@ -133,6 +137,17 @@ def _release_everything() -> None:
 def lang(request: Request) -> str:
     """UI language sent by the front end (``X-Lang: en``); Turkish by default."""
     return language(request.headers.get("x-lang"))
+
+
+@app.exception_handler(html_service.HtmlChoiceError)
+async def html_choice_handler(
+    request: Request, exc: html_service.HtmlChoiceError
+) -> JSONResponse:
+    """A ZIP holds several pages: 409 with the list so the UI can ask which one to convert."""
+    return JSONResponse(
+        status_code=409,
+        content={"detail": translate(str(exc), lang(request)), "candidates": exc.candidates},
+    )
 
 
 @app.exception_handler(PdfToolError)
@@ -253,6 +268,18 @@ class Uploads:
 
         return await self._store(file, limit, too_big)
 
+    async def html(self, file: UploadFile) -> Blob:
+        """An HTML page or a ZIP with a page and its assets (extension checked before the body
+        is read; the limit depends on which of the two it is)."""
+        extension = html_service.check_extension(file.filename)
+        limit = html_service.MAX_ZIP_SIZE if extension == ".zip" else html_service.MAX_HTML_SIZE
+        name = office.display_name(file.filename)
+
+        def too_big() -> PdfToolError:
+            return PdfToolError(f"{name}: bu dosya en fazla {limit // (1024 * 1024)} MB olabilir.")
+
+        return await self._store(file, limit, too_big)
+
     async def image(self, file: UploadFile) -> Blob:
         content_type = file.content_type or ""
         if not (
@@ -285,7 +312,7 @@ async def uploads() -> AsyncIterator[Uploads]:
 
 
 MULTI_FILE_PATHS = {"/api/merge", "/api/organize", "/api/images-to-pdf", "/api/convert/office",
-                    "/api/compare", "/api/compare/report"}
+                    "/api/convert/html", "/api/compare", "/api/compare/report"}
 
 
 @app.middleware("http")
@@ -478,6 +505,76 @@ async def remove_ocr_language(code: str) -> Response:
     """Remove a downloaded language (or cancel its running download)."""
     await run_in_threadpool(ocr_languages.remove, code)
     return Response(status_code=204)
+
+
+# ───────────── HTML -> PDF through the user's Chromium-based browser ─────────────
+
+@app.get("/api/html/status")
+async def get_html_status(refresh: bool = False) -> dict[str, object]:
+    return await run_in_threadpool(browser.browser_status, refresh)
+
+
+@app.get("/api/settings/browser")
+async def get_browser_settings() -> dict[str, object]:
+    status = await run_in_threadpool(browser.browser_status)
+    return {**status, "configured_path": browser.configured_path()}
+
+
+@app.post("/api/settings/browser")
+async def set_browser_settings(path: str = Form("")) -> dict[str, object]:
+    """Save the user's browser path (empty = clear, auto-detect). Nothing is saved unless the
+    file is a working Chromium-based browser (version 112 or newer)."""
+    status = await run_in_threadpool(browser.set_browser_path, path)
+    return {**status, "configured_path": browser.configured_path()}
+
+
+@app.post("/api/convert/html")
+async def convert_html(
+    request: Request,
+    files: list[UploadFile] = File(...),
+    entry: str = Form(""),
+    paper: str = Form("a4"),
+    orientation: str = Form("portrait"),
+    margins: str = Form("normal"),
+    background: bool = Form(True),
+    scale: float = Form(100),
+    javascript: bool = Form(False),
+    merge: bool = Form(False),
+) -> Response:
+    """Local HTML pages (or ZIPs with a page and its assets) -> PDF with the user's own
+    Chromium-based browser, network blocked. One input gives a PDF, several a ZIP of PDFs, or
+    one PDF with ``merge``. A ZIP with several pages and no ``entry`` is answered with 409 and
+    the list of candidates."""
+    if not files:
+        raise PdfToolError(html_service.NO_FILES)
+    if len(files) > html_service.MAX_HTML_FILES:
+        raise PdfToolError(
+            f"Tek seferde en fazla {html_service.MAX_HTML_FILES} HTML girdisi dönüştürülebilir."
+        )
+    options = html_service.parse_options(paper, orientation, margins, background, scale, javascript)
+    if await run_in_threadpool(browser.find_browser) is None:
+        raise PdfToolError(browser.MISSING_MESSAGE)
+    code = lang(request)
+    async with uploads() as up:
+        documents = [(file.filename or "", await up.html(file)) for file in files]
+        parts = await run_in_threadpool(html_service.convert_to_pdf, documents, options, entry)
+    try:
+        names = [output_name(name, "", "pdf", code) for name, _blob in documents]
+        if len(parts) == 1:
+            return download(parts[0], PDF_TYPE, names[0])
+        if merge:
+            merged = await run_in_threadpool(office.merge_blobs, parts)
+            stem = "pages" if code == "en" else "sayfalar"
+            return download(merged, PDF_TYPE, output_name(stem, "birlesik", "pdf", code))
+        archive = await run_in_threadpool(
+            office.zip_pdfs, list(zip(office.unique_names(names), parts, strict=True))
+        )
+        stem = "pages" if code == "en" else "sayfalar"
+        return download(archive, ZIP_TYPE, output_name(stem, "pdfler", "zip", code))
+    finally:
+        if len(parts) > 1:  # a single part is handed over to the download
+            for blob in parts:
+                blob.close()
 
 
 # ───────────── PDF/A through the user's Ghostscript ─────────────
@@ -1970,3 +2067,65 @@ async def attachments_extract(
             output_name(file.filename if file else "", "ekler", "zip", lang(request)),
         )
     return download(data, "application/octet-stream", name)
+
+
+# ───────────── Edit PDF content (#33) ─────────────
+# Text lines, images and vector paths of a page, and the edits on them; see edit_service.py.
+
+MULTI_FILE_PATHS.add("/api/edit/apply")  # the PDF plus the images that are added to it
+
+
+@app.post("/api/edit/objects")
+async def edit_objects_list(
+    file: UploadFile | None = File(None), document_id: str = Form(""), page: int = Form(1)
+) -> Response:
+    """The editable objects of one page in displayed points: text lines (text, box, baseline, font,
+    size, colour, and whether the font can encode new text: ``encoding`` full / subset (+
+    ``charset``) / none), images and path groups (box only, for deletion). Annotations are not
+    listed; they belong to Annotate."""
+    async with uploads() as up:
+        source = await _pdf_source(up, file, document_id)
+        result = await run_in_threadpool(list_edit_objects, source, page)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/edit/apply")
+async def edit_apply(
+    request: Request,
+    file: UploadFile | None = File(None),
+    document_id: str = Form(""),
+    items: str = Form("[]"),
+    images: list[UploadFile] | None = File(None),
+    allow_breaking_signatures: bool = Form(False),
+) -> Response:
+    """Add text / images / shapes, delete or replace existing text, delete images and paths.
+    ``items`` is a JSON list (see ``edit_service``); ``images`` are the PNG / JPEG uploads that
+    ``add_image`` items refer to by index. The result is verified (deleted text must be gone)
+    and the outcome, per item, is in ``X-Pavrelio-Edit``."""
+    code = lang(request)
+    uploaded = images or []
+    if len(uploaded) > 50:
+        raise PdfToolError("En fazla 50 görsel eklenebilir.")
+    async with uploads() as up:
+        source = await _pdf_source(up, file, document_id)
+        pictures: list[bytes] = []
+        for picture in uploaded:
+            def too_big() -> PdfToolError:
+                return PdfToolError("Eklenen görsel boyut sınırını aşıyor.")
+
+            blob = await up._store(picture, MAX_IMAGE_BYTES, too_big)
+            pictures.append(blob.read())
+            up.release(blob)
+        result, report = await run_in_threadpool(
+            lambda: apply_edits(
+                source, items, pictures,
+                allow_breaking_signatures=allow_breaking_signatures, spool=True,
+            )
+        )
+    name = file.filename if file is not None else (
+        documents.get(document_id).name if documents.get(document_id) is not None else None
+    )
+    return download(
+        result, PDF_TYPE, output_name(name, "duzenlendi", "pdf", code),
+        _report_header("X-Pavrelio-Edit", report),
+    )

@@ -151,6 +151,12 @@ _ERRORS: list[tuple[str, str]] = [
     (r"Toplu işlem kuyruğu dolu; birinin bitmesini bekleyin\.",
      "The batch queue is full; wait for one to finish."),
     (r"Bu dosya işlenemedi\.", "This file could not be processed."),
+    (r"İş akışına en az bir adım ekleyin\.", "Add at least one step to the workflow."),
+    (r"Bir iş akışında en fazla (\d+) adım olabilir\.",
+     r"A workflow can have at most \1 steps."),
+    (r"Bu dönüşüm yalnızca ilk adım olabilir\.", "This conversion can only be the first step."),
+    (r"PDF üretmeyen bir adım yalnızca son adım olabilir\.",
+     "A step that does not produce a PDF can only be the last step."),
     (r"Güncellenecek en az bir belge bilgisi girin\.",
      "Enter at least one document property to update."),
     (r"Taramayı iyileştirmek için en az bir işlem seçin\.",
@@ -308,6 +314,54 @@ _ERRORS: list[tuple[str, str]] = [
     (r"Geçersiz veya yinelenen seçenek değeri: (.+)", r"Invalid or duplicate option value: \1"),
     (r"(.+) alanının varsayılan değeri geçersiz\.",
      r"The default value of the field \1 is invalid."),
+    # HTML -> PDF (installed Chromium-based browser)
+    (r"HTML dosyalarını PDF'e çevirmek için Chrome, Edge veya Chromium gibi bir tarayıcı gerekir "
+     r"ve bu bilgisayarda bulunamadı\.",
+     "Converting HTML files to PDF needs a browser such as Chrome, Edge or Chromium, which "
+     "was not found on this computer."),
+    (r"Bu dosya Chrome, Edge veya Chromium tarayıcısı gibi görünmüyor\.",
+     "This file does not look like a Chrome, Edge or Chromium browser."),
+    (r"Bu dosya çalıştırılamadı veya desteklenen \(112 ve üzeri\) bir Chromium sürümü değil\.",
+     "This file could not be run or is not a supported Chromium version (112 or newer)."),
+    (r"En az bir HTML dosyası veya ZIP seçin\.", "Select at least one HTML file or ZIP."),
+    (r"Geçersiz HTML dönüştürme ayarı\.", "Invalid HTML conversion setting."),
+    (r"Tek seferde en fazla (\d+) HTML girdisi dönüştürülebilir\.",
+     r"You can convert at most \1 HTML inputs at once."),
+    (r"(.+) desteklenen bir HTML girdisi değil \(HTML veya ZIP olmalı\)\.",
+     r"\1 is not a supported HTML input (it must be HTML or ZIP)."),
+    (r"(.+): bu dosya en fazla (\d+) MB olabilir\.",
+     r"\1: this file can be at most \2 MB."),
+    (r"(.+) çok büyük\.", r"\1 is too large."),
+    (r"HTML dosyası okunamadı\.", "The HTML file could not be read."),
+    (r"(.+): ZIP arşivi güvenli olmayan dosya yolları içeriyor\.",
+     r"\1: the ZIP contains unsafe file paths."),
+    (r"(.+): ZIP en fazla (\d+) dosya içerebilir\.",
+     r"\1: a ZIP can contain at most \2 files."),
+    (r"(.+): ZIP içeriği çok büyük\.", r"\1: the ZIP content is too large."),
+    (r"(.+): ZIP sembolik bağlantı içeriyor\.", r"\1: the ZIP contains a symbolic link."),
+    (r"(.+): parolalı ZIP dosyaları desteklenmiyor\.",
+     r"\1: password-protected ZIP files are not supported."),
+    (r"(.+): ZIP dosyası okunamadı\.", r"\1: the ZIP file could not be read."),
+    (r"(.+): ZIP içindeki dosyalar açılamadı\.",
+     r"\1: the files in the ZIP could not be unpacked."),
+    (r"(.+): ZIP içinde HTML dosyası bulunamadı\.",
+     r"\1: no HTML file was found in the ZIP."),
+    (r"(.+): ZIP içinde birden fazla HTML dosyası var\. Dönüştürülecek dosyayı seçin\.",
+     r"\1: the ZIP contains several HTML files. Choose the one to convert."),
+    # content editor (edit_service.py)
+    (r"Düzenlenecek metin satırı bulunamadı; sayfa değişmiş olabilir\.",
+     "The text line to edit was not found; the page may have changed."),
+    (r"Silinecek nesne bulunamadı; sayfa değişmiş olabilir\.",
+     "The object to delete was not found; the page may have changed."),
+    (r"Eklenen görsel okunamadı\. PNG veya JPEG kullanın\.",
+     "The added image could not be read. Use PNG or JPEG."),
+    (r"Eklenen görsel boyut sınırını aşıyor\.", "The added image is too large."),
+    (r"En fazla 50 görsel eklenebilir\.", "At most 50 images can be added."),
+    (r"(\d+)\. sayfanın içeriği güvenle işlenemedi; düzenleme yapılmadı\.",
+     r"The content of page \1 could not be processed safely; nothing was edited."),
+    (r"Düzenleme doğrulanamadı: silinen metin dosyada kalmış olabilir\. Dosya oluşturulmadı\.",
+     "The edit could not be verified: deleted text may still be in the file. No file was created."),
+    (r"Metin çok uzun\.", "The text is too long."),
 ]
 _COMPILED = [(re.compile(pattern), replacement) for pattern, replacement in _ERRORS]
 
@@ -346,6 +400,8 @@ _SUFFIXES = {
     "ekli": "with-attachments",
     "eksiz": "without-attachments",
     "ekler": "attachments",
+    "duzenlendi": "edited",
+    "islenmis": "processed",
 }
 
 
@@ -357,9 +413,15 @@ def language(value: str | None) -> str:
     return primary if primary in SUPPORTED else "tr"
 
 
+_STEP = re.compile(r"(\d+)\. adım: (.+)", re.DOTALL)
+
+
 def translate(message: str, lang: str) -> str:
     if lang != "en":
         return message
+    step = _STEP.fullmatch(message)  # workflow errors: "2. adım: <any message>"
+    if step:
+        return f"Step {step.group(1)}: {translate(step.group(2), lang)}"
     for pattern, replacement in _COMPILED:
         if pattern.fullmatch(message):
             return pattern.sub(replacement, message)
@@ -371,4 +433,7 @@ def suffix(name: str, lang: str) -> str:
 
 
 def known_message(message: str) -> bool:
+    step = _STEP.fullmatch(message)
+    if step:
+        return known_message(step.group(2))
     return any(pattern.fullmatch(message) for pattern, _ in _COMPILED)

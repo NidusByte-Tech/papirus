@@ -154,6 +154,7 @@ function fcInput(type, value, attrs = {}) {
 }
 
 function fcRenderProps(item) {
+  if (!fc.editor) return; // the tool was never opened (e.g. a language switch)
   const box = fc.editor.propsEl;
   box.replaceChildren();
   if (!item || item.type !== "formfield") return;

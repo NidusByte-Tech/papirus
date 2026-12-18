@@ -8,6 +8,8 @@
     <title>Pavrelio</title>
     <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/contentedit.css" />
+    <link rel="stylesheet" href="/static/workflow.css" />
     <script src="/static/theme.js"></script>
   </head>
   <body>
@@ -64,6 +66,7 @@
       <symbol id="i-slides" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
       <symbol id="i-annotate" viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4 4v-4H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8 9h8M8 12h5"/></symbol>
       <symbol id="i-formcreate" viewBox="0 0 24 24"><path d="M4 6h10M4 12h6M4 18h10M16 4h4v4h-4zM13 11h7v4h-7zM16 17h4v4h-4z"/></symbol>
+      <symbol id="i-contentedit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17zM14 8l3 3M12 20h8"/></symbol>
       <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></symbol>
       <symbol id="i-clip" viewBox="0 0 24 24"><path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.5a1.7 1.7 0 0 1-2.3-2.4l7.9-7.9"/></symbol>
       <symbol id="i-indent" viewBox="0 0 24 24"><path d="M4 5h16M12 10h8M12 15h8M4 20h16M4 9l3 3-3 3"/></symbol>
@@ -93,6 +96,7 @@
           <button id="tool-attachments" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="attachments"><svg class="i"><use href="#i-clip" /></svg><span data-i18n="tool.attachments">Ekli dosyalar</span></button>
           <button id="tool-annotate" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="annotate"><svg class="i"><use href="#i-annotate" /></svg><span data-i18n="tool.annotate">Açıklama ekle</span></button>
           <button id="tool-formcreate" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="formcreate"><svg class="i"><use href="#i-formcreate" /></svg><span data-i18n="tool.formcreate">Form oluştur</span></button>
+          <button id="tool-contentedit" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="contentedit"><svg class="i"><use href="#i-contentedit" /></svg><span data-i18n="tool.contentedit">İçeriği düzenle</span></button>
           <p class="nav-group" data-i18n="nav.convert">Dönüştür</p>
           <button id="tool-word" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="word"><svg class="i"><use href="#i-word" /></svg><span data-i18n="tool.word">PDF → Word</span><kbd>7</kbd></button>
           <button id="tool-excel" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="excel"><svg class="i"><use href="#i-excel" /></svg><span data-i18n="tool.excel">PDF → Excel</span><kbd>8</kbd></button>
@@ -104,6 +108,7 @@
           <button id="tool-extract" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="extract"><svg class="i"><use href="#i-extract" /></svg><span data-i18n="tool.extract">İçerik çıkar</span></button>
           <button id="tool-pdfa" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="pdfa"><svg class="i"><use href="#i-office" /></svg><span data-i18n="tool.pdfa">PDF/A’ya dönüştür</span></button>
           <button id="tool-compare" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="compare"><svg class="i"><use href="#i-compare" /></svg><span data-i18n="tool.compare">PDF karşılaştır</span></button>
+          <button id="tool-htmlpdf" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="htmlpdf"><svg class="i"><use href="#i-office" /></svg><span data-i18n="tool.htmlpdf">HTML → PDF</span></button>
           <p class="nav-group" data-i18n="nav.security">Koruma</p>
           <button id="tool-protect" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="protect"><svg class="i"><use href="#i-lock" /></svg><span data-i18n="tool.protect">Parola koy</span></button>
           <button id="tool-unlock" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="unlock"><svg class="i"><use href="#i-unlock" /></svg><span data-i18n="tool.unlock">Parolayı kaldır</span></button>
@@ -202,7 +207,39 @@
                   <option value="bookmarks-auto" data-i18n="batch.op.bookmarksAuto"></option>
                   <option value="bookmarks-remove" data-i18n="batch.op.bookmarksRemove"></option>
                   <option value="attachments-remove" data-i18n="batch.op.attachmentsRemove"></option>
+                  <option value="html" data-i18n="batch.op.html"></option>
                 </select></label>
+              </div>
+            </section>
+            <!-- Workflow (#38): several operations chained per file; workflow.js -->
+            <section id="workflow" class="section workflow" data-tools="batch" hidden>
+              <div class="section-head"><div><h2 data-i18n="workflow.title"></h2><p data-i18n="workflow.help"></p></div></div>
+              <div class="workflow-card card">
+                <ol id="workflow-steps" class="workflow-steps"></ol>
+                <p id="workflow-empty" class="muted workflow-empty" data-i18n="workflow.empty"></p>
+                <div class="workflow-row">
+                  <button id="workflow-add" type="button" class="ghost-button"><svg class="i"><use href="#i-plus" /></svg><span id="workflow-add-label"></span></button>
+                  <button id="workflow-clear" type="button" class="ghost-button danger" hidden><svg class="i"><use href="#i-trash" /></svg><span data-i18n="workflow.clear"></span></button>
+                </div>
+                <p id="workflow-active" class="notice neutral batch-hint" hidden><svg class="i"><use href="#i-info" /></svg><span data-i18n="workflow.active"></span></p>
+                <details class="workflow-library">
+                  <summary data-i18n="workflow.library"></summary>
+                  <div class="workflow-row">
+                    <label class="field workflow-grow"><span data-i18n="workflow.saved"></span><select id="workflow-saved"></select></label>
+                    <button id="workflow-load" type="button" class="ghost-button"><svg class="i"><use href="#i-open" /></svg><span data-i18n="workflow.load"></span></button>
+                    <button id="workflow-delete" type="button" class="ghost-button danger"><svg class="i"><use href="#i-trash" /></svg><span data-i18n="workflow.delete"></span></button>
+                  </div>
+                  <div class="workflow-row">
+                    <label class="field workflow-grow"><span data-i18n="workflow.name"></span><input id="workflow-name" type="text" maxlength="80" autocomplete="off" /></label>
+                    <button id="workflow-save" type="button" class="ghost-button"><svg class="i"><use href="#i-check" /></svg><span data-i18n="workflow.save"></span></button>
+                  </div>
+                  <div class="workflow-row">
+                    <button id="workflow-export" type="button" class="ghost-button"><svg class="i"><use href="#i-download" /></svg><span data-i18n="workflow.export"></span></button>
+                    <button id="workflow-import" type="button" class="ghost-button"><svg class="i"><use href="#i-upload" /></svg><span data-i18n="workflow.import"></span></button>
+                    <input id="workflow-file" type="file" accept=".json,application/json" hidden />
+                  </div>
+                  <p class="muted" data-i18n="workflow.passwordNote"></p>
+                </details>
               </div>
             </section>
             <section class="section" data-tools="batch-rotate" hidden>
@@ -390,6 +427,37 @@
                   <label class="check-row wide" data-no-batch><input id="office-merge" type="checkbox" /><span data-i18n="office.merge"></span></label>
                   <p class="muted wide" data-no-batch data-i18n="office.mergeHelp"></p>
                   <p class="muted wide" data-i18n="office.note"></p>
+                </div>
+              </div>
+            </section>
+
+            <!-- HTML -> PDF (needs an installed Chromium-based browser: Edge, Chrome, Chromium) -->
+            <section class="section" data-tools="htmlpdf html" hidden>
+              <div id="html-status" class="notice neutral"><svg class="i"><use href="#i-office" /></svg><p data-i18n="html.checking"></p></div>
+              <div id="html-missing" class="notice warn" hidden>
+                <svg class="i"><use href="#i-alert" /></svg>
+                <div class="notice-body">
+                  <p><b data-i18n="html.missingTitle"></b> <span data-i18n="html.missingBody"></span></p>
+                  <code id="html-install"></code>
+                </div>
+                <div class="notice-actions">
+                  <button type="button" id="html-open-settings" class="ghost-button" data-i18n="html.openSettings"></button>
+                  <button type="button" id="html-recheck" class="ghost-button" data-i18n="html.recheck"></button>
+                </div>
+              </div>
+              <div id="html-options">
+                <div class="notice neutral"><svg class="i"><use href="#i-info" /></svg><p data-i18n="html.localOnly"></p></div>
+                <div class="form-grid">
+                  <label class="field"><span data-i18n="html.paper"></span><select id="html-paper"><option value="a4">A4</option><option value="letter">Letter</option><option value="a3">A3</option><option value="legal">Legal</option></select></label>
+                  <label class="field"><span data-i18n="html.orientation"></span><select id="html-orientation"><option value="portrait" data-i18n="html.portrait"></option><option value="landscape" data-i18n="html.landscape"></option></select></label>
+                  <label class="field"><span data-i18n="html.margins"></span><select id="html-margins"><option value="none" data-i18n="html.marginNone"></option><option value="narrow" data-i18n="html.marginNarrow"></option><option value="normal" data-i18n="html.marginNormal" selected></option></select></label>
+                  <label class="field"><span data-i18n="html.scale"></span><input id="html-scale" type="number" min="25" max="200" step="5" value="100" inputmode="numeric" /></label>
+                  <label class="check-row wide"><input id="html-background" type="checkbox" checked /><span data-i18n="html.background"></span></label>
+                  <label class="check-row wide"><input id="html-javascript" type="checkbox" /><span data-i18n="html.javascript"></span></label>
+                  <p class="muted wide" data-i18n="html.javascriptHelp"></p>
+                  <label class="check-row wide" data-no-batch><input id="html-merge" type="checkbox" /><span data-i18n="html.merge"></span></label>
+                  <p class="muted wide" data-no-batch data-i18n="html.mergeHelp"></p>
+                  <label class="field wide" id="html-entry-field" data-no-batch hidden><span data-i18n="html.entry"></span><select id="html-entry"></select><small class="muted" data-i18n="html.entryHelp"></small></label>
                 </div>
               </div>
             </section>
@@ -954,6 +1022,20 @@
               </div>
             </section>
 
+            <!-- Edit content (editor.js, contentedit.js) -->
+            <section class="section" data-tools="contentedit" hidden>
+              <div class="section-head"><div><h2 data-i18n="ce.section"></h2></div></div>
+              <div class="notice warn"><svg class="i"><use href="#i-alert" /></svg><p data-i18n="ce.warn"></p></div>
+              <p id="ce-status" class="muted" role="status"></p>
+              <div id="ce-notices" class="frm-notices"></div>
+              <div id="ce-editor" class="ed-host" hidden></div>
+              <div class="form-grid card ed-footer" id="ce-options" hidden>
+                <p id="ce-summary" class="muted wide" role="status"></p>
+                <label class="check-row wide" id="ce-allow-row" hidden><input id="ce-allow-sig" type="checkbox" /><span data-i18n="ce.allowSig"></span></label>
+              </div>
+              <div id="ce-results" class="ce-results" hidden></div>
+            </section>
+
             <!-- Compare PDFs (compare.js) -->
             <section class="section" data-tools="compare" hidden>
               <div class="section-head"><div><h2 data-i18n="compare.mode"></h2></div></div>
@@ -1089,6 +1171,14 @@
             </div>
             <a class="setting-link" href="https://www.ghostscript.com/releases/gsdnld.html" target="_blank" rel="noopener"><svg class="i"><use href="#i-open" /></svg><span data-i18n="gs.download"></span></a>
           </div>
+          <div class="setting-row stacked">
+            <div><strong data-i18n="html.settingName"></strong><small id="browser-setting-status" aria-live="polite"></small><small data-i18n="html.settingHelp"></small></div>
+            <div class="path-row">
+              <input id="browser-path" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="html.pathPlaceholder" data-i18n-aria="html.pathLabel" />
+              <button type="button" id="browser-save" class="ghost-button" data-i18n="html.save"></button>
+              <button type="button" id="browser-auto" class="ghost-button" data-i18n="html.auto"></button>
+            </div>
+          </div>
         </section>
         <section class="settings-group" id="settings-ocrlang-group" aria-labelledby="settings-ocrlang">
           <h3 id="settings-ocrlang" data-i18n="ocrlang.title"></h3>
@@ -1157,7 +1247,10 @@
     <script src="/static/bookmarks-i18n.js" defer></script>
     <script src="/static/attachments-i18n.js" defer></script>
     <script src="/static/imageformats-i18n.js" defer></script>
+    <script src="/static/htmlpdf-i18n.js" defer></script>
     <script src="/static/editor-i18n.js" defer></script>
+    <script src="/static/contentedit-i18n.js" defer></script>
+    <script src="/static/workflow-i18n.js" defer></script>
     <script src="/static/app.js" defer></script>
     <script src="/static/sign.js" defer></script>
     <script src="/static/forms.js" defer></script>
@@ -1166,8 +1259,11 @@
     <script src="/static/editor.js" defer></script>
     <script src="/static/annotate.js" defer></script>
     <script src="/static/formcreate.js" defer></script>
+    <script src="/static/contentedit.js" defer></script>
     <script src="/static/bookmarks.js" defer></script>
     <script src="/static/attachments.js" defer></script>
     <script src="/static/imageformats.js" defer></script>
+    <script src="/static/htmlpdf.js" defer></script>
+    <script src="/static/workflow.js" defer></script>
   </body>
 </html>

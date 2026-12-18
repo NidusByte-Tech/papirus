@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from . import engine, ghostscript, image_formats, office, spool
+from . import browser, engine, ghostscript, html_service, image_formats, office, spool
 from .attachments_service import remove_all as remove_all_attachments
 from .bookmarks_detect import auto_bookmarks
 from .bookmarks_service import remove_bookmarks
@@ -90,13 +90,14 @@ class Produced(NamedTuple):
 @dataclass(frozen=True)
 class Operation:
     id: str
-    kind: str  # "pdf" | "office": what the input files are
+    kind: str  # "pdf" | "office" | "html": what the input files are
     options: frozenset[str]
     parse: Callable[[dict[str, Any]], Any]  # options -> validated parameters (raises PdfToolError)
     run: Callable[[Blob, str, Any, str], Produced]  # (input, file name, params, language)
     limit: Callable[[Any], int] = lambda _params: MAX_FILE_SIZE  # per-file size limit
     check: Callable[[], None] | None = None  # raises when an engine is missing
     names: tuple[str, str] = ("", "")  # ZIP name part: (tr, en)
+    pdf_output: bool = True  # False: the result is not a PDF (only the last step of a workflow)
 
 
 # ───────────── Option helpers ─────────────
@@ -373,6 +374,24 @@ def _office_check() -> None:
         raise PdfToolError(office.MISSING_MESSAGE)
 
 
+def _html_parse(o: dict[str, Any]) -> html_service.HtmlOptions:
+    return html_service.parse_options(
+        _text(o, "paper", "a4"), _text(o, "orientation", "portrait"),
+        _text(o, "margins", "normal"), _flag(o, "background", True),
+        _number(o, "scale", 100), _flag(o, "javascript", False),
+    )
+
+
+def _html_run(blob: Blob, name: str, p: Any, _lang: str) -> Produced:
+    (result,) = html_service.convert_to_pdf([(name, blob)], p)
+    return Produced(result, "pdf", "")
+
+
+def _html_check() -> None:
+    if browser.find_browser() is None:
+        raise PdfToolError(browser.MISSING_MESSAGE)
+
+
 def _scan_parse(o: dict[str, Any]) -> ScanOptions:
     return ScanOptions(
         remove_blank=_flag(o, "remove_blank", False),
@@ -461,14 +480,19 @@ OPERATIONS: dict[str, Operation] = _define(
     Operation("images", "pdf",
               frozenset({"format", "dpi", "pages", "quality", "lossless", "compression",
                          "multipage", "color_mode", "threshold"}),
-              _images_parse, _images_run, names=("gorsel", "images")),
+              _images_parse, _images_run, names=("gorsel", "images"), pdf_output=False),
     Operation("extract", "pdf", frozenset({"mode", "layout", "pages"}), _extract_parse,
-              _extract_run, limit=_extract_limit, names=("cikar", "extract")),
+              _extract_run, limit=_extract_limit, names=("cikar", "extract"),
+              pdf_output=False),
     Operation("ocr", "pdf", frozenset({"languages", "mode"}), _ocr_parse, _ocr_run,
               limit=_memory, check=_ocr_check, names=("ocr", "ocr")),
     Operation("office", "office", frozenset(), _no_options, _office_run,
               limit=lambda _p: office.MAX_OFFICE_SIZE, check=_office_check,
               names=("office-pdf", "office-to-pdf")),
+    Operation("html", "html",
+              frozenset({"paper", "orientation", "margins", "background", "scale", "javascript"}),
+              _html_parse, _html_run, limit=lambda _p: html_service.MAX_ZIP_SIZE,
+              check=_html_check, names=("html-pdf", "html-to-pdf")),
     Operation(
         "scan", "pdf",
         frozenset({"remove_blank", "blank_sensitivity", "blank_report_only", "auto_rotate",
@@ -522,7 +546,7 @@ OPERATIONS.update(_define(
               _flatten_parse, _flatten_run, names=("duzlestir", "flatten")),
     Operation("powerpoint", "pdf", frozenset({"mode", "dpi", "pages", "notes"}),
               _powerpoint_parse, _powerpoint_run, limit=_memory,
-              names=("powerpoint", "powerpoint")),
+              names=("powerpoint", "powerpoint"), pdf_output=False),
 ))
 
 
@@ -592,7 +616,11 @@ def get_operation(operation_id: str) -> Operation:
 
 
 def prepare(operation_id: str, options: Any) -> tuple[Operation, Any]:
-    """Validate an operation id and its options. Returns the operation and parsed parameters."""
+    """Validate an operation id and its options. Returns the operation and parsed parameters.
+    ``pipeline`` (a workflow, ``options = {"steps": [...]}``) returns a combined operation whose
+    parameters are the list of :class:`Step`."""
+    if operation_id == PIPELINE_ID:
+        return prepare_pipeline(options)
     operation = get_operation(operation_id)
     if options is None:
         options = {}
@@ -603,6 +631,125 @@ def prepare(operation_id: str, options: Any) -> tuple[Operation, Any]:
     if operation.check is not None:
         operation.check()
     return operation, params
+
+
+# ───────────── Workflows (pipelines) ─────────────
+# Several operations chained per file: the output of a step is the input of the next one. Every
+# step but the last must produce a PDF; Office / HTML conversion can only be the first step. The
+# chain is wrapped in one :class:`Operation`, so the job machinery (queue, ZIP, report, cleanup)
+# is the same as for a single operation.
+
+PIPELINE_ID = "pipeline"
+MAX_STEPS = 12
+NO_STEPS = "İş akışına en az bir adım ekleyin."
+FIRST_ONLY = "Bu dönüşüm yalnızca ilk adım olabilir."
+LAST_ONLY = "PDF üretmeyen bir adım yalnızca son adım olabilir."
+PIPELINE_NAMES = ("is-akisi", "workflow")
+PIPELINE_TAG = "islenmis"
+_MB = 1024 * 1024
+
+
+def too_many_steps() -> str:
+    return f"Bir iş akışında en fazla {MAX_STEPS} adım olabilir."
+
+
+def step_error(index: int, message: str) -> str:
+    """``"2. adım: <message>"``; i18n.translate translates both parts."""
+    return f"{index}. adım: {message}"
+
+
+@dataclass(frozen=True)
+class Step:
+    operation: Operation
+    params: Any
+
+
+def prepare_pipeline(options: Any) -> tuple[Operation, list[Step]]:
+    if options is None:
+        options = {}
+    if not isinstance(options, dict):
+        raise PdfToolError(INVALID_OPTIONS)
+    raw = options.get("steps")
+    if not isinstance(raw, list) or not raw:
+        raise PdfToolError(NO_STEPS)
+    if len(raw) > MAX_STEPS:
+        raise PdfToolError(too_many_steps())
+    steps: list[Step] = []
+    for index, entry in enumerate(raw, 1):
+        if not isinstance(entry, dict) or not isinstance(entry.get("operation"), str):
+            raise PdfToolError(step_error(index, INVALID_OPERATION))
+        operation_id = entry["operation"]
+        if operation_id == PIPELINE_ID:
+            raise PdfToolError(step_error(index, INVALID_OPERATION))
+        try:
+            operation, params = prepare(operation_id, entry.get("options"))
+        except PdfToolError as exc:
+            raise PdfToolError(step_error(index, str(exc))) from None
+        if index > 1 and operation.kind != "pdf":
+            raise PdfToolError(step_error(index, FIRST_ONLY))
+        if index < len(raw) and not operation.pdf_output:
+            raise PdfToolError(step_error(index, LAST_ONLY))
+        steps.append(Step(operation, params))
+    first = steps[0].operation
+    combined = Operation(
+        PIPELINE_ID, first.kind, frozenset(), _no_options, _pipeline_run,
+        limit=lambda chain: chain[0].operation.limit(chain[0].params), names=PIPELINE_NAMES,
+        pdf_output=steps[-1].operation.pdf_output,
+    )
+    return combined, steps
+
+
+def _pipeline_run(blob: Blob, name: str, steps: Any, language: str) -> Produced:
+    """Run the steps one after the other on one file. Intermediate results are owned here and
+    deleted as soon as the next step has read them; the job owns ``blob``."""
+    current, owned = blob, None
+    stem = _stem(name) or "file"
+    last = len(steps) - 1
+    try:
+        for index, step in enumerate(steps):
+            operation = step.operation
+            if index:
+                limit = min(operation.limit(step.params), MAX_FILE_SIZE)
+                if current.size > limit:
+                    raise PdfToolError(step_error(
+                        index + 1,
+                        f"Bu araç en fazla {limit // _MB} MB boyutundaki dosyalarla çalışır.",
+                    ))
+            try:
+                produced = operation.run(
+                    current, name if index == 0 else f"{stem}.pdf", step.params, language
+                )
+            except PdfToolError as exc:
+                if last == 0:
+                    raise
+                raise PdfToolError(step_error(index + 1, str(exc))) from None
+            except Exception as exc:
+                if last == 0:
+                    raise
+                log.exception("workflow step %s failed", operation.id)
+                raise PdfToolError(step_error(index + 1, NOT_PROCESSED)) from exc
+            result = produced.data
+            if owned is not None and owned is not result:
+                owned.close()
+            owned = None
+            if index == last:
+                tag = produced.tag if (last == 0 or not operation.pdf_output) else PIPELINE_TAG
+                return Produced(result, produced.extension, tag)
+            current = owned = result if isinstance(result, Blob) else Blob.from_bytes(result)
+    finally:
+        if owned is not None:
+            owned.close()
+    raise PdfToolError(NO_STEPS)  # pragma: no cover - steps is never empty
+
+
+def operation_names(operation: Operation, params: Any) -> tuple[str, str]:
+    """(tr, en) label of a job's operation; a workflow lists its steps."""
+    if operation.id != PIPELINE_ID or not params:
+        return operation.names
+    return (
+        " → ".join(step.operation.names[0] for step in params),
+        " → ".join(step.operation.names[1] for step in params),
+    )
 
 
 def zip_name(operation: Operation, language: str) -> str:
@@ -682,7 +829,7 @@ def build_report(job: Job) -> str:
     ok = sum(1 for item in job.items if item.state == "done")
     failed = sum(1 for item in job.items if item.state == "failed")
     cancelled = sum(1 for item in job.items if item.state in {"cancelled", "queued", "running"})
-    name = job.operation.names[1 if job.language == "en" else 0]
+    name = operation_names(job.operation, job.params)[1 if job.language == "en" else 0]
     lines = [
         text["title"], "=" * len(text["title"]), "",
         f"{text['operation']}: {name}", f"{text['files']}: {len(job.items)}",
@@ -892,6 +1039,10 @@ class BatchManager:
             body: dict[str, Any] = {
                 "state": job.state,
                 "operation": job.operation.id,
+                "steps": (
+                    [step.operation.id for step in job.params]
+                    if job.operation.id == PIPELINE_ID and job.params else None
+                ),
                 "total": len(job.items),
                 "done": processed,
                 "failed": failed,
@@ -1015,6 +1166,7 @@ async def receive(job: Job, files: list[Any]) -> None:
     if not files:
         raise PdfToolError(
             "En az bir Office dosyası seçin." if operation.kind == "office"
+            else html_service.NO_FILES if operation.kind == "html"
             else "En az bir PDF seçin."
         )
     if len(files) > MAX_FILES:
@@ -1025,6 +1177,8 @@ async def receive(job: Job, files: list[Any]) -> None:
         try:
             if operation.kind == "office":
                 office.check_extension(name)
+            elif operation.kind == "html":
+                html_service.check_extension(name)
 
             def too_big(name: str = name) -> PdfToolError:
                 if limit >= MAX_FILE_SIZE:
@@ -1034,6 +1188,8 @@ async def receive(job: Job, files: list[Any]) -> None:
                     return PdfToolError(
                         f"{label}: Office belgeleri en fazla {megabytes} MB olabilir."
                     )
+                if operation.kind == "html":
+                    return PdfToolError(f"{label}: bu dosya en fazla {megabytes} MB olabilir.")
                 return PdfToolError(
                     f"Bu araç en fazla {megabytes} MB boyutundaki dosyalarla çalışır."
                 )

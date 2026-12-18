@@ -57,6 +57,33 @@ download or install LibreOffice.
 - If you choose a LibreOffice location under *Settings → External programs*, that path is saved
   in `settings.json` in the data folder below. It is only ever used to start that program.
 
+## HTML → PDF and your browser
+
+The *HTML → PDF* tool does not render pages itself: it starts the **Edge, Chrome or Chromium you
+have already installed**, headless, on your own computer. Pavrelio does not include, download or
+install a browser.
+
+- Your pages (or the unpacked ZIP) are handed to the browser through temporary files in the
+  private folder described above; **nothing is uploaded anywhere**, and the files are deleted
+  when the conversion ends.
+- The browser runs with a **throw-away profile** inside that folder (and its config and cache
+  folders pointed there as well), so your own browser's profile, history, cookies, extensions
+  and settings are neither read nor changed. Sync, background networking, component updates,
+  crash reporting and extensions are switched off.
+- **The network is blocked:** the browser is told to use a dead local proxy and to resolve no
+  host names, a Content-Security-Policy that allows only local `file:` / `data:` / `blob:`
+  sources is added to the temporary copy of the page, and references that would point to a
+  network share (`//host/x`, `\\host\share`, `file://host/x`) are neutralised. Remote images,
+  fonts, stylesheets and scripts therefore simply do not load, and nothing is requested from the
+  internet or your local network. JavaScript is off unless you turn it on for a page.
+- The page is never opened from your disk (`file:`). Pavrelio serves the temporary copy to the
+  browser from a **throw-away web server on 127.0.0.1** (random port, random secret path, GET only,
+  nothing outside that folder, closed as soon as the conversion ends), so a page can only use the
+  files inside the HTML or ZIP you gave it and cannot pull other files from your computer into
+  the PDF.
+- If you choose a browser location under *Settings → External programs*, that path is saved in
+  `settings.json` in the data folder below. It is only ever used to start that program.
+
 ## PDF/A and Ghostscript
 
 The *Convert to PDF/A* tool does not convert documents itself: it starts the **Ghostscript you
@@ -129,7 +156,7 @@ link — open in your web browser and are subject to the privacy policies of tho
 ## Data stored on your computer
 
 The app stores a few preferences locally (theme, language, the *Check for updates* setting,
-the optional LibreOffice and Ghostscript paths in `settings.json`, OCR language files you chose to download in `tessdata`, and webview storage) in your user profile:
+the optional LibreOffice, Ghostscript and browser paths in `settings.json`, OCR language files you chose to download in `tessdata`, and webview storage) in your user profile:
 
 - Windows: `%LOCALAPPDATA%\Pavrelio`
 - macOS: `~/Library/Application Support/Pavrelio`
@@ -174,6 +201,12 @@ Questions or concerns: open an issue at
 - PDF/A aracı, bilgisayarınızda **zaten kurulu olan Ghostscript**'i yerel olarak, `-dSAFER` korumasıyla
   çalıştırır (Pavrelio Ghostscript'i içermez, indirmez); belgeler hiçbir yere yüklenmez. Seçtiğiniz
   Ghostscript yolu yalnızca bilgisayarınızdaki `settings.json` dosyasında saklanır.
+- HTML → PDF aracı, bilgisayarınızda **zaten kurulu olan Edge, Chrome veya Chromium**'u başsız
+  (headless) modda ve her dönüştürmede silinen özel bir geçici profille çalıştırır (Pavrelio tarayıcı
+  içermez, indirmez); sayfalar hiçbir yere yüklenmez. **Ağ kapalıdır**: tarayıcı ölü bir yerel
+  proxy'ye yönlendirilir, hiçbir ad çözülmez ve yalnızca yerel kaynaklara izin veren bir içerik
+  güvenlik ilkesi eklenir; uzak görseller, yazı tipleri ve betikler yüklenmez. Seçtiğiniz tarayıcı
+  yolu yalnızca bilgisayarınızdaki `settings.json` dosyasında saklanır.
 - OCR dilleri (isteğe bağlı): Türkçe ve İngilizce uygulamayla gelir. Ayarlar'da bir dilin yanındaki
   **İndir**'e tıklarsanız, yalnızca o dil dosyası için `raw.githubusercontent.com` üzerindeki resmi
   `tesseract-ocr/tessdata_fast` deposundan tek bir HTTPS `GET` isteği yapılır; belgeleriniz, dosya

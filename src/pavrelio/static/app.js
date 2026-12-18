@@ -46,6 +46,10 @@ const configs = {
   // Bookmarks (bookmarks.js) and attachments (attachments.js): appended last, in the edit group.
   bookmarks: { group: "nav.edit", endpoint: "/api/bookmarks/save", kind: "pdf", multiple: false, queue: "single", drop: "single" },
   attachments: { group: "nav.edit", endpoint: "/api/attachments/save", kind: "pdf", multiple: false, queue: "single", drop: "single" },
+  // Edit content (contentedit.js): appended last, in the edit group.
+  contentedit: { group: "nav.edit", endpoint: "/api/edit/apply", kind: "pdf", multiple: false, queue: "single", drop: "single" },
+  // HTML -> PDF (htmlpdf.js) needs an installed Chromium-based browser; appended so the Ctrl/Cmd+1-9 shortcuts stay unchanged.
+  htmlpdf: { group: "nav.convert", endpoint: "/api/convert/html", kind: "html", multiple: true, maxFiles: 30, queue: "htmlpdf" },
 };
 // Tools implemented in their own files register hooks here (sign.js):
 // { select(previous), render(), ready(), build(formData), submit(), detail(response), language(), settings(), clearSecrets() }
@@ -57,6 +61,8 @@ const IMAGE_EXTENSIONS = /\.(jpe?g|png|webp|gif|bmp|tiff?)$/i;
 const OFFICE_EXTENSIONS = /\.(docx?|odt|rtf|xlsx?|ods|csv|pptx?|odp)$/i;
 const OFFICE_MACRO_EXTENSIONS = /\.(docm|dotm|xlsm|xltm|xlam|pptm|potm|ppsm)$/i;
 const OFFICE_ACCEPT = ".doc,.docx,.odt,.rtf,.xls,.xlsx,.ods,.csv,.ppt,.pptx,.odp";
+const HTML_EXTENSIONS = /\.(html?|zip)$/i;
+const HTML_ACCEPT = ".html,.htm,.zip";
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 /* ───────────── Elements ───────────── */
@@ -101,6 +107,8 @@ const batchState = {
   unseenDone: false, // a job ended while another tool was open
 };
 const BATCH_FINAL = new Set(["done", "cancelled", "failed", "lost"]);
+// Workflow (#38, workflow.js): batch steps chained per file. With steps, Start runs them instead of the picked operation.
+const workflowState = { steps: [] }; // [{ operation, options }]
 const batchOpSelect = $("#batch-op");
 const batchPanel = $("#batch-progress");
 const batchBadge = $("#batch-badge");
@@ -179,8 +187,12 @@ function isOfficeFile(file) {
   return OFFICE_EXTENSIONS.test(file.name);
 }
 
+function isHtmlFile(file) {
+  return HTML_EXTENSIONS.test(file.name);
+}
+
 function fileFilter(kind) {
-  return kind === "image" ? isImageFile : kind === "office" ? isOfficeFile : isPdfFile;
+  return kind === "image" ? isImageFile : kind === "office" ? isOfficeFile : kind === "html" ? isHtmlFile : isPdfFile;
 }
 
 function isPdfFile(file) {
@@ -261,7 +273,7 @@ function selectTool(tool) {
   });
   form.setAttribute("aria-labelledby", `tool-${tool}`);
   fileInput.multiple = cfg.multiple;
-  fileInput.accept = cfg.kind === "image" ? "image/*" : cfg.kind === "office" ? OFFICE_ACCEPT : "application/pdf,.pdf";
+  fileInput.accept = cfg.kind === "image" ? "image/*" : cfg.kind === "office" ? OFFICE_ACCEPT : cfg.kind === "html" ? HTML_ACCEPT : "application/pdf,.pdf";
   document.querySelectorAll("[data-tools]").forEach((section) => {
     section.hidden = !section.dataset.tools.split(" ").some((name) => visibleTools(tool).includes(name));
   });
@@ -339,7 +351,7 @@ function addFiles(incoming) {
   const accepted = incoming.filter(fileFilter(cfg.kind));
   if (!accepted.length) {
     if (cfg.kind === "office" && incoming.some((file) => OFFICE_MACRO_EXTENSIONS.test(file.name))) showMessage("files.officeMacro");
-    else showMessage(cfg.kind === "image" ? "files.onlyImages" : cfg.kind === "office" ? "files.onlyOffice" : "files.onlyPdf");
+    else showMessage(cfg.kind === "image" ? "files.onlyImages" : cfg.kind === "office" ? "files.onlyOffice" : cfg.kind === "html" ? "files.onlyHtml" : "files.onlyPdf");
     return;
   }
   const known = cfg.multiple ? new Set(state.files.map(({ file }) => fileKey(file))) : new Set();
@@ -356,7 +368,7 @@ function addFiles(incoming) {
   entries.forEach((entry) => {
     if (cfg.kind === "image") {
       state.metadata.set(entry.id, { status: "ready", objectUrl: URL.createObjectURL(entry.file) });
-    } else if (cfg.offline || cfg.kind === "office") {
+    } else if (cfg.offline || cfg.kind === "office" || cfg.kind === "html") {
       state.metadata.set(entry.id, { status: "ready" }); // no PDF preview for Office files
     } else {
       loadDocument(entry);
@@ -474,7 +486,7 @@ function renderFiles() {
 
     const grip = el("span", "grip");
     grip.append(icon("grip"));
-    const preview = cfg.kind === "office"
+    const preview = cfg.kind === "office" || cfg.kind === "html"
       ? el("span", "thumb ext", (entry.file.name.split(".").pop() || "").slice(0, 4).toUpperCase())
       : meta?.status === "ready" ? thumbnail(entry.id, 1, 44) : el("span", "thumb");
     if (meta?.status === "error") preview.classList.add("failed");
@@ -485,7 +497,7 @@ function renderFiles() {
     name.append(entry.file.name);
     name.title = entry.file.name;
     const detail = el("small");
-    if (cfg.kind === "image" || cfg.kind === "office") detail.textContent = formatBytes(entry.file.size);
+    if (cfg.kind === "image" || cfg.kind === "office" || cfg.kind === "html") detail.textContent = formatBytes(entry.file.size);
     else if (meta?.status === "ready" && !meta.pages) detail.textContent = formatBytes(entry.file.size);
     else if (meta?.status === "ready") detail.textContent = t("files.pages", { pages: meta.pages, size: formatBytes(entry.file.size) });
     else if (meta?.status === "error") {
@@ -2592,7 +2604,9 @@ form.addEventListener("submit", async (event) => {
     const response = await api(config().endpoint, { method: "POST", body: data });
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
-      throw new Error(typeof body.detail === "string" ? body.detail : t("error.generic"));
+      const failure = new Error(typeof body.detail === "string" ? body.detail : t("error.generic"));
+      if (Array.isArray(body.candidates)) failure.candidates = body.candidates; // HTML -> PDF: a ZIP with several pages
+      throw failure;
     }
     clearPasswords();
     const filename = filenameFrom(response);
@@ -2610,6 +2624,7 @@ form.addEventListener("submit", async (event) => {
     }
   } catch (error) {
     showRawMessage(error.message);
+    toolExtensions[currentTool]?.failed?.(error);
   } finally {
     setBusy(false);
   }
@@ -2884,8 +2899,14 @@ document.addEventListener("click", (event) => {
 // running while another tool is open (the sidebar badge shows its progress).
 state.settings.batchRotate = "90";
 
+// The operation that reads the uploaded files: the first workflow step, or the picked operation.
+function batchInputOp() {
+  return workflowState.steps[0]?.operation ?? batchState.op;
+}
+
 function toolConfig(tool) {
-  if (tool === "batch" && batchState.op === "office") return { ...configs.batch, kind: "office" };
+  if (tool === "batch" && batchInputOp() === "office") return { ...configs.batch, kind: "office" };
+  if (tool === "batch" && batchInputOp() === "html") return { ...configs.batch, kind: "html" };
   return configs[tool];
 }
 
@@ -2909,7 +2930,8 @@ function batchRunning() {
 }
 
 function batchAccept() {
-  return toolConfig("batch").kind === "office" ? OFFICE_ACCEPT : "application/pdf,.pdf";
+  const kind = toolConfig("batch").kind;
+  return kind === "office" ? OFFICE_ACCEPT : kind === "html" ? HTML_ACCEPT : "application/pdf,.pdf";
 }
 
 function onBatchSelected() {
@@ -2927,6 +2949,7 @@ function onBatchOperation(changed = true) {
   if (batchState.op === "office") loadOfficeStatus();
   if (batchState.op === "scan") onScanSelected();
   if (batchState.op === "pdfa") toolExtensions.pdfa.select();
+  if (batchState.op === "html") toolExtensions.htmlpdf.select();
   if (batchState.op === "metadata") fillMetadataForm(); // no first file here: clears the fields
   hideMessage();
   renderAll();
@@ -2941,6 +2964,7 @@ function syncBatch(enabled) {
   renderBatch();
   if (currentTool !== "batch") return enabled;
   let ready = enabled && !batchRunning();
+  if (ready && workflowState.steps.length) return toolExtensions.workflow?.ready?.() ?? true;
   if (ready) {
     switch (batchState.op) {
       case "stamp": ready = stampReady(); break;
@@ -2949,6 +2973,7 @@ function syncBatch(enabled) {
       case "scan": ready = scanReady(); break;
       case "office": ready = Boolean(officeInfo?.available); break;
       case "pdfa": ready = Boolean(pdfa.info?.available); break;
+      case "html": ready = Boolean(htmlpdf.info?.available); break;
       case "ocr": ready = Boolean(ocrInfo?.available && state.ocrLanguages.size); break;
       case "metadata": ready = metaFields.some((field) => $(`#meta-${field}`).value.trim()); break;
       default: break;
@@ -3038,8 +3063,14 @@ function batchOptions() {
 
 async function startBatch() {
   let options;
+  let operation = batchState.op;
   try {
-    options = batchOptions();
+    if (workflowState.steps.length) {
+      operation = "pipeline";
+      options = toolExtensions.workflow.requestOptions();
+    } else {
+      options = batchOptions();
+    }
   } catch (error) {
     showRawMessage(error.message);
     return;
@@ -3049,7 +3080,7 @@ async function startBatch() {
   if (batchState.jobId) await forgetBatchJob();
   const data = new FormData();
   state.files.forEach((entry) => data.append("files", entry.file));
-  data.append("operation", batchState.op);
+  data.append("operation", operation);
   data.append("options", JSON.stringify(options));
   batchState.starting = true;
   batchState.status = null;

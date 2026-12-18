@@ -345,10 +345,37 @@ class Glyph:
     end: tuple[float, float]
     em: float
     hit: bool = False
+    # Filled in collect mode only (content editor): identity, font and text state of the glyph.
+    seq: int = -1
+    code: bytes = b""
+    cid: int = -1
+    font: FontInfo | None = None
+    fontref: pikepdf.Object | None = None
+    fill: tuple[float, float, float] | None = None
+    trm: Matrix = IDENTITY
+    size: float = 0.0
+    tc: float = 0.0
+    tw: float = 0.0
+    tz: float = 100.0
+    ts: float = 0.0
+    tr: int = 0
+
+
+@dataclass
+class Replacement:
+    """New text for the glyph with a given sequence number: ``pieces`` is a list of
+    ``("s", bytes)`` / ``("n", TJ number)``; ``advance`` is how far the pieces move the text
+    position (text space, before the CTM). The advance is cancelled again so that everything after
+    the replaced glyphs keeps its position."""
+
+    pieces: list
+    advance: float
 
 
 class TextState:
-    __slots__ = ("ctm", "font", "size", "tc", "tw", "tz", "tl", "ts", "tr", "font_set")
+    __slots__ = (
+        "ctm", "font", "size", "tc", "tw", "tz", "tl", "ts", "tr", "font_set", "fontref", "fill",
+    )
 
     def __init__(self, ctm: Matrix = IDENTITY) -> None:
         self.ctm = ctm
@@ -361,6 +388,8 @@ class TextState:
         self.tl = 0.0
         self.ts = 0.0
         self.tr = 0
+        self.fontref = None
+        self.fill = (0.0, 0.0, 0.0)
 
     def copy(self) -> TextState:
         clone = TextState(self.ctm)
@@ -379,6 +408,31 @@ class TextObject:
 
 def _number(value) -> float:
     return float(value)
+
+
+def _fill_color(operator: str, operands: list, current):
+    """The non-stroking colour after a colour operator (DeviceGray / RGB / CMYK numbers; a named
+    colour space or pattern leaves ``None``, meaning "unknown")."""
+    try:
+        values = [float(v) for v in operands if _is_number(v)]
+    except (TypeError, ValueError, pikepdf.PdfError):
+        return None
+    if operator == "g" and len(values) == 1:
+        return (values[0],) * 3
+    if operator == "rg" and len(values) == 3:
+        return (values[0], values[1], values[2])
+    if operator == "k" and len(values) == 4:
+        c, m, y, k = values
+        return ((1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k))
+    if operator in ("sc", "scn") and len(operands) == len(values):
+        if len(values) == 1:
+            return (values[0],) * 3
+        if len(values) == 3:
+            return (values[0], values[1], values[2])
+        if len(values) == 4:
+            c, m, y, k = values
+            return ((1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k))
+    return None
 
 
 def _is_number(value) -> bool:
@@ -418,8 +472,15 @@ class Walker:
         terms: tuple[str, ...] = (),
         collect: bool = False,
         rewrite: bool = True,
+        only: set[int] | None = None,
+        replacements: dict[int, Replacement] | None = None,
     ) -> None:
         self.pdf = pdf
+        # content editor: remove exactly the glyphs with these sequence numbers (no geometry) and
+        # put new text in at the first removed glyph of a replacement
+        self.only = only
+        self.replacements = replacements or {}
+        self._seq = 0
         self.fonts = fonts
         self.rects = rects
         self.redacting = rects is not None and rewrite
@@ -505,9 +566,12 @@ class Walker:
                 elif operator == "BT":
                     text = TextObject()
                 elif operator == "Tf" and len(operands) == 2:
-                    state.font = self.fonts.get(scope.font(str(operands[0])))
+                    state.fontref = scope.font(str(operands[0]))
+                    state.font = self.fonts.get(state.fontref)
                     state.font_set = True
                     state.size = _number(operands[1])
+                elif operator in ("g", "rg", "k", "sc", "scn"):
+                    state.fill = _fill_color(operator, operands, state.fill)
                 elif operator == "Tc" and operands:
                     state.tc = _number(operands[0])
                 elif operator == "Tw" and operands:
@@ -578,6 +642,7 @@ class Walker:
             return
         font = gstate.get("/Font")
         if font is not None and len(font) == 2:
+            state.fontref = font[0]
             state.font = self.fonts.get(font[0])
             state.font_set = True
             state.size = _number(font[1])
@@ -688,10 +753,18 @@ class Walker:
                 advance = (units * APPROX_WIDTH * size + units * state.tc) * scale
                 guess = units * APPROX_WIDTH * size * scale
                 quad, origin, end = self._quad(state, tm, guess, -0.25)
-                hit = bool(self.rects) and self._hit(quad)
+                seq = self._seq
+                self._seq += 1
+                if self.only is not None:
+                    hit = seq in self.only
+                else:
+                    hit = bool(self.rects) and self._hit(quad)
                 if self.collect:
                     self.glyphs.append(
-                        Glyph("�" * units, quad, origin, end, abs(size) or 1.0, hit)
+                        Glyph("�" * units, quad, origin, end, abs(size) or 1.0, hit, seq=seq,
+                              font=font, fontref=state.fontref, fill=state.fill,
+                              trm=mul(tm, state.ctm), size=size, tc=state.tc, tw=state.tw,
+                              tz=state.tz, ts=state.ts, tr=state.tr)
                     )
                 if hit and self.redacting:
                     removed_any = True
@@ -713,16 +786,38 @@ class Walker:
                 if abs(box_width) < minimum:
                     box_width = math.copysign(minimum, em_scale or 1.0)
                 quad, origin, end = self._quad(state, tm, box_width, font.descent)
-                hit = bool(self.rects) and self._hit(quad)
+                seq = self._seq
+                self._seq += 1
+                if self.only is not None:
+                    hit = seq in self.only
+                else:
+                    hit = bool(self.rects) and self._hit(quad)
                 if self.collect or hit:
                     glyph_text = font.text(cid)
                     if self.collect:
                         self.glyphs.append(
-                            Glyph(glyph_text, quad, origin, end, abs(size) or 1.0, hit)
+                            Glyph(glyph_text, quad, origin, end, abs(size) or 1.0, hit, seq=seq,
+                                  code=code, cid=cid, font=font, fontref=state.fontref,
+                                  fill=state.fill, trm=mul(tm, state.ctm), size=size,
+                                  tc=state.tc, tw=state.tw, tz=state.tz, ts=state.ts,
+                                  tr=state.tr)
                         )
                 if hit and self.redacting:
                     removed_any = True
                     removed_here.append(glyph_text)
+                    replacement = self.replacements.get(seq)
+                    if replacement is not None:
+                        flush()
+                        for kind, piece in replacement.pieces:
+                            if kind == "s":
+                                if parts and parts[-1][0] == "s":
+                                    parts[-1][1].extend(piece)
+                                else:
+                                    parts.append(("s", bytearray(piece)))
+                            else:
+                                parts.append(("n", piece))
+                        if em_scale:
+                            pending += replacement.advance / em_scale * 1000.0
                     if em_scale:
                         pending += -advance / em_scale * 1000.0
                 else:
