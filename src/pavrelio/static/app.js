@@ -92,6 +92,7 @@ let draggedPageIndex = null;
 let busy = false;
 let lastSaved = null;
 let lastResult = null;
+let nextStepFile = null; // a small PDF result, kept for "continue with the result"
 let ocrInfo = null;
 let officeInfo = null; // { available, version, path, source, configured_path? } from the server
 let messageKey = null;
@@ -236,41 +237,327 @@ function applyToolText() {
   const queueKey = cfg.queue === "single" ? "single" : cfg.queue;
   const dropKey = cfg.drop || tool;
   $("#step-label").textContent = t(cfg.group);
-  $("#panel-title").textContent = t(`${tool}.title`);
+  $("#panel-title").textContent = t(`tool.${tool}`);
   $("#panel-description").textContent = t(`${tool}.description`);
   $("#queue-title").textContent = t(`${queueKey}.queue`);
   $("#queue-help").textContent = t(`${queueKey}.queueHelp`);
   $("#drop-title").textContent = t(`${dropKey}.drop`);
   if (!busy) buttonLabel.textContent = t(`${tool}.button`);
-  document.title = `${t(`tool.${tool}`)} · Pavrelio`;
+  updateCrumbs();
+  renderNav();
 }
 
-toolButtons.forEach((button, index) => {
+/* ───────────── Views: home, recent operations, a tool ───────────── */
+let view = "tool";
+const VIEWS = { home: "#home", recent: "#recent" };
+
+function setView(name) {
+  if (busy && name !== "tool") return;
+  view = name;
+  Object.entries(VIEWS).forEach(([key, selector]) => { $(selector).hidden = key !== name; });
+  form.hidden = name !== "tool";
+  if (name === "home") renderHome();
+  if (name === "recent") renderRecent();
+  renderNav();
+  updateCrumbs();
+}
+
+const showHome = () => setView("home");
+const showRecent = () => setView("recent");
+
+/* ───────────── Title bar: location, search ───────────── */
+function updateCrumbs() {
+  const tool = view === "tool";
+  $("#crumb-group").textContent = tool ? t(config().group) : "";
+  $("#crumb-tool").textContent = tool ? t(`tool.${currentTool}`) : t(view === "home" ? "home.title" : "home.recent");
+  $(".crumb-sep").style.display = tool ? "" : "none";
+  document.title = tool ? `${t(`tool.${currentTool}`)} · Pavrelio` : "Pavrelio";
+}
+
+const searchDialog = $("#search-dialog");
+const searchInput = $("#search-input");
+const searchResults = $("#search-results");
+let searchIndex = 0;
+
+function normalizeSearch(text) {
+  return text.toLocaleLowerCase(document.documentElement.lang || undefined).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
+}
+
+function currentTheme() {
+  return document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+}
+
+// Commands next to the tools in the search: everything the sidebar and its footer offer.
+function searchCommands() {
+  return [
+    { id: "home", icon: "home", label: t("home.title"), run: showHome },
+    { id: "recent", icon: "clock", label: t("home.recent"), run: showRecent },
+    { id: "settings", icon: "sliders", label: t("command.settings"), run: () => openSettings() },
+    { id: "about", icon: "info", label: t("command.about"), run: () => openAbout() },
+    {
+      id: "theme", icon: "cat-convert", label: t("command.theme"), run: () => {
+        const next = currentTheme() === "dark" ? "light" : "dark";
+        try { localStorage.setItem("pav-theme", next); } catch { /* storage unavailable */ }
+        applyTheme(next);
+      },
+    },
+    { id: "rail", icon: "rail", label: t("command.rail"), run: () => setRail(!document.documentElement.classList.contains("rail")) },
+  ];
+}
+
+function searchMatches() {
+  const query = normalizeSearch(searchInput.value.trim());
+  const tools = toolButtons
+    .filter((button) => !button.hidden)
+    .map((button) => ({
+      id: button.dataset.tool,
+      icon: toolIconName(button.dataset.tool),
+      label: button.querySelector("span").textContent,
+      group: t(toolConfig(button.dataset.tool).group),
+      run: () => { selectTool(button.dataset.tool); button.focus(); },
+    }));
+  const commands = searchCommands().map((command) => ({ ...command, group: t("command.group") }));
+  return [...tools, ...commands].filter(({ label, group }) => !query || normalizeSearch(`${label} ${group}`).includes(query));
+}
+
+function renderSearch() {
+  const matches = searchMatches();
+  searchIndex = Math.min(searchIndex, Math.max(0, matches.length - 1));
+  searchResults.replaceChildren();
+  if (!matches.length) {
+    searchResults.append(el("li", "search-empty", t("search.empty")));
+    searchInput.removeAttribute("aria-activedescendant");
+    return;
+  }
+  matches.forEach((match, index) => {
+    const item = el("li", "search-item");
+    item.id = `search-${match.id}`;
+    item.setAttribute("role", "option");
+    item.setAttribute("aria-selected", String(index === searchIndex));
+    item.append(icon(match.icon), el("span", "search-label", match.label), el("small", "search-group", match.group));
+    item.addEventListener("mousedown", (event) => event.preventDefault());
+    item.addEventListener("click", () => chooseSearch(match));
+    searchResults.append(item);
+  });
+  searchInput.setAttribute("aria-activedescendant", `search-${matches[searchIndex].id}`);
+  searchResults.children[searchIndex]?.scrollIntoView({ block: "nearest" });
+}
+
+function openSearch() {
+  if (busy || searchDialog.open) return;
+  searchInput.value = "";
+  searchIndex = 0;
+  renderSearch();
+  searchDialog.showModal();
+  searchInput.focus();
+}
+
+function chooseSearch(match) {
+  searchDialog.close();
+  match.run();
+}
+
+$("#search-open").addEventListener("click", openSearch);
+searchInput.addEventListener("input", () => { searchIndex = 0; renderSearch(); });
+searchInput.addEventListener("keydown", (event) => {
+  const matches = searchMatches();
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    if (!matches.length) return;
+    searchIndex = (searchIndex + (event.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length;
+    renderSearch();
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    if (matches[searchIndex]) chooseSearch(matches[searchIndex]);
+  }
+});
+searchDialog.addEventListener("click", (event) => { if (event.target === searchDialog) searchDialog.close(); });
+
+/* ───────────── Sidebar: categories ───────────── */
+// The sidebar lists the open category's tools (the first few, the rest behind "N more tools")
+// and the other categories with their tool counts. Collapsed, it is a rail of category icons.
+const GROUPS = ["nav.edit", "nav.convert", "nav.security", "nav.automation"];
+const GROUP_ICONS = { "nav.edit": "cat-edit", "nav.convert": "cat-convert", "nav.security": "cat-security", "nav.automation": "cat-automation" };
+const NAV_VISIBLE = 5;
+const lastToolOf = {};
+let navExpanded = false;
+
+function toolIconName(tool) {
+  return $(`#tool-${tool} use`).getAttribute("href").slice(3);
+}
+
+function toolIcon(tool) {
+  return icon(toolIconName(tool));
+}
+
+function groupTools(group) {
+  return toolButtons.filter((button) => !button.hidden && toolConfig(button.dataset.tool).group === group);
+}
+
+function openGroup(group) {
+  const tools = groupTools(group).map((button) => button.dataset.tool);
+  const tool = tools.includes(lastToolOf[group]) ? lastToolOf[group] : tools[0];
+  if (tool) selectTool(tool);
+}
+
+function renderNav() {
+  const group = view === "tool" ? config().group : null;
+  const inGroup = group ? groupTools(group) : [];
+  const shown = new Set(inGroup.filter((button, index) => navExpanded || index < NAV_VISIBLE || button.dataset.tool === currentTool));
+  toolButtons.forEach((button) => {
+    button.classList.toggle("nav-off", !shown.has(button));
+    const active = view === "tool" && button.dataset.tool === currentTool;
+    button.classList.toggle("active", active);
+  });
+  $("#nav-current-label").textContent = group ? t(group) : t("nav.all");
+  const more = $("#nav-more");
+  const rest = inGroup.length - shown.size;
+  more.hidden = !group || inGroup.length <= NAV_VISIBLE;
+  more.setAttribute("aria-expanded", String(navExpanded));
+  $("#nav-more-label").textContent = navExpanded ? t("nav.less") : t("nav.more", { n: rest });
+  $("#nav-other-label").hidden = !group;
+  $("#nav-other-label").textContent = t("nav.others");
+  $("#nav-cats").replaceChildren(...GROUPS.filter((name) => groupTools(name).length).map((name) => {
+    const button = el("button", "nav-link nav-cat");
+    button.type = "button";
+    button.classList.toggle("is-current", name === group);
+    button.title = t(name);
+    button.setAttribute("aria-label", t(name));
+    button.append(icon(GROUP_ICONS[name]), el("span", "nav-cat-name", t(name)), el("span", "nav-count", String(groupTools(name).length)));
+    if (name === "nav.automation") button.append(batchBadge); // a job running in the background shows here
+    button.addEventListener("click", () => openGroup(name));
+    return button;
+  }));
+  $("#home-button").classList.toggle("active", view === "home");
+  $("#recent-button").classList.toggle("active", view === "recent");
+}
+
+$("#nav-more").addEventListener("click", () => { navExpanded = !navExpanded; renderNav(); });
+$("#home-button").addEventListener("click", showHome);
+$("#recent-button").addEventListener("click", showRecent);
+
+const railToggle = $("#rail-toggle");
+function setRail(collapsed) {
+  document.documentElement.classList.toggle("rail", collapsed);
+  railToggle.setAttribute("aria-pressed", String(collapsed));
+  const key = collapsed ? "nav.expand" : "nav.collapse";
+  railToggle.title = t(key);
+  railToggle.setAttribute("aria-label", t(key));
+  try { localStorage.setItem("pavrelio.rail", collapsed ? "1" : "0"); } catch { /* private mode */ }
+}
+railToggle.addEventListener("click", () => setRail(!document.documentElement.classList.contains("rail")));
+
+/* ───────────── Home & recent operations ───────────── */
+const HOME_TOOLS = ["merge", "compress", "word", "ocr", "split", "organize", "sign", "protect"];
+const RECENT_KEY = "pavrelio.recent";
+const RECENT_MAX = 30;
+
+function readRecent() {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]").filter((item) => configs[item.tool]); } catch { return []; }
+}
+
+function rememberRecent(tool, filename) {
+  const items = [{ tool, filename, time: Date.now() }, ...readRecent()].slice(0, RECENT_MAX);
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(items)); } catch { /* private mode */ }
+}
+
+function timeAgo(time) {
+  const minutes = Math.floor((Date.now() - time) / 60000);
+  if (minutes < 1) return t("home.justNow");
+  if (minutes < 60) return t("home.minutes", { n: minutes });
+  if (minutes < 60 * 24) return t("home.hours", { n: Math.floor(minutes / 60) });
+  return t("home.days", { n: Math.floor(minutes / (60 * 24)) });
+}
+
+function recentCard(item) {
+  const row = el("button", "home-recent-item");
+  row.type = "button";
+  row.title = item.filename;
+  row.append(icon("doc"));
+  const copy = el("span", "home-tile-copy");
+  copy.append(el("strong", "", item.filename), el("small", "", `${t(`tool.${item.tool}`)} · ${timeAgo(item.time)}`));
+  row.append(copy);
+  row.addEventListener("click", () => selectTool(item.tool));
+  return row;
+}
+
+function renderHome() {
+  const tiles = HOME_TOOLS.filter((tool) => configs[tool] && !$(`#tool-${tool}`)?.hidden).map((tool) => {
+    const tile = el("button", "home-tile");
+    tile.type = "button";
+    const badge = el("span", "tile-icon");
+    badge.append(toolIcon(tool));
+    const copy = el("span", "home-tile-copy");
+    copy.append(el("strong", "", t(`tool.${tool}`)), el("small", "", t(`home.desc.${tool}`)));
+    tile.append(badge, copy);
+    tile.addEventListener("click", () => selectTool(tool));
+    return tile;
+  });
+  $("#home-tools").replaceChildren(...tiles);
+  const recent = readRecent().slice(0, 3);
+  $("#home-recent-section").hidden = !recent.length;
+  $("#home-recent").replaceChildren(...recent.map(recentCard));
+}
+
+function renderRecent() {
+  const items = readRecent();
+  $("#recent-empty").hidden = items.length > 0;
+  $("#recent-clear").hidden = !items.length;
+  $("#recent-list").replaceChildren(...items.map(recentCard));
+}
+
+$("#recent-clear").addEventListener("click", () => {
+  try { localStorage.removeItem(RECENT_KEY); } catch { /* private mode */ }
+  renderRecent();
+});
+$("#home-all").addEventListener("click", openSearch);
+$("#home-input").addEventListener("change", () => {
+  const files = [...$("#home-input").files];
+  $("#home-input").value = "";
+  openWithFiles(files);
+});
+
+// Files that arrive with no tool chosen yet: one PDF opens page editing, several are merged.
+function openWithFiles(files) {
+  if (!files.length) return;
+  if (files.every(isImageFile)) selectTool("fromimages");
+  else if (files.every(isOfficeFile)) selectTool("office");
+  else selectTool(files.filter(isPdfFile).length > 1 ? "merge" : "organize");
+  addFiles(files);
+}
+
+// Arrow keys move through the tools the sidebar shows.
+toolButtons.forEach((button) => {
   button.addEventListener("click", () => selectTool(button.dataset.tool));
   button.addEventListener("keydown", (event) => {
+    const visible = toolButtons.filter((item) => !item.hidden && !item.classList.contains("nav-off"));
+    const index = visible.indexOf(button);
     let target = null;
-    if (event.key === "ArrowDown" || event.key === "ArrowRight") target = (index + 1) % toolButtons.length;
-    if (event.key === "ArrowUp" || event.key === "ArrowLeft") target = (index - 1 + toolButtons.length) % toolButtons.length;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") target = (index + 1) % visible.length;
+    if (event.key === "ArrowUp" || event.key === "ArrowLeft") target = (index - 1 + visible.length) % visible.length;
     if (event.key === "Home") target = 0;
-    if (event.key === "End") target = toolButtons.length - 1;
+    if (event.key === "End") target = visible.length - 1;
     if (target === null) return;
     event.preventDefault();
-    toolButtons[target].focus();
-    selectTool(toolButtons[target].dataset.tool);
+    visible[target].focus();
+    selectTool(visible[target].dataset.tool);
   });
 });
 
 function selectTool(tool) {
   if (busy || !configs[tool]) return;
   const previous = currentTool;
+  const reopened = view !== "tool";
   const cfg = toolConfig(tool);
   currentTool = tool;
+  lastToolOf[cfg.group] = tool;
+  if (toolConfig(previous).group !== cfg.group) navExpanded = false;
   toolButtons.forEach((button) => {
     const active = button.dataset.tool === tool;
-    button.classList.toggle("active", active);
     button.setAttribute("aria-selected", String(active));
     button.tabIndex = active ? 0 : -1;
   });
+  if (reopened) setView("tool");
   form.setAttribute("aria-labelledby", `tool-${tool}`);
   fileInput.multiple = cfg.multiple;
   fileInput.accept = cfg.kind === "image" ? "image/*" : cfg.kind === "office" ? OFFICE_ACCEPT : cfg.kind === "html" ? HTML_ACCEPT : "application/pdf,.pdf";
@@ -338,6 +625,10 @@ window.addEventListener("drop", (event) => {
   dropOverlay.hidden = true;
   if (busy) return;
   const files = [...event.dataTransfer.files];
+  if (view !== "tool") {
+    openWithFiles(files);
+    return;
+  }
   // Dropping images, PDFs or Office documents on a tool for another kind switches to the matching tool.
   const kind = config().kind;
   if (currentTool === "batch") { /* dropped files stay in the batch tool */ } else if (files.length && kind !== "image" && files.every(isImageFile)) selectTool("fromimages");
@@ -457,6 +748,209 @@ function reorderFile(sourceId, targetId) {
   renderAll();
 }
 
+/* ───────────── Settings column & stage ───────────── */
+// The tool screen has two parts: the settings column (what the tool is, the chosen file, the
+// options, the result and the run button) and the stage (drop area, file queue, the tool's own
+// visual editor, or a page preview with before/after once there is a result).
+const stage = $("#content");
+const viewer = {
+  page: 1,
+  zoom: 1,
+  showAfter: true,
+  result: null, // { docId, pages } of the last PDF result, registered for previews
+  resultFor: null, // the file key the result was made from
+};
+const ZOOM_STEPS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2];
+
+function hasStageEditor() {
+  return [...stage.querySelectorAll("section[data-tools]")].some((section) => !section.hidden);
+}
+
+function translated(key, fallback) {
+  const text = t(key);
+  return text === key ? t(fallback) : text;
+}
+
+function renderToolCard() {
+  const cfg = config();
+  $("#tool-card-icon").replaceChildren(toolIcon(currentTool));
+  const steps = [
+    t(cfg.multiple ? "steps.pickMany" : "steps.pickOne"),
+    translated(`${currentTool}.step`, "steps.options"),
+    t("steps.save"),
+  ];
+  const done = state.files.length ? 1 : 0;
+  $("#tool-steps").replaceChildren(...steps.map((text, index) => {
+    const item = el("li", index === done ? "current" : index < done ? "done" : "");
+    item.append(el("span", "step-number", String(index + 1)), el("span", "", text));
+    return item;
+  }));
+}
+
+function singleFile() {
+  return config().queue === "single" && state.files.length === 1 ? state.files[0] : null;
+}
+
+function previewDocument() {
+  const entry = singleFile();
+  const meta = entry && state.metadata.get(entry.id);
+  return meta?.status === "ready" && meta.docId && meta.pages ? meta : null;
+}
+
+function renderStage() {
+  const entry = singleFile();
+  const editor = hasStageEditor();
+  const source = previewDocument();
+  const showViewer = Boolean(source) && !editor && currentTool !== "batch";
+
+  // Settings column: the steps until a file is chosen, then the file itself.
+  renderToolCard();
+  $("#tool-steps").hidden = state.files.length > 0;
+  const card = $("#file-card");
+  card.hidden = !entry;
+  if (entry) {
+    const meta = state.metadata.get(entry.id);
+    $("#file-card-name").textContent = entry.file.name;
+    $("#file-card-name").title = entry.file.name;
+    const detail = $("#file-card-meta");
+    detail.classList.toggle("error", meta?.status === "error");
+    $("#file-card-pages").textContent = meta?.pages ? `${t("file.pages", { n: meta.pages })} · ` : "";
+    if (meta?.status === "error") detail.textContent = meta.error;
+    else if (meta?.status === "ready") detail.textContent = formatBytes(entry.file.size);
+    else detail.textContent = t("files.reading", { size: formatBytes(entry.file.size) });
+  }
+
+  // Stage: one file is shown in the settings column, so the queue is only for several.
+  if (entry) queueSection.hidden = true;
+  stage.classList.toggle("empty", state.files.length === 0);
+  stage.classList.toggle("viewing", showViewer);
+  // The queue has its own "add files" button; one file is changed from the settings column.
+  $("#dropzone").hidden = (Boolean(entry) && (showViewer || editor)) || !queueSection.hidden;
+  $("#viewer").hidden = !showViewer;
+  if (showViewer) renderViewer(source);
+  updateActionStatus();
+}
+
+function viewedDocument(source) {
+  const after = viewer.result && viewer.showAfter && viewer.resultFor === fileKey(singleFile().file);
+  return after ? viewer.result : source;
+}
+
+function renderViewer(source) {
+  const comparable = Boolean(viewer.result) && viewer.resultFor === fileKey(singleFile().file);
+  $("#viewer-compare").hidden = !comparable;
+  $("#viewer-before").setAttribute("aria-pressed", String(comparable && !viewer.showAfter));
+  $("#viewer-after").setAttribute("aria-pressed", String(comparable && viewer.showAfter));
+  const doc = viewedDocument(source);
+  viewer.page = Math.min(Math.max(1, viewer.page), doc.pages);
+  $("#viewer-name").textContent = comparable ? "" : singleFile().file.name;
+  $("#viewer-zoom").textContent = `%${Math.round(viewer.zoom * 100)}`;
+  $("#viewer-zoom-out").disabled = viewer.zoom <= ZOOM_STEPS[0];
+  $("#viewer-zoom-in").disabled = viewer.zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1];
+
+  const page = $("#viewer-page");
+  const key = `${doc.docId}:${viewer.page}`;
+  if (page.dataset.key !== key) {
+    page.dataset.key = key;
+    const image = new Image();
+    image.alt = t("stage.page", { n: viewer.page });
+    image.decoding = "async";
+    image.draggable = false;
+    image.src = `/api/documents/${encodeURIComponent(doc.docId)}/pages/${viewer.page}/thumbnail?width=640`;
+    const sheet = el("div", "viewer-sheet");
+    sheet.append(image);
+    page.replaceChildren(sheet);
+  }
+  page.style.setProperty("--zoom", viewer.zoom);
+
+  const strip = $("#viewer-thumbs");
+  const stripKey = `${doc.docId}:${doc.pages}`;
+  if (strip.dataset.key !== stripKey) {
+    strip.dataset.key = stripKey;
+    const count = Math.min(doc.pages, 60); // the strip is for orientation; long files scroll the page instead
+    strip.replaceChildren(...Array.from({ length: count }, (_, index) => {
+      const button = el("button", "viewer-thumb");
+      button.type = "button";
+      button.dataset.page = index + 1;
+      button.setAttribute("aria-label", t("stage.page", { n: index + 1 }));
+      const image = new Image();
+      image.alt = "";
+      image.loading = "lazy";
+      image.decoding = "async";
+      image.src = `/api/documents/${encodeURIComponent(doc.docId)}/pages/${index + 1}/thumbnail?width=208`;
+      button.append(image);
+      button.addEventListener("click", () => { viewer.page = index + 1; renderStage(); });
+      return button;
+    }));
+  }
+  strip.querySelectorAll(".viewer-thumb").forEach((button) => {
+    const current = Number(button.dataset.page) === viewer.page;
+    button.classList.toggle("current", current);
+    if (current) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  $("#viewer-count").textContent = `${viewer.page} / ${doc.pages}`;
+}
+
+function zoomViewer(direction) {
+  const index = ZOOM_STEPS.findIndex((step) => step >= viewer.zoom - 0.001);
+  viewer.zoom = ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, index + direction))];
+  renderStage();
+}
+
+$("#viewer-zoom-in").addEventListener("click", () => zoomViewer(1));
+$("#viewer-zoom-out").addEventListener("click", () => zoomViewer(-1));
+$("#viewer-before").addEventListener("click", () => { viewer.showAfter = false; renderStage(); });
+$("#viewer-after").addEventListener("click", () => { viewer.showAfter = true; renderStage(); });
+$("#file-card-change").addEventListener("click", () => { if (!busy) fileInput.click(); });
+$("#file-card-remove").addEventListener("click", () => { const entry = singleFile(); if (entry && !busy) removeFile(entry.id); });
+$("#viewer").addEventListener("keydown", (event) => {
+  const doc = previewDocument() && viewedDocument(previewDocument());
+  if (!doc) return;
+  if (event.key === "ArrowRight" || event.key === "PageDown") viewer.page = Math.min(doc.pages, viewer.page + 1);
+  else if (event.key === "ArrowLeft" || event.key === "PageUp") viewer.page = Math.max(1, viewer.page - 1);
+  else return;
+  event.preventDefault();
+  renderStage();
+});
+
+// A PDF result is registered like an input file, so its pages can be shown next to the original.
+async function previewResult(file) {
+  const entry = singleFile();
+  dropResultPreview();
+  if (!entry || !previewDocument() || hasStageEditor()) return;
+  const data = new FormData();
+  data.append("file", file);
+  viewer.pending = true;
+  try {
+    const response = await api("/api/documents", { method: "POST", body: data });
+    if (!response.ok) return;
+    const body = await response.json();
+    if (singleFile() !== entry) {
+      api(`/api/documents/${body.id}`, { method: "DELETE" }).catch(() => {});
+      return;
+    }
+    viewer.result = { docId: body.id, pages: body.pages };
+    viewer.resultFor = fileKey(entry.file);
+    viewer.showAfter = true;
+    renderStage();
+  } catch { /* the preview is optional */ } finally {
+    viewer.pending = false;
+  }
+}
+
+function dropResultPreview() {
+  if (viewer.result) api(`/api/documents/${viewer.result.docId}`, { method: "DELETE" }).catch(() => {});
+  viewer.result = null;
+  viewer.resultFor = null;
+}
+
+function updateActionStatus() {
+  const status = $("#action-status");
+  if (!state.files.length) status.textContent = t("status.pickFirst");
+  else status.textContent = selectionSummary.textContent;
+}
+
 /* ───────────── Rendering ───────────── */
 function renderAll() {
   form.classList.toggle("has-files", state.files.length > 0);
@@ -470,6 +964,7 @@ function renderAll() {
   renderScan();
   renderRedact();
   Object.values(toolExtensions).forEach((extension) => extension.render?.());
+  renderStage();
   updateSubmitState();
 }
 
@@ -2600,6 +3095,8 @@ form.addEventListener("submit", async (event) => {
   hideMessage();
   hideResult();
   setBusy(true);
+  const started = performance.now();
+  const inputSize = state.files.length === 1 ? state.files[0].file.size : 0;
   try {
     const response = await api(config().endpoint, { method: "POST", body: data });
     if (!response.ok) {
@@ -2612,15 +3109,25 @@ form.addEventListener("submit", async (event) => {
     const filename = filenameFrom(response);
     const resultId = response.headers.get("x-result-id");
     const detail = resultDetail(response);
+    const size = Number(response.headers.get("content-length")) || Infinity;
+    const keep = /\.pdf$/i.test(filename) && size <= NEXT_STEP_LIMIT; // small PDF results can feed the next tool
+    rememberRecent(currentTool, filename);
+    const seconds = (performance.now() - started) / 1000;
+    // One PDF in, one PDF out: the result card compares the sizes.
+    const sizesFor = (after) => (inputSize && Number.isFinite(after) && /\.pdf$/i.test(filename) && config().queue === "single" ? { before: inputSize, after } : null);
+    const sizes = sizesFor(size);
     if (desktopApi() && resultId) {
       // The desktop shell keeps its own copy: drop the body instead of loading it (GBs).
-      if (response.body) await response.body.cancel();
+      if (keep) nextStepFile = new File([await response.blob()], filename, { type: "application/pdf" });
+      else if (response.body) await response.body.cancel();
       else await response.arrayBuffer();
-      showResult({ filename, detail, resultId });
+      showResult({ filename, detail, resultId, sizes, seconds });
       await saveDesktopResult(resultId, filename, detail);
     } else {
-      downloadBlob(await response.blob(), filename);
-      showResult({ filename, detail: [detail, t("result.downloading")].filter(Boolean).join(" · ") });
+      const blob = await response.blob();
+      if (keep) nextStepFile = new File([blob], filename, { type: "application/pdf" });
+      downloadBlob(blob, filename);
+      showResult({ filename, detail: [detail, t("result.downloading")].filter(Boolean).join(" · "), sizes: sizesFor(blob.size), seconds });
     }
   } catch (error) {
     showRawMessage(error.message);
@@ -2647,28 +3154,45 @@ async function saveDesktopResult(resultId, filename, detail) {
   const outcome = await desktop.save_result(resultId);
   if (outcome?.saved) {
     lastSaved = outcome.path;
-    showResult({ filename: outcome.name, detail: [detail, outcome.path].filter(Boolean).join(" · "), saved: true });
+    showResult({ ...lastResult, filename: outcome.name, detail: [detail, outcome.path].filter(Boolean).join(" · "), saved: true, resultId: null });
   } else if (outcome?.error) {
     showRawMessage(outcome.error);
-    showResult({ filename, detail: t("result.notSaved"), resultId });
+    showResult({ ...lastResult, filename, detail: t("result.notSaved"), resultId });
   } else {
-    showResult({ filename, detail: t("result.cancelled"), resultId });
+    showResult({ ...lastResult, filename, detail: t("result.cancelled"), resultId });
   }
 }
 
 /* ───────────── Result & messages ───────────── */
 function showResult(result) {
   lastResult = result;
-  const { filename, detail = "", resultId = null, saved = false } = result;
-  $("#result-title").textContent = t(saved ? "result.saved" : "result.ready", { name: filename });
-  $("#result-detail").textContent = detail;
-  $("#result-detail").title = detail;
+  const { filename, detail = "", resultId = null, saved = false, sizes = null, seconds = null } = result;
+  const smaller = sizes && sizes.after < sizes.before ? Math.round((1 - sizes.after / sizes.before) * 100) : 0;
+  $("#result-title").textContent = smaller
+    ? t("result.smaller", { pct: smaller })
+    : t(saved ? "result.saved" : "result.ready", { name: filename });
+  // With the size bars the details are a tooltip; the line keeps the file name.
+  $("#result-detail").textContent = smaller ? filename : detail;
+  $("#result-detail").title = smaller ? [filename, detail].filter(Boolean).join(" · ") : detail;
+  $("#result-time").textContent = seconds === null
+    ? ""
+    : t("result.seconds", { n: Math.max(0.1, seconds).toLocaleString(document.documentElement.lang || undefined, { maximumFractionDigits: 1 }) });
+  $("#result-sizes").hidden = !sizes;
+  if (sizes) {
+    const largest = Math.max(sizes.before, sizes.after) || 1;
+    $("#size-before").textContent = formatBytes(sizes.before);
+    $("#size-after").textContent = formatBytes(sizes.after);
+    $("#size-before-bar").style.width = `${Math.max(2, (sizes.before / largest) * 100)}%`;
+    $("#size-after-bar").style.width = `${Math.max(2, (sizes.after / largest) * 100)}%`;
+  }
   const save = $("#result-save");
   save.hidden = !resultId;
   save.onclick = resultId ? () => saveDesktopResult(resultId, filename, "") : null;
   $("#result-reveal").hidden = !saved;
   $("#result-open").hidden = !saved;
+  renderNextSteps();
   resultBox.hidden = false;
+  if (nextStepFile && !viewer.result && !viewer.pending) previewResult(nextStepFile);
   resultBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
@@ -2678,6 +3202,42 @@ $("#result-open").addEventListener("click", () => lastSaved && desktopApi()?.ope
 function hideResult() {
   resultBox.hidden = true;
   lastResult = null;
+  nextStepFile = null;
+  dropResultPreview();
+}
+
+// "Continue with the result": the output PDF goes straight into the next tool.
+const NEXT_STEP_LIMIT = 200 * 1024 * 1024;
+const NEXT_STEPS = {
+  merge: ["compress", "organize", "protect"],
+  split: ["compress", "merge", "protect"],
+  organize: ["compress", "stamp", "protect"],
+  compress: ["protect", "sign", "split"],
+  ocr: ["compress", "redact", "word"],
+  scan: ["ocr", "compress", "protect"],
+  fromimages: ["ocr", "compress", "merge"],
+  office: ["compress", "protect", "sign"],
+  htmlpdf: ["compress", "protect", "merge"],
+};
+const DEFAULT_NEXT_STEPS = ["compress", "protect", "sign"];
+
+function renderNextSteps() {
+  const steps = (NEXT_STEPS[currentTool] || DEFAULT_NEXT_STEPS)
+    .filter((tool) => tool !== currentTool && configs[tool] && !$(`#tool-${tool}`)?.hidden);
+  $("#result-next").hidden = !nextStepFile || !steps.length;
+  $("#result-next-list").replaceChildren(...steps.map((tool) => {
+    const chip = el("button", "next-chip");
+    chip.type = "button";
+    chip.append(toolIcon(tool), el("span", "", t(`tool.${tool}`)));
+    chip.addEventListener("click", () => {
+      const file = nextStepFile;
+      if (!file || busy) return;
+      selectTool(tool);
+      clearFiles(false);
+      addFiles([file]);
+    });
+    return chip;
+  }));
 }
 
 // Messages from i18n keys are re-translated when the language changes.
@@ -2731,6 +3291,11 @@ function applyLanguage() {
   if (updateInfo?.update_available) $("#update-text").textContent = t("updates.available", { version: updateInfo.latest });
   if (messageKey) showMessage(messageKey.key, messageKey.params);
   if (lastResult) showResult(lastResult);
+  setRail(document.documentElement.classList.contains("rail"));
+  labelMaximizeButton();
+  if (view === "home") renderHome();
+  if (view === "recent") renderRecent();
+  if (searchDialog.open) renderSearch();
   if (aboutDialog.open) {
     $("#about-version").textContent = appVersion ? t("about.version", { version: appVersion }) : "";
     renderLicenses();
@@ -2887,6 +3452,62 @@ document.addEventListener("click", (event) => {
   event.preventDefault();
   desktop.open_external(link.href);
 });
+
+/* ───────────── Window frame ───────────── */
+// On Windows the desktop window has no system frame: this title bar moves it and its buttons
+// minimize, maximize and close it. Moving and edge resizing run the system's own loop, so
+// Snap and Win+arrow keys keep working (see winframe.py).
+// The language can change while the window is maximized: the label follows the state, not the HTML.
+function labelMaximizeButton() {
+  const key = document.documentElement.classList.contains("window-maximized") ? "window.restore" : "window.maximize";
+  const button = $("#window-maximize");
+  button.title = t(key);
+  button.setAttribute("aria-label", t(key));
+}
+
+async function setupWindowFrame() {
+  const desktop = desktopApi();
+  if (!desktop?.window_frame) return;
+  const frame = await desktop.window_frame();
+  if (!frame.custom) return;
+  const root = document.documentElement;
+  const maximizeButton = $("#window-maximize");
+  const showState = (maximized) => {
+    root.classList.toggle("window-maximized", maximized);
+    labelMaximizeButton();
+  };
+  root.classList.add("custom-frame");
+  $("#titlebar-controls").hidden = false;
+  $("#window-edges").hidden = false;
+  showState(frame.maximized);
+
+  $("#window-minimize").addEventListener("click", () => desktop.window_minimize());
+  maximizeButton.addEventListener("click", async () => showState(await desktop.window_toggle_maximize()));
+  $("#window-close").addEventListener("click", () => desktop.window_close());
+  $("#titlebar").addEventListener("mousedown", (event) => {
+    if (event.button !== 0 || event.target.closest("button")) return;
+    event.preventDefault();
+    if (event.detail === 2) {
+      desktop.window_toggle_maximize().then(showState);
+      return;
+    }
+    desktop.window_move();
+  });
+  $("#window-edges").addEventListener("mousedown", (event) => {
+    const edge = event.target.dataset.edge;
+    if (event.button !== 0 || !edge) return;
+    event.preventDefault();
+    desktop.window_resize(edge);
+  });
+  // Snap, Win+arrow keys and the taskbar change the state without our buttons.
+  let pending = 0;
+  window.addEventListener("resize", () => {
+    clearTimeout(pending);
+    pending = setTimeout(async () => showState((await desktop.window_frame()).maximized), 120);
+  });
+}
+if (window.pywebview?.api) setupWindowFrame();
+else window.addEventListener("pywebviewready", setupWindowFrame, { once: true });
 
 /* ───────────── Batch processing ───────────── */
 // One operation applied to many files in a background job on the server (state: see batchState near the top). The options reuse the
@@ -3274,7 +3895,10 @@ document.querySelectorAll(".mod-key").forEach((node) => { node.textContent = isM
 
 document.addEventListener("keydown", (event) => {
   const mod = isMac ? event.metaKey : event.ctrlKey;
-  if (mod && event.key === ",") {
+  if (mod && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    openSearch();
+  } else if (mod && event.key === ",") {
     event.preventDefault();
     if (settingsDialog.open) settingsDialog.close();
     else openSettings();
@@ -3311,12 +3935,15 @@ async function loadStartupFiles() {
 syncSettings();
 syncStampCards();
 selectTool("merge");
+try { setRail(localStorage.getItem("pavrelio.rail") === "1"); } catch { setRail(false); }
 applyLanguage();
+showHome();
 api("/api/health")
   .then((response) => response.json())
   .then((body) => {
     appVersion = body.version;
     $("#app-version").textContent = t("app.version", { version: appVersion });
+    $("#foot-version").textContent = appVersion;
   })
   .catch(() => {});
 if (updateToggle.checked) checkForUpdates();

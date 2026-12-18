@@ -138,7 +138,7 @@ def test_api_list_get_install_delete(client, user_folder):
     assert listed[0]["removable"] is False
 
     got = client.get("/api/languages/de").json()
-    assert got["name"] == "Deutsch" and got["ui"]["nav.automation"] == "Automatisierung"
+    assert got["name"] == "Deutsch" and got["ui"]["nav.automation"] == "Stapelverarbeitung"
     assert client.get("/api/languages/zz").status_code == 404
 
     response = client.post(

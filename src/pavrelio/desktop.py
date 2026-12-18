@@ -11,11 +11,13 @@ from pathlib import Path
 
 import uvicorn
 
-from . import __version__
+from . import __version__, winframe
 from .app import app, results
 from .paths import data_dir
 
 APP_NAME = "Pavrelio"
+WINDOW_SIZE = (1120, 720)
+MIN_SIZE = (900, 600)
 EXTERNAL_URL_PREFIXES = (
     "https://buymeacoffee.com/berksemerci",
     "https://github.com/berksemerci/pavrelio",
@@ -115,6 +117,25 @@ class DesktopApi:
 
         return webbrowser.open(url)
 
+    # Our own window frame (Windows only; elsewhere the system frame stays).
+    def window_frame(self) -> dict[str, bool]:
+        return {"custom": winframe.ENABLED, "maximized": winframe.is_maximized(self._window)}
+
+    def window_minimize(self) -> None:
+        self._window.minimize()
+
+    def window_toggle_maximize(self) -> bool:
+        return winframe.toggle_maximize(self._window)
+
+    def window_close(self) -> None:
+        self._window.destroy()
+
+    def window_move(self) -> None:
+        winframe.start_move(self._window)
+
+    def window_resize(self, edge: str) -> None:
+        winframe.start_resize(self._window, edge)
+
 
 def start_server(host: str, port: int) -> uvicorn.Server:
     config = uvicorn.Config(
@@ -154,13 +175,17 @@ def run_desktop(host: str, port: int, debug: bool = False) -> None:
         APP_NAME,
         f"http://{host}:{port}/",
         js_api=api,
-        width=1320,
-        height=880,
-        min_size=(980, 660),
-        background_color="#f5f5f2",
+        width=WINDOW_SIZE[0],
+        height=WINDOW_SIZE[1],
+        min_size=MIN_SIZE,
+        background_color="#f9f6ee",
         text_select=True,
+        frameless=winframe.ENABLED,
+        easy_drag=False,
     )
     api.bind(window)
+    if winframe.ENABLED:
+        window.events.shown += lambda: winframe.prepare(window, *WINDOW_SIZE)
     # Windows and macOS take the icon from the .exe / .app bundle; only GTK/Qt need a file.
     icon = resource_path("static", "app-icon.png")
     use_icon = sys.platform.startswith("linux") and icon.exists()
