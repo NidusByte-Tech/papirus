@@ -844,7 +844,7 @@ function renderViewer(source) {
   const doc = viewedDocument(source);
   viewer.page = Math.min(Math.max(1, viewer.page), doc.pages);
   $("#viewer-name").textContent = comparable ? "" : singleFile().file.name;
-  $("#viewer-zoom").textContent = `%${Math.round(viewer.zoom * 100)}`;
+  $("#viewer-zoom").textContent = viewer.zoom.toLocaleString(document.documentElement.lang || undefined, { style: "percent" });
   $("#viewer-zoom-out").disabled = viewer.zoom <= ZOOM_STEPS[0];
   $("#viewer-zoom-in").disabled = viewer.zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1];
 
