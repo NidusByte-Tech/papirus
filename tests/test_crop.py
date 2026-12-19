@@ -8,10 +8,10 @@ from fastapi.testclient import TestClient
 from PIL import ImageChops
 from reportlab.pdfgen import canvas
 
-from pavrelio import workers
-from pavrelio.app import app, results
-from pavrelio.crop_service import MM, crop_pdf, detect_page_margins, page_geometry
-from pavrelio.errors import PdfToolError
+from papirus import workers
+from papirus.app import app, results
+from papirus.crop_service import MM, crop_pdf, detect_page_margins, page_geometry
+from papirus.errors import PdfToolError
 
 WIDTH, HEIGHT = 300, 400
 RECT = (60, 100, 180, 250)  # x0, y0, x1, y1 of the black rectangle, in unrotated points
@@ -236,11 +236,11 @@ def test_auto_trim_tiny_content_without_padding_is_too_small():
 
 def test_parallel_auto_trim_matches_serial(monkeypatch):
     document = make_pdf(4)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "1")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "1")
     expected, _ = crop_pdf(document, "auto", padding_mm=2)
     monkeypatch.setattr(workers, "MIN_PARALLEL_ITEMS", 1)
-    monkeypatch.setattr("pavrelio.crop_service.PARALLEL_MIN_PAGES", 1)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "2")
+    monkeypatch.setattr("papirus.crop_service.PARALLEL_MIN_PAGES", 1)
+    monkeypatch.setenv("PAPIRUS_WORKERS", "2")
     before = workers.status()["parallel_jobs"]
     try:
         actual, _ = crop_pdf(document, "auto", padding_mm=2)
@@ -296,7 +296,7 @@ def test_crop_endpoint_names_and_header(client):
     )
     assert response.status_code == 200
     assert "Rapor-kirpildi.pdf" in response.headers["content-disposition"]
-    report = json.loads(response.headers["x-pavrelio-crop"])
+    report = json.loads(response.headers["x-papirus-crop"])
     assert report == {"pages": 2, "cropped": 2, "skipped": 0}
     assert len(boxes(response.content)) == 2
 

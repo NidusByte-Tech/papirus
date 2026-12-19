@@ -4,7 +4,7 @@ from docx import Document
 from openpyxl import load_workbook
 from pypdf import PdfWriter
 
-from pavrelio.conversion_service import pdf_to_docx, pdf_to_xlsx
+from papirus.conversion_service import pdf_to_docx, pdf_to_xlsx
 
 
 def blank_pdf() -> bytes:

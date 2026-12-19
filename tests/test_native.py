@@ -1,21 +1,21 @@
 """Optional Rust accelerators (#41) and their pure-Python fallbacks.
 
-CI runs this file twice: with the ``pavrelio_native`` module built, and with
-``PAVRELIO_NATIVE=0`` (fallbacks only)."""
+CI runs this file twice: with the ``papirus_native`` module built, and with
+``PAPIRUS_NATIVE=0`` (fallbacks only)."""
 
 import random
 
 import pytest
 
-from pavrelio import native
+from papirus import native
 
 try:
-    import pavrelio_native
+    import papirus_native
 except ImportError:  # a source install without the Rust module
-    pavrelio_native = None
+    papirus_native = None
 
 needs_module = pytest.mark.skipif(
-    pavrelio_native is None, reason="pavrelio_native is not built (pip install ./native)"
+    papirus_native is None, reason="papirus_native is not built (pip install ./native)"
 )
 
 
@@ -74,7 +74,7 @@ def test_edit_scripts_are_valid(a, b):
 
 @pytest.mark.parametrize(("a", "b"), CASES)
 def test_fallback_edit_scripts_are_valid(monkeypatch, a, b):
-    monkeypatch.setenv("PAVRELIO_NATIVE", "0")
+    monkeypatch.setenv("PAPIRUS_NATIVE", "0")
     assert not native.available()
     apply(a, b, native.diff_opcodes(a, b))
 
@@ -85,22 +85,22 @@ def test_identical_and_disjoint_sequences():
 
 
 def test_switch_off(monkeypatch):
-    monkeypatch.setenv("PAVRELIO_NATIVE", "0")
+    monkeypatch.setenv("PAPIRUS_NATIVE", "0")
     assert native.status() == {"available": False, "version": None}
 
 
 @needs_module
 def test_module_status(monkeypatch):
-    monkeypatch.delenv("PAVRELIO_NATIVE", raising=False)
-    assert native.status() == {"available": True, "version": pavrelio_native.__version__}
+    monkeypatch.delenv("PAPIRUS_NATIVE", raising=False)
+    assert native.status() == {"available": True, "version": papirus_native.__version__}
 
 
 @needs_module
 def test_rust_diff_keeps_what_an_exact_diff_keeps(monkeypatch):
-    monkeypatch.delenv("PAVRELIO_NATIVE", raising=False)
+    monkeypatch.delenv("PAPIRUS_NATIVE", raising=False)
     a, b = edited(3000, seed=7)
     rust = apply(a, b, native.diff_opcodes(a, b))
-    monkeypatch.setenv("PAVRELIO_NATIVE", "0")  # 6 000 words: difflib without autojunk
+    monkeypatch.setenv("PAPIRUS_NATIVE", "0")  # 6 000 words: difflib without autojunk
     exact = apply(a, b, native.diff_opcodes(a, b))
     assert rust >= exact - 0.005
 
@@ -109,7 +109,7 @@ def test_rust_diff_keeps_what_an_exact_diff_keeps(monkeypatch):
 def test_rust_diff_handles_whole_documents_quickly(monkeypatch):
     import time
 
-    monkeypatch.delenv("PAVRELIO_NATIVE", raising=False)
+    monkeypatch.delenv("PAPIRUS_NATIVE", raising=False)
     a, b = edited(200_000, seed=3, every=400)
     started = time.perf_counter()
     kept = apply(a, b, native.diff_opcodes(a, b))
@@ -119,19 +119,19 @@ def test_rust_diff_handles_whole_documents_quickly(monkeypatch):
 
 @needs_module
 def test_rust_diff_accepts_large_ids_and_rejects_bad_input():
-    assert pavrelio_native.diff_opcodes([2**40], [2**40]) == [("equal", 0, 1, 0, 1)]
+    assert papirus_native.diff_opcodes([2**40], [2**40]) == [("equal", 0, 1, 0, 1)]
     with pytest.raises((TypeError, OverflowError)):
-        pavrelio_native.diff_opcodes([-1], [1])
+        papirus_native.diff_opcodes([-1], [1])
     with pytest.raises(TypeError):
-        pavrelio_native.diff_opcodes(["a"], [1])
+        papirus_native.diff_opcodes(["a"], [1])
 
 
 def test_health_reports_the_module(monkeypatch):
     from fastapi.testclient import TestClient
 
-    from pavrelio.app import app
+    from papirus.app import app
 
-    monkeypatch.delenv("PAVRELIO_NATIVE", raising=False)
+    monkeypatch.delenv("PAPIRUS_NATIVE", raising=False)
     with TestClient(app) as client:
         body = client.get("/api/health").json()
-    assert body["native"]["available"] is (pavrelio_native is not None)
+    assert body["native"]["available"] is (papirus_native is not None)

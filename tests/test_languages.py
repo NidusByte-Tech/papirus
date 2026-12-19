@@ -7,8 +7,8 @@ import pytest
 import test_batch
 from test_batch import make_pdf
 
-from pavrelio import i18n, languages
-from pavrelio.errors import PdfToolError
+from papirus import i18n, languages
+from papirus.errors import PdfToolError
 
 client = test_batch.client  # the same fixture (TestClient + leftover-temp-file check)
 

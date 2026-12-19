@@ -13,12 +13,12 @@ from pypdf import PdfReader, PdfWriter
 from reportlab.pdfgen import canvas
 from scan_synth import blank_scan, pdf_from_images, scanned, text_page
 
-from pavrelio import batch_service, browser, ghostscript, i18n, office, spool
-from pavrelio.app import app, batches, results
-from pavrelio.batch_service import OPERATIONS, Operation, Produced
-from pavrelio.errors import PdfToolError
-from pavrelio.ocr import find_tesseract
-from pavrelio.security_service import encrypt_pdf
+from papirus import batch_service, browser, ghostscript, i18n, office, spool
+from papirus.app import app, batches, results
+from papirus.batch_service import OPERATIONS, Operation, Produced
+from papirus.errors import PdfToolError
+from papirus.ocr import find_tesseract
+from papirus.security_service import encrypt_pdf
 
 INVALID_EN = "The file is not a valid, readable PDF."
 
@@ -535,7 +535,7 @@ def test_total_size_limit_cleans_up(client, monkeypatch):
 
 
 def test_request_size_header_limit_matches_the_batch_total():
-    from pavrelio import app as app_module
+    from papirus import app as app_module
 
     assert batch_service.MAX_TOTAL_BYTES // app_module.MAX_FILE_SIZE == 10
 

@@ -15,10 +15,10 @@ import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfReader, PdfWriter
 
-from pavrelio import i18n, office, settings, spool
-from pavrelio.app import app, results
-from pavrelio.errors import PdfToolError
-from pavrelio.spool import Blob
+from papirus import i18n, office, settings, spool
+from papirus.app import app, results
+from papirus.errors import PdfToolError
+from papirus.spool import Blob
 
 SCRIPT = r'''
 import json, os, shutil, sys, time
@@ -105,7 +105,7 @@ def make_fake(folder: Path, name: str = "soffice") -> Path:
 
 @pytest.fixture
 def fake(tmp_path, monkeypatch):
-    """A working fake soffice, selected through PAVRELIO_SOFFICE; nothing else is detected."""
+    """A working fake soffice, selected through PAPIRUS_SOFFICE; nothing else is detected."""
     launcher = make_fake(tmp_path / "bin")
     template = tmp_path / "template.pdf"
     template.write_bytes(pdf_bytes(2))
@@ -114,7 +114,7 @@ def fake(tmp_path, monkeypatch):
     (tmp_path / "data").mkdir()
     monkeypatch.setattr(office, "_auto_candidates", lambda: [])
     monkeypatch.setattr(office, "ALLOWED_NAMES", office.ALLOWED_NAMES | {launcher.name.lower()})
-    monkeypatch.setenv("PAVRELIO_SOFFICE", str(launcher))
+    monkeypatch.setenv("PAPIRUS_SOFFICE", str(launcher))
     monkeypatch.setenv("FAKE_SOFFICE_PDF", str(template))
     monkeypatch.setenv("FAKE_SOFFICE_LOG", str(log))
     for variable in ("FAKE_SOFFICE_MODE", "FAKE_SOFFICE_BADVERSION", "FAKE_SOFFICE_PIDFILE"):
@@ -131,7 +131,7 @@ def nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "data_dir", lambda: tmp_path / "data")
     (tmp_path / "data").mkdir()
     monkeypatch.setattr(office, "_auto_candidates", lambda: [])
-    monkeypatch.delenv("PAVRELIO_SOFFICE", raising=False)
+    monkeypatch.delenv("PAPIRUS_SOFFICE", raising=False)
     office.find_soffice(refresh=True)
     yield
     office.find_soffice(refresh=True)
@@ -173,7 +173,7 @@ def test_detection_order_settings_then_env_then_auto(tmp_path, monkeypatch, noth
     found = office.find_soffice(refresh=True)
     assert (found.source, found.path, found.version) == ("auto", str(third), "24.8.2.1")
 
-    monkeypatch.setenv("PAVRELIO_SOFFICE", str(second))
+    monkeypatch.setenv("PAPIRUS_SOFFICE", str(second))
     found = office.find_soffice(refresh=True)
     assert (found.source, found.path) == ("env", str(second))
 
@@ -190,7 +190,7 @@ def test_detection_order_settings_then_env_then_auto(tmp_path, monkeypatch, noth
 
 def test_result_is_cached_until_refresh(fake, monkeypatch):
     assert office.find_soffice().source == "env"
-    monkeypatch.delenv("PAVRELIO_SOFFICE")
+    monkeypatch.delenv("PAPIRUS_SOFFICE")
     assert office.find_soffice() is not None  # cached
     assert office.find_soffice(refresh=True) is None
 
@@ -200,7 +200,7 @@ def test_status_endpoint(client, fake, monkeypatch):
     assert body == {
         "available": True, "version": "24.8.2.1", "path": str(fake), "source": "env",
     }
-    monkeypatch.delenv("PAVRELIO_SOFFICE")
+    monkeypatch.delenv("PAPIRUS_SOFFICE")
     assert client.get("/api/office/status").json()["available"] is True  # cached
     refreshed = client.get("/api/office/status?refresh=true").json()
     assert refreshed == {"available": False, "version": None, "path": None, "source": None}
@@ -224,7 +224,7 @@ def settings_file(tmp_path: Path) -> Path:
 
 
 def test_settings_save_clear_and_persist(client, fake, tmp_path, monkeypatch):
-    monkeypatch.delenv("PAVRELIO_SOFFICE")
+    monkeypatch.delenv("PAPIRUS_SOFFICE")
     office.find_soffice(refresh=True)
     assert client.get("/api/settings/office").json()["available"] is False
 
@@ -245,7 +245,7 @@ def test_settings_save_clear_and_persist(client, fake, tmp_path, monkeypatch):
 
 
 def test_settings_validation_saves_nothing(client, fake, tmp_path, monkeypatch):
-    monkeypatch.delenv("PAVRELIO_SOFFICE")
+    monkeypatch.delenv("PAPIRUS_SOFFICE")
     notes = tmp_path / "notes.txt"
     notes.write_text("hello")
     not_found = "Belirtilen dosya bulunamadı. Tam dosya yolunu yazın."
@@ -282,7 +282,7 @@ def test_settings_accepts_known_names_only(tmp_path):
 
 
 def test_corrupt_settings_file_is_ignored_and_repaired(client, fake, tmp_path, monkeypatch):
-    monkeypatch.delenv("PAVRELIO_SOFFICE")
+    monkeypatch.delenv("PAPIRUS_SOFFICE")
     for junk in (b"{not json", b"\xff\xfe\x00", b"[1, 2]", b'{"libreoffice_path": 5}', b""):
         settings_file(tmp_path).write_bytes(junk)
         body = client.get("/api/settings/office").json()
@@ -492,7 +492,7 @@ def test_unavailable_gives_a_friendly_message(client, nothing):
 @pytest.mark.parametrize("mode", ["fail", "empty", "garbage"])
 def test_failed_conversions_are_user_safe(client, fake, monkeypatch, caplog, mode):
     monkeypatch.setenv("FAKE_SOFFICE_MODE", mode)
-    with caplog.at_level("WARNING", logger="pavrelio.office"):
+    with caplog.at_level("WARNING", logger="papirus.office"):
         response = post(client, [doc("a.docx"), doc("Bozuk Belge.docx")])
     assert response.status_code == 422
     assert response.json()["detail"] == "a.docx dönüştürülemedi."

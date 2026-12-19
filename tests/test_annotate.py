@@ -11,10 +11,10 @@ from fastapi.testclient import TestClient
 from forms_helpers import finish, make_form, render
 from signing_helpers import make_pdf
 
-from pavrelio import annotate_service as annotate
-from pavrelio import fonts, spool
-from pavrelio.app import app
-from pavrelio.errors import PdfToolError
+from papirus import annotate_service as annotate
+from papirus import fonts, spool
+from papirus.app import app
+from papirus.errors import PdfToolError
 
 PAGE = (300, 400)
 
@@ -339,7 +339,7 @@ def test_annotate_endpoint_names_report_and_translation(client):
     response = post(client, ALL_ITEMS, author="Ali")
     assert response.status_code == 200
     assert "rapor-aciklamali.pdf" in response.headers["content-disposition"]
-    report = json.loads(response.headers["x-pavrelio-annotate"])
+    report = json.loads(response.headers["x-papirus-annotate"])
     assert report["added"] == len(ALL_ITEMS)
     assert "/Highlight" in subtypes(response.content)
     english = post(client, ALL_ITEMS[:1], lang="en")

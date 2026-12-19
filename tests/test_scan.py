@@ -20,11 +20,11 @@ from scan_synth import (
     vector_text_pdf,
 )
 
-from pavrelio import scan_engine, scan_tasks, spool, workers
-from pavrelio.app import app, results
-from pavrelio.errors import PdfToolError
-from pavrelio.ocr import find_tesseract
-from pavrelio.scan_service import ScanOptions, analyze_scan, clean_scan, parse_dpi
+from papirus import scan_engine, scan_tasks, spool, workers
+from papirus.app import app, results
+from papirus.errors import PdfToolError
+from papirus.ocr import find_tesseract
+from papirus.scan_service import ScanOptions, analyze_scan, clean_scan, parse_dpi
 
 DPI = 150
 
@@ -159,7 +159,7 @@ def test_bw_is_one_bit_and_smaller_than_gray():
 def test_ccitt_g4_roundtrip_through_pdfium():
     from pikepdf import PdfImage
 
-    from pavrelio.scan_service import _replace_page
+    from papirus.scan_service import _replace_page
 
     bw_image = scan_engine.enhance_image(scanned(text_page()), "bw", DPI)
     encoded = scan_engine.encode_image(bw_image)
@@ -347,7 +347,7 @@ def test_pages_with_annotations_or_text_are_protected():
 
 
 def test_text_layer_orientation_is_applied_losslessly_without_tesseract(monkeypatch):
-    monkeypatch.setattr("pavrelio.scan_service.find_tesseract", lambda: None)
+    monkeypatch.setattr("papirus.scan_service.find_tesseract", lambda: None)
     sideways = vector_text_pdf(2)
     with pikepdf.open(BytesIO(sideways)) as pdf:
         pdf.pages[0].Rotate = 90  # text now reads bottom to top
@@ -398,7 +398,7 @@ def test_orientation_is_baked_into_re_rendered_pages():
 
 
 def test_orientation_unavailable_without_tesseract_leaves_scans_alone(monkeypatch):
-    monkeypatch.setattr("pavrelio.scan_service.find_tesseract", lambda: None)
+    monkeypatch.setattr("papirus.scan_service.find_tesseract", lambda: None)
     document = pdf_from_images([scanned(text_page()).rotate(90, expand=True)])
     result, report = clean_scan(document, ScanOptions(auto_rotate=True))
     assert report["rotated"] == [] and report["tesseract"] is False
@@ -411,9 +411,9 @@ def test_orientation_unavailable_without_tesseract_leaves_scans_alone(monkeypatc
 def test_parallel_result_equals_serial(monkeypatch):
     document, _ = ten_page_scan()
     options = ScanOptions(remove_blank=True, deskew=True, enhance=True, mode="gray", dpi=150)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "1")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "1")
     expected, expected_report = clean_scan(document, options)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "2")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "2")
     before = workers.status()["parallel_jobs"]
     try:
         actual, report = clean_scan(document, options)
@@ -468,8 +468,8 @@ def test_clean_endpoint_names_header_and_result(client):
                                                               "application/pdf")}, data=data)
     assert response.status_code == 200
     assert "Tarama-iyilestirilmis.pdf" in response.headers["content-disposition"]
-    report = json.loads(response.headers["x-pavrelio-scan"])
-    response.headers["x-pavrelio-scan"].encode("ascii")
+    report = json.loads(response.headers["x-papirus-scan"])
+    response.headers["x-papirus-scan"].encode("ascii")
     assert report["removed"] == truth["blank"] and report["mode"] == "bw"
     assert report["enhanced"] == 8
     with pikepdf.open(BytesIO(response.content)) as pdf:
@@ -533,7 +533,7 @@ def test_numpy_passes_the_strict_license_gate():
     import sys
     from importlib.metadata import distribution
 
-    from pavrelio import third_party
+    from papirus import third_party
 
     component = third_party.python_component(distribution("numpy"))
     assert component.texts and "BSD" in component.license.upper()
@@ -543,7 +543,7 @@ def test_numpy_passes_the_strict_license_gate():
 
 
 def test_libquadmath_is_never_waved_through():
-    from pavrelio import third_party
+    from papirus import third_party
 
     lgpl = third_party.Component(
         "numpy", "BSD-3-Clause",

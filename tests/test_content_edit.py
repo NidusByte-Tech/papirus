@@ -15,9 +15,9 @@ from PIL import Image, ImageChops
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
-from pavrelio import edit_objects, edit_service, fonts, spool
-from pavrelio.app import app
-from pavrelio.errors import PdfToolError
+from papirus import edit_objects, edit_service, fonts, spool
+from papirus.app import app
+from papirus.errors import PdfToolError
 
 SCALE = 2.0
 SIZE = (300, 400)
@@ -576,7 +576,7 @@ def test_endpoints_translate_and_name_the_result(client):
         data={"items": json.dumps(items)})
     assert response.status_code == 200
     assert "rapor-duzenlendi.pdf" in response.headers["content-disposition"]
-    report = json.loads(response.headers["x-pavrelio-edit"])
+    report = json.loads(response.headers["x-papirus-edit"])
     assert report["in_place"] == 1 and report["added"] == 1 and report["verified"]
     assert "Selam" in text_of(response.content)
     english = client.post("/api/edit/apply", files=pdf_file(data),

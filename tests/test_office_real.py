@@ -11,9 +11,9 @@ from fastapi.testclient import TestClient
 from openpyxl import Workbook
 from pypdf import PdfReader
 
-from pavrelio import office, spool
-from pavrelio.app import app, results
-from pavrelio.spool import Blob
+from papirus import office, spool
+from papirus.app import app, results
+from papirus.spool import Blob
 
 SOFFICE = office.find_soffice()
 pytestmark = pytest.mark.skipif(SOFFICE is None, reason="LibreOffice (soffice) is not installed")
@@ -160,8 +160,8 @@ def test_real_csv_with_semicolons_and_utf8():
 
 
 def test_real_rtf():
-    rtf = rb"{\rtf1\ansi\deff0 {\fonttbl{\f0 Arial;}} Hello Pavrelio\par}"
-    assert "Hello Pavrelio" in text_of(convert("not.rtf", rtf))
+    rtf = rb"{\rtf1\ansi\deff0 {\fonttbl{\f0 Arial;}} Hello Papirus\par}"
+    assert "Hello Papirus" in text_of(convert("not.rtf", rtf))
 
 
 def test_real_endpoint_merges_in_order():

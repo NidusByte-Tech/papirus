@@ -1,4 +1,4 @@
-"""End-to-end smoke test against a running (packaged) Pavrelio.
+"""End-to-end smoke test against a running (packaged) Papirus.
 
 Used by CI after each platform build, with the frozen app listening on ``--port``:
 
@@ -113,7 +113,7 @@ def throwaway_p12(password: str) -> bytes:
     from cryptography.x509.oid import NameOID
 
     key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Pavrelio Smoke Test")])
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Papirus Smoke Test")])
     now = datetime.datetime.now(datetime.UTC)
     cert = (
         x509.CertificateBuilder().subject_name(name).issuer_name(name)
@@ -142,12 +142,12 @@ def main() -> int:
     base = f"http://127.0.0.1:{args.port}"
 
     info = wait_until_ready(base)
-    print(f"Pavrelio {info['version']} is up; worker pool: {info.get('parallel')}", flush=True)
+    print(f"Papirus {info['version']} is up; worker pool: {info.get('parallel')}", flush=True)
     if info["parallel"]["workers"] < 2:
-        raise SystemExit("smoke test needs at least 2 workers (set PAVRELIO_WORKERS=2)")
+        raise SystemExit("smoke test needs at least 2 workers (set PAPIRUS_WORKERS=2)")
     print(f"Rust module: {info.get('native')}", flush=True)
     if not (info.get("native") or {}).get("available"):
-        raise SystemExit("the package is missing the Rust module pavrelio_native (#41)")
+        raise SystemExit("the package is missing the Rust module papirus_native (#41)")
 
     first, second = make_pdf(12, "A"), make_pdf(4, "B")
 

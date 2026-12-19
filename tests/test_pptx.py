@@ -15,10 +15,10 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
-from pavrelio import batch_service, fonts, i18n, pptx_service, spool, workers
-from pavrelio.app import app, batches, results
-from pavrelio.errors import PdfToolError
-from pavrelio.security_service import encrypt_pdf
+from papirus import batch_service, fonts, i18n, pptx_service, spool, workers
+from papirus.app import app, batches, results
+from papirus.errors import PdfToolError
+from papirus.security_service import encrypt_pdf
 
 EMU = 12700
 
@@ -175,7 +175,7 @@ def test_invalid_input():
 
 def test_many_pages_use_the_worker_pool(monkeypatch):
     data = make_pdf(9)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "2")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "2")
     before = workers.status()["parallel_jobs"]
     for mode in ("fidelity", "editable"):
         deck = convert(data, mode=mode, dpi=72)

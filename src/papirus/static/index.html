@@ -1,0 +1,1374 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Merge, split, organize, compress, OCR and convert PDFs without your files leaving your device." />
+    <meta name="color-scheme" content="light dark" />
+    <title>Papirus</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/contentedit.css" />
+    <link rel="stylesheet" href="/static/workflow.css" />
+    <script src="/static/theme.js"></script>
+  </head>
+  <body>
+    <svg class="sprite" aria-hidden="true" focusable="false">
+      <symbol id="i-merge" viewBox="0 0 24 24"><path d="M8 4h8M8 20h8M12 4v4m0 8v4"/><rect x="4" y="8" width="16" height="8" rx="2"/></symbol>
+      <symbol id="i-split" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></symbol>
+      <symbol id="i-organize" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+      <symbol id="i-compress" viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></symbol>
+      <symbol id="i-stamp" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 17h6M8.5 13.5l7-4"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-9.5v.5"/></symbol>
+      <symbol id="i-word" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M8.5 12.5l1.2 5 1.6-4 1.6 4 1.2-5"/></symbol>
+      <symbol id="i-excel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M3 15h18M9 3v18"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+      <symbol id="i-fromimage" viewBox="0 0 24 24"><rect x="2.5" y="6" width="12" height="11" rx="2"/><path d="m2.5 14 3.5-3.5 4 4M17 4h2.5A2.5 2.5 0 0 1 22 6.5v11A2.5 2.5 0 0 1 19.5 20H17"/></symbol>
+      <symbol id="i-ocr" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2.5"/></symbol>
+      <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 7.5-1.9M12 14.5v2.5"/></symbol>
+      <symbol id="i-repair" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9.5 15.5 11 17l3.5-4"/></symbol>
+      <symbol id="i-redact" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><rect x="8" y="12.5" width="8" height="3.2" rx=".8" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></symbol>
+      <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
+      <symbol id="i-extract" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 16.5h4"/></symbol>
+      <symbol id="i-office" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 7.9 7.5 9.5 4.3-1.6 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+      <symbol id="i-auto" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8m-4-4v4"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+      <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></symbol>
+      <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 1-2.3-5.6L20 8m0-5v5h-5"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+      <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+      <symbol id="i-dots" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01"/></symbol>
+      <symbol id="i-cat-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></symbol>
+      <symbol id="i-cat-convert" viewBox="0 0 24 24"><path d="M4 8h14l-3-3M20 16H6l3 3"/></symbol>
+      <symbol id="i-cat-security" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+      <symbol id="i-cat-automation" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+      <symbol id="i-rail" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+      <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5m0 3.2v.3"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/></symbol>
+      <symbol id="i-reverse" viewBox="0 0 24 24"><path d="M7 20V4m0 0L3 8m4-4 4 4M17 4v16m0 0 4-4m-4 4-4-4"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19h14"/></symbol>
+      <symbol id="i-coffee" viewBox="0 0 24 24"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1.2-1 1.3-1 2.5M12 3c0 1.2-1 1.3-1 2.5"/></symbol>
+      <symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 7h18v4H3zM12 7v14M12 7S10.5 3 8 3.5 7.5 7 12 7m0 0s1.5-4 4-3.5S16.5 7 12 7"/></symbol>
+      <symbol id="i-batch" viewBox="0 0 24 24"><path d="m12 3 9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></symbol>
+      <symbol id="i-sign" viewBox="0 0 24 24"><path d="M3 21h18M4.5 17l.9-4 9.6-9.6a1.9 1.9 0 0 1 2.7 0l.4.4a1.9 1.9 0 0 1 0 2.7L8.5 16.1z"/></symbol>
+      <symbol id="i-seal" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5.5"/><path d="m9.4 9 1.8 1.8 3.4-3.6M8.8 13.4 7.5 21l4.5-2.6 4.5 2.6-1.3-7.6"/></symbol>
+      <symbol id="i-form" viewBox="0 0 24 24"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1zM8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2M9 12h6M9 16h4"/></symbol>
+      <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/><path d="M5.5 9h3M15.5 9h3M5.5 13h3M15.5 15h3"/></symbol>
+      <symbol id="i-slides" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+      <symbol id="i-annotate" viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4 4v-4H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8 9h8M8 12h5"/></symbol>
+      <symbol id="i-formcreate" viewBox="0 0 24 24"><path d="M4 6h10M4 12h6M4 18h10M16 4h4v4h-4zM13 11h7v4h-7zM16 17h4v4h-4z"/></symbol>
+      <symbol id="i-contentedit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17zM14 8l3 3M12 20h8"/></symbol>
+      <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></symbol>
+      <symbol id="i-clip" viewBox="0 0 24 24"><path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.5a1.7 1.7 0 0 1-2.3-2.4l7.9-7.9"/></symbol>
+      <symbol id="i-indent" viewBox="0 0 24 24"><path d="M4 5h16M12 10h8M12 15h8M4 20h16M4 9l3 3-3 3"/></symbol>
+      <symbol id="i-outdent" viewBox="0 0 24 24"><path d="M4 5h16M12 10h8M12 15h8M4 20h16M7 9l-3 3 3 3"/></symbol>
+    </svg>
+
+    <header id="titlebar" class="titlebar">
+      <div class="titlebar-brand">
+        <img class="titlebar-logo mark-light" src="/static/brand-symbol.svg" alt="" width="20" height="20" /><img class="titlebar-logo mark-dark" src="/static/brand-symbol-dark.svg" alt="" width="20" height="20" />
+        <span class="titlebar-name">Papirus</span>
+      </div>
+      <nav class="crumbs" data-i18n-aria="nav.location">
+        <span id="crumb-group" class="crumb-group"></span>
+        <svg class="i crumb-sep" aria-hidden="true"><use href="#i-chevron" /></svg>
+        <span id="crumb-tool" class="crumb-tool" aria-current="page"></span>
+      </nav>
+      <button type="button" id="search-open" class="search-button" data-i18n-title="search.hint">
+        <svg class="i" aria-hidden="true"><use href="#i-search" /></svg>
+        <span data-i18n="search.open">Araç ara</span>
+        <span class="search-keys"><kbd class="mod-key">Ctrl</kbd><kbd>K</kbd></span>
+      </button>
+      <div class="titlebar-spacer"></div>
+      <div id="titlebar-controls" class="titlebar-controls" hidden>
+        <button type="button" id="window-minimize" class="window-button" data-i18n-title="window.minimize" data-i18n-aria="window.minimize"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10" /></svg></button>
+        <button type="button" id="window-maximize" class="window-button" data-i18n-title="window.maximize" data-i18n-aria="window.maximize"><svg class="icon-maximize" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" /></svg><svg class="icon-restore" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" /></svg></button>
+        <button type="button" id="window-close" class="window-button window-close" data-i18n-title="window.close" data-i18n-aria="window.close"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5l9 9M9.5.5l-9 9" /></svg></button>
+      </div>
+    </header>
+    <div id="window-edges" class="window-edges" hidden aria-hidden="true">
+      <span data-edge="top"></span><span data-edge="bottom"></span><span data-edge="left"></span><span data-edge="right"></span>
+      <span data-edge="top-left"></span><span data-edge="top-right"></span><span data-edge="bottom-left"></span><span data-edge="bottom-right"></span>
+    </div>
+
+    <div class="app">
+      <aside class="sidebar">
+        <div class="brand">
+          <img class="brand-logo mark-light" src="/static/brand-symbol.svg" alt="" width="34" height="34" /><img class="brand-logo mark-dark" src="/static/brand-symbol-dark.svg" alt="" width="34" height="34" />
+          <div class="brand-text"><strong>Papirus</strong><small id="app-version" data-i18n="app.tagline">Belgelerin sanatı.</small></div>
+        </div>
+
+        <button type="button" id="home-button" class="nav-link" data-view="home" data-i18n-title="home.title"><svg class="i"><use href="#i-home" /></svg><span data-i18n="home.title">Başlangıç</span></button>
+        <button type="button" id="recent-button" class="nav-link" data-view="recent" data-i18n-title="home.recent"><svg class="i"><use href="#i-clock" /></svg><span data-i18n="home.recent">Son işlemler</span></button>
+        <div class="nav-scroll">
+        <p id="nav-current-label" class="nav-label"></p>
+        <nav class="tools" role="tablist" data-i18n-aria="nav.tools" aria-orientation="vertical">
+          <p class="nav-group" data-i18n="nav.edit">Düzenle</p>
+          <button id="tool-merge" class="tool active" role="tab" aria-selected="true" aria-controls="upload-form" tabindex="0" data-tool="merge"><svg class="i"><use href="#i-merge" /></svg><span data-i18n="tool.merge">Birleştir</span><kbd>1</kbd></button>
+          <button id="tool-split" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="split"><svg class="i"><use href="#i-split" /></svg><span data-i18n="tool.split">Böl</span><kbd>2</kbd></button>
+          <button id="tool-organize" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="organize"><svg class="i"><use href="#i-organize" /></svg><span data-i18n="tool.organize">Sayfaları düzenle</span><kbd>3</kbd></button>
+          <button id="tool-compress" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="compress"><svg class="i"><use href="#i-compress" /></svg><span data-i18n="tool.compress">Sıkıştır</span><kbd>4</kbd></button>
+          <button id="tool-stamp" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="stamp"><svg class="i"><use href="#i-stamp" /></svg><span data-i18n="tool.stamp">Numara &amp; filigran</span><kbd>5</kbd></button>
+          <button id="tool-metadata" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="metadata"><svg class="i"><use href="#i-info" /></svg><span data-i18n="tool.metadata">Belge bilgileri</span><kbd>6</kbd></button>
+          <button id="tool-repair" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="repair"><svg class="i"><use href="#i-repair" /></svg><span data-i18n="tool.repair">PDF’i onar</span></button>
+          <button id="tool-crop" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="crop"><svg class="i"><use href="#i-crop" /></svg><span data-i18n="tool.crop">Sayfaları kırp</span></button>
+          <button id="tool-scan" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="scan"><svg class="i"><use href="#i-scan" /></svg><span data-i18n="tool.scan">Taramayı iyileştir</span></button>
+          <button id="tool-forms" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="forms"><svg class="i"><use href="#i-form" /></svg><span data-i18n="tool.forms">Formu doldur</span></button>
+          <button id="tool-bookmarks" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="bookmarks"><svg class="i"><use href="#i-bookmark" /></svg><span data-i18n="tool.bookmarks">Yer imleri</span></button>
+          <button id="tool-attachments" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="attachments"><svg class="i"><use href="#i-clip" /></svg><span data-i18n="tool.attachments">Ekli dosyalar</span></button>
+          <button id="tool-annotate" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="annotate"><svg class="i"><use href="#i-annotate" /></svg><span data-i18n="tool.annotate">Açıklama ekle</span></button>
+          <button id="tool-formcreate" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="formcreate"><svg class="i"><use href="#i-formcreate" /></svg><span data-i18n="tool.formcreate">Form oluştur</span></button>
+          <button id="tool-contentedit" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="contentedit"><svg class="i"><use href="#i-contentedit" /></svg><span data-i18n="tool.contentedit">İçeriği düzenle</span></button>
+          <p class="nav-group" data-i18n="nav.convert">Dönüştür</p>
+          <button id="tool-word" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="word"><svg class="i"><use href="#i-word" /></svg><span data-i18n="tool.word">PDF → Word</span><kbd>7</kbd></button>
+          <button id="tool-excel" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="excel"><svg class="i"><use href="#i-excel" /></svg><span data-i18n="tool.excel">PDF → Excel</span><kbd>8</kbd></button>
+          <button id="tool-powerpoint" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="powerpoint"><svg class="i"><use href="#i-slides" /></svg><span data-i18n="tool.powerpoint">PDF → PowerPoint</span></button>
+          <button id="tool-images" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="images"><svg class="i"><use href="#i-image" /></svg><span data-i18n="tool.images">PDF → Görsel</span><kbd>9</kbd></button>
+          <button id="tool-fromimages" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="fromimages"><svg class="i"><use href="#i-fromimage" /></svg><span data-i18n="tool.fromimages">Görsel → PDF</span></button>
+          <button id="tool-office" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="office"><svg class="i"><use href="#i-office" /></svg><span data-i18n="tool.office">Office → PDF</span></button>
+          <button id="tool-ocr" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="ocr"><svg class="i"><use href="#i-ocr" /></svg><span data-i18n="tool.ocr">Metin tanıma (OCR)</span></button>
+          <button id="tool-extract" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="extract"><svg class="i"><use href="#i-extract" /></svg><span data-i18n="tool.extract">İçerik çıkar</span></button>
+          <button id="tool-pdfa" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="pdfa"><svg class="i"><use href="#i-office" /></svg><span data-i18n="tool.pdfa">PDF/A’ya dönüştür</span></button>
+          <button id="tool-compare" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="compare"><svg class="i"><use href="#i-compare" /></svg><span data-i18n="tool.compare">PDF karşılaştır</span></button>
+          <button id="tool-htmlpdf" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="htmlpdf"><svg class="i"><use href="#i-office" /></svg><span data-i18n="tool.htmlpdf">HTML → PDF</span></button>
+          <p class="nav-group" data-i18n="nav.security">Koruma</p>
+          <button id="tool-protect" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="protect"><svg class="i"><use href="#i-lock" /></svg><span data-i18n="tool.protect">Parola koy</span></button>
+          <button id="tool-unlock" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="unlock"><svg class="i"><use href="#i-unlock" /></svg><span data-i18n="tool.unlock">Parolayı kaldır</span></button>
+          <button id="tool-redact" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="redact"><svg class="i"><use href="#i-redact" /></svg><span data-i18n="tool.redact">Hassas veriyi karart</span></button>
+          <button id="tool-sign" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="sign"><svg class="i"><use href="#i-sign" /></svg><span data-i18n="tool.sign">İmza ekle</span></button>
+          <button id="tool-digisign" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="digisign"><svg class="i"><use href="#i-seal" /></svg><span data-i18n="tool.digisign">Dijital imza</span></button>
+          <button id="tool-verify" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="verify"><svg class="i"><use href="#i-shield" /></svg><span data-i18n="tool.verify">İmzaları doğrula</span></button>
+          <p class="nav-group" data-i18n="nav.automation">Otomasyon</p>
+          <button id="tool-batch" class="tool" role="tab" aria-selected="false" aria-controls="upload-form" tabindex="-1" data-tool="batch"><svg class="i"><use href="#i-batch" /></svg><span data-i18n="tool.batch">Toplu işlem</span><em id="batch-badge" class="tool-badge" hidden></em></button>
+        </nav>
+        <button type="button" id="nav-more" class="nav-link nav-more" aria-expanded="false"><svg class="i"><use href="#i-dots" /></svg><span id="nav-more-label"></span></button>
+        <p id="nav-other-label" class="nav-label"></p>
+        <div id="nav-cats" class="nav-cats"></div>
+        </div>
+
+        <div class="sidebar-foot">
+          <a id="update-banner" class="update-banner" href="#" target="_blank" rel="noopener" hidden>
+            <svg class="i"><use href="#i-gift" /></svg>
+            <span><strong id="update-text"></strong><small data-i18n="updates.download">İndir</small></span>
+          </a>
+          <div class="foot-row">
+            <button type="button" id="settings-open" class="nav-link settings-button" data-i18n-title="settings.openHint"><svg class="i"><use href="#i-sliders" /></svg><span data-i18n="settings.open">Ayarlar</span></button>
+            <button type="button" id="rail-toggle" class="rail-toggle" data-i18n-title="nav.collapse" data-i18n-aria="nav.collapse" aria-pressed="false"><svg class="i"><use href="#i-rail" /></svg></button>
+          </div>
+          <button type="button" id="about-open" class="foot-note" data-i18n-title="about.open"><span data-i18n="privacy.short">Çevrimdışı</span> · <span id="foot-version"></span></button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <section id="home" class="home" data-i18n-aria="home.title">
+          <div class="home-inner">
+            <label class="home-drop">
+              <input id="home-input" type="file" accept="application/pdf,.pdf" multiple />
+              <span class="tile-icon big"><svg class="i"><use href="#i-upload" /></svg></span>
+              <span class="home-drop-copy">
+                <strong data-i18n="home.dropTitle">PDF dosyalarını buraya bırak</strong>
+                <small data-i18n="home.dropBody">Ya da önce aşağıdan bir araç aç.</small>
+              </span>
+              <span class="dark-button" data-i18n="home.choose">Dosya seç</span>
+            </label>
+            <section class="home-section">
+              <div class="home-head"><h2 data-i18n="home.favorites">Sık kullanılanlar</h2><button type="button" id="home-all" class="link-button" data-i18n="home.allTools">Tüm araçlar</button></div>
+              <div id="home-tools" class="home-tools"></div>
+            </section>
+            <section id="home-recent-section" class="home-section" hidden>
+              <h2 data-i18n="home.recent">Son işlemler</h2>
+              <div id="home-recent" class="home-recent"></div>
+            </section>
+          </div>
+        </section>
+        <section id="recent" class="home" hidden data-i18n-aria="home.recent">
+          <div class="home-inner">
+            <div class="home-head"><h1 class="page-title" data-i18n="home.recent">Son işlemler</h1><button type="button" id="recent-clear" class="link-button" data-i18n="recent.clear">Listeyi temizle</button></div>
+            <p id="recent-empty" class="page-empty" data-i18n="recent.empty"></p>
+            <div id="recent-list" class="home-recent"></div>
+          </div>
+        </section>
+        <form id="upload-form" class="workspace" role="tabpanel" aria-labelledby="tool-merge" novalidate hidden>
+          <div class="panel">
+            <section class="tool-card" id="tool-card">
+              <div class="tool-card-head">
+                <span id="tool-card-icon" class="tile-icon"></span>
+                <div class="tool-card-copy">
+                  <p id="step-label" class="eyebrow" hidden></p>
+                  <h1 id="panel-title"></h1>
+                  <p id="panel-description"></p>
+                </div>
+              </div>
+              <ol id="tool-steps" class="tool-steps"></ol>
+              <div id="file-card" class="file-summary" hidden>
+                <span class="file-summary-icon"><svg class="i"><use href="#i-doc" /></svg></span>
+                <span class="file-summary-copy"><strong id="file-card-name"></strong><small><span id="file-card-pages" class="meta-pages"></span><span id="file-card-meta"></span></small></span>
+                <button type="button" id="file-card-change" class="small-button" data-i18n="file.change">Değiştir</button>
+                <button type="button" id="file-card-remove" class="icon-only" data-i18n-title="files.remove" data-i18n-aria="files.remove"><svg class="i"><use href="#i-x" /></svg></button>
+              </div>
+              <span id="selection-summary" class="summary-chip" hidden></span>
+            </section>
+            <div class="panel-scroll" id="panel-options">
+              <!-- Batch: operation picker and the options that only exist in batch mode -->
+              <section class="section" data-tools="batch" hidden>
+                <div class="section-head"><div><h2 data-i18n="batch.operation"></h2><p data-i18n="batch.operationHelp"></p></div></div>
+                <div class="form-grid card">
+                  <label class="field wide"><select id="batch-op">
+                    <option value="compress" data-i18n="batch.op.compress"></option>
+                    <option value="protect" data-i18n="batch.op.protect"></option>
+                    <option value="unlock" data-i18n="batch.op.unlock"></option>
+                    <option value="repair" data-i18n="batch.op.repair"></option>
+                    <option value="crop" data-i18n="batch.op.crop"></option>
+                    <option value="stamp" data-i18n="batch.op.stamp"></option>
+                    <option value="metadata" data-i18n="batch.op.metadata"></option>
+                    <option value="rotate" data-i18n="batch.op.rotate"></option>
+                    <option value="images" data-i18n="batch.op.images"></option>
+                    <option value="extract" data-i18n="batch.op.extract"></option>
+                    <option value="ocr" data-i18n="batch.op.ocr"></option>
+                    <option value="office" data-i18n="batch.op.office"></option>
+                    <option value="scan" data-i18n="batch.op.scan"></option>
+                    <option value="pdfa" data-i18n="batch.op.pdfa"></option>
+                    <option value="flatten" data-i18n="batch.op.flatten"></option>
+                    <option value="powerpoint" data-i18n="batch.op.powerpoint"></option>
+                    <option value="bookmarks-auto" data-i18n="batch.op.bookmarksAuto"></option>
+                    <option value="bookmarks-remove" data-i18n="batch.op.bookmarksRemove"></option>
+                    <option value="attachments-remove" data-i18n="batch.op.attachmentsRemove"></option>
+                    <option value="html" data-i18n="batch.op.html"></option>
+                  </select></label>
+                </div>
+              </section>
+              <!-- Workflow (#38): several operations chained per file; workflow.js -->
+              <section id="workflow" class="section workflow" data-tools="batch" hidden>
+                <div class="section-head"><div><h2 data-i18n="workflow.title"></h2><p data-i18n="workflow.help"></p></div></div>
+                <div class="workflow-card card">
+                  <div class="workflow-presets">
+                    <div><h3 data-i18n="presets.title"></h3><p class="muted" data-i18n="presets.help"></p></div>
+                    <div id="preset-list" class="preset-list" aria-live="polite"></div>
+                  </div>
+                  <ol id="workflow-steps" class="workflow-steps"></ol>
+                  <p id="workflow-empty" class="muted workflow-empty" data-i18n="workflow.empty"></p>
+                  <div class="workflow-row">
+                    <button id="workflow-add" type="button" class="ghost-button"><svg class="i"><use href="#i-plus" /></svg><span id="workflow-add-label"></span></button>
+                    <button id="workflow-clear" type="button" class="ghost-button danger" hidden><svg class="i"><use href="#i-trash" /></svg><span data-i18n="workflow.clear"></span></button>
+                  </div>
+                  <p id="workflow-active" class="notice neutral batch-hint" hidden><svg class="i"><use href="#i-info" /></svg><span data-i18n="workflow.active"></span></p>
+                  <details class="workflow-library">
+                    <summary data-i18n="workflow.library"></summary>
+                    <div class="workflow-row">
+                      <label class="field workflow-grow"><span data-i18n="workflow.saved"></span><select id="workflow-saved"></select></label>
+                      <button id="workflow-load" type="button" class="ghost-button"><svg class="i"><use href="#i-open" /></svg><span data-i18n="workflow.load"></span></button>
+                      <button id="workflow-delete" type="button" class="ghost-button danger"><svg class="i"><use href="#i-trash" /></svg><span data-i18n="workflow.delete"></span></button>
+                    </div>
+                    <div class="workflow-row">
+                      <label class="field workflow-grow"><span data-i18n="workflow.name"></span><input id="workflow-name" type="text" maxlength="80" autocomplete="off" /></label>
+                      <button id="workflow-save" type="button" class="ghost-button"><svg class="i"><use href="#i-check" /></svg><span data-i18n="workflow.save"></span></button>
+                    </div>
+                    <div class="workflow-row">
+                      <button id="workflow-export" type="button" class="ghost-button"><svg class="i"><use href="#i-download" /></svg><span data-i18n="workflow.export"></span></button>
+                      <button id="workflow-import" type="button" class="ghost-button"><svg class="i"><use href="#i-upload" /></svg><span data-i18n="workflow.import"></span></button>
+                      <input id="workflow-file" type="file" accept=".json,application/json" hidden />
+                    </div>
+                    <p class="muted" data-i18n="workflow.passwordNote"></p>
+                  </details>
+                </div>
+              </section>
+              <section class="section" data-tools="batch-rotate" hidden>
+                <div class="section-head"><div><h2 data-i18n="batch.rotate.title"></h2><p data-i18n="batch.rotate.help"></p></div></div>
+                <div class="segmented compact" data-setting="batchRotate">
+                  <button type="button" class="segment" data-value="90"><b data-i18n="batch.rotate.90"></b></button>
+                  <button type="button" class="segment" data-value="180"><b data-i18n="batch.rotate.180"></b></button>
+                  <button type="button" class="segment" data-value="270"><b data-i18n="batch.rotate.270"></b></button>
+                </div>
+              </section>
+              <section class="section" data-tools="batch-metadata" hidden>
+                <p class="notice neutral batch-hint"><svg class="i"><use href="#i-info" /></svg><span data-i18n="batch.metaHint"></span></p>
+              </section>
+              <section class="section" data-tools="batch-protect batch-unlock" hidden>
+                <p class="notice neutral batch-hint"><svg class="i"><use href="#i-shield" /></svg><span data-i18n="batch.passwordHint"></span></p>
+              </section>
+              <!-- Split -->
+              <section id="split-options" class="section" data-tools="split" hidden>
+                <div class="section-head"><div><h2 data-i18n="split.rule"></h2><p data-i18n="split.ruleHelp"></p></div></div>
+                <div class="segmented four" role="radiogroup">
+                  <button type="button" class="segment active" data-split-mode="every" aria-pressed="true"><b data-i18n="split.every"></b><small data-i18n="split.everyHelp"></small></button>
+                  <button type="button" class="segment" data-split-mode="chunk" aria-pressed="false"><b data-i18n="split.chunk"></b><small data-i18n="split.chunkHelp"></small></button>
+                  <button type="button" class="segment" data-split-mode="after" aria-pressed="false"><b data-i18n="split.after"></b><small data-i18n="split.afterHelp"></small></button>
+                  <button type="button" class="segment" data-split-mode="custom" aria-pressed="false"><b data-i18n="split.custom"></b><small data-i18n="split.customHelp"></small></button>
+                </div>
+                <div class="split-fields">
+                  <div class="field" data-mode-panel="every"><p class="field-note"><svg class="i"><use href="#i-check" /></svg><span data-i18n="split.everyNote"></span></p></div>
+                  <label class="field" data-mode-panel="chunk" hidden><span data-i18n="split.chunkLabel"></span><span class="input-suffix"><input id="chunk-size" type="number" min="1" value="2" inputmode="numeric" /><i data-i18n="split.pagesUnit"></i></span></label>
+                  <label class="field" data-mode-panel="after" hidden><span data-i18n="split.afterLabel"></span><input id="split-after" type="text" inputmode="numeric" data-i18n-placeholder="split.afterPlaceholder" autocomplete="off" /><small data-i18n="split.afterHint"></small></label>
+                  <label class="field" data-mode-panel="custom" hidden><span data-i18n="split.customLabel"></span><input id="custom-groups" type="text" data-i18n-placeholder="split.customPlaceholder" autocomplete="off" /><small data-i18n="split.customHint"></small></label>
+                </div>
+                <div class="plan"><p class="plan-label" data-i18n="split.plan"></p><p id="split-preview-text" class="plan-text"></p><div id="split-chips" class="plan-chips"></div></div>
+              </section>
+              <!-- Word -->
+              <section class="section" data-tools="word" hidden>
+                <div class="section-head"><div><h2 data-i18n="word.approach"></h2><p data-i18n="word.approachHelp"></p></div></div>
+                <div class="option-cards" data-setting="conversionMode">
+                  <button type="button" class="option-card" data-value="fidelity"><span class="option-top"><b data-i18n="word.fidelity"></b><em data-i18n="badge.recommended"></em></span><small data-i18n="word.fidelityHelp"></small></button>
+                  <button type="button" class="option-card" data-value="editable"><span class="option-top"><b data-i18n="word.editable"></b><em data-i18n="badge.flexible"></em></span><small data-i18n="word.editableHelp"></small></button>
+                </div>
+              </section>
+              <!-- Compress -->
+              <section class="section" data-tools="compress" hidden>
+                <div class="section-head"><div><h2 data-i18n="compress.level"></h2><p data-i18n="compress.levelHelp"></p></div></div>
+                <div class="option-cards three" data-setting="compressionLevel">
+                  <button type="button" class="option-card" data-value="light"><span class="option-top"><b data-i18n="compress.light"></b><em data-i18n="compress.lightBadge"></em></span><small data-i18n="compress.lightHelp"></small></button>
+                  <button type="button" class="option-card" data-value="balanced"><span class="option-top"><b data-i18n="compress.balanced"></b><em data-i18n="badge.recommended"></em></span><small data-i18n="compress.balancedHelp"></small></button>
+                  <button type="button" class="option-card" data-value="strong"><span class="option-top"><b data-i18n="compress.strong"></b><em data-i18n="compress.strongBadge"></em></span><small data-i18n="compress.strongHelp"></small></button>
+                </div>
+                <p class="muted compress-state"><span data-i18n="compress.current"></span> <b id="compress-preset-label"></b></p>
+                <details class="advanced" id="compress-advanced">
+                  <summary><span data-i18n="compress.advanced"></span><small data-i18n="compress.advancedHelp"></small></summary>
+                  <div class="form-grid card">
+                    <label class="field"><span><span data-i18n="compress.quality"></span> <output id="compress-quality-out">68</output></span><input id="compress-quality" type="range" min="30" max="95" step="1" value="68" /></label>
+                    <label class="field"><span data-i18n="compress.dpi"></span>
+                      <select id="compress-dpi">
+                        <option value="72">72 dpi</option><option value="96">96 dpi</option><option value="150">150 dpi</option><option value="200" selected>200 dpi</option><option value="300">300 dpi</option><option value="original" data-i18n="compress.dpiOriginal"></option>
+                      </select></label>
+                    <label class="check-row wide"><input id="compress-gray" type="checkbox" /><span data-i18n="compress.gray"></span></label>
+                    <label class="check-row wide"><input id="compress-lossless" type="checkbox" /><span data-i18n="compress.lossless"></span></label>
+                    <p class="muted wide" data-i18n="compress.losslessHelp"></p>
+                    <label class="check-row wide"><input id="compress-strip-metadata" type="checkbox" /><span data-i18n="compress.stripMetadata"></span></label>
+                    <label class="check-row wide"><input id="compress-strip-extras" type="checkbox" /><span data-i18n="compress.stripExtras"></span></label>
+                    <p class="muted wide" data-i18n="compress.stripExtrasHelp"></p>
+                    <p class="muted wide" data-i18n="compress.advancedNote"></p>
+                  </div>
+                </details>
+              </section>
+              <!-- Stamp -->
+              <section class="section" data-tools="stamp" hidden>
+                <div class="toggle-card" id="numbers-card">
+                  <label class="toggle-head"><input id="stamp-numbers" type="checkbox" checked /><span><b data-i18n="stamp.numbers"></b><small data-i18n="stamp.numbersHelp"></small></span></label>
+                  <div class="form-grid">
+                    <label class="field"><span data-i18n="stamp.position"></span>
+                      <select id="stamp-position">
+                        <option value="bottom-center" data-i18n="pos.bottom-center"></option><option value="bottom-right" data-i18n="pos.bottom-right"></option><option value="bottom-left" data-i18n="pos.bottom-left"></option>
+                        <option value="top-center" data-i18n="pos.top-center"></option><option value="top-right" data-i18n="pos.top-right"></option><option value="top-left" data-i18n="pos.top-left"></option>
+                      </select></label>
+                    <label class="field"><span data-i18n="stamp.format"></span>
+                      <select id="stamp-format"><option value="n" data-i18n="fmt.n"></option><option value="n-of-total" data-i18n="fmt.n-of-total"></option><option value="page-n" data-i18n="fmt.page-n"></option><option value="page-n-of-total" data-i18n="fmt.page-n-of-total"></option></select></label>
+                    <label class="field"><span data-i18n="stamp.start"></span><input id="stamp-start" type="number" min="0" value="1" /></label>
+                    <label class="field"><span data-i18n="stamp.size"></span><input id="stamp-size" type="number" min="6" max="48" value="11" /></label>
+                    <label class="check-row wide"><input id="stamp-skip-first" type="checkbox" /><span data-i18n="stamp.skipFirst"></span></label>
+                  </div>
+                </div>
+                <div class="toggle-card" id="watermark-card">
+                  <label class="toggle-head"><input id="stamp-watermark" type="checkbox" /><span><b data-i18n="stamp.watermark"></b><small data-i18n="stamp.watermarkHelp"></small></span></label>
+                  <div class="form-grid">
+                    <label class="field wide"><span data-i18n="stamp.text"></span><input id="watermark-text" type="text" maxlength="120" data-i18n-placeholder="stamp.textPlaceholder" /></label>
+                    <label class="field"><span data-i18n="stamp.color"></span><input id="watermark-color" type="color" value="#d93a28" /></label>
+                    <label class="field"><span><span data-i18n="stamp.opacity"></span> <output id="opacity-out">15%</output></span><input id="watermark-opacity" type="range" min="5" max="60" value="15" /></label>
+                    <label class="field"><span><span data-i18n="stamp.wmSize"></span> <output id="wm-size-out">56</output></span><input id="watermark-size" type="range" min="16" max="140" value="56" /></label>
+                    <label class="field"><span><span data-i18n="stamp.angle"></span> <output id="angle-out">45°</output></span><input id="watermark-angle" type="range" min="-90" max="90" step="15" value="45" /></label>
+                  </div>
+                </div>
+                <label class="field"><span data-i18n="stamp.pages"></span><input id="stamp-pages" type="text" data-i18n-placeholder="stamp.pagesPlaceholder" autocomplete="off" /></label>
+              </section>
+              <!-- Metadata -->
+              <section class="section" data-tools="metadata" hidden>
+                <div class="section-head"><div><h2 data-i18n="meta.section"></h2><p data-i18n="meta.sectionHelp"></p></div></div>
+                <div class="form-grid card">
+                  <label class="field wide"><span data-i18n="meta.title"></span><input id="meta-title" type="text" maxlength="1000" /></label>
+                  <label class="field"><span data-i18n="meta.author"></span><input id="meta-author" type="text" maxlength="1000" /></label>
+                  <label class="field"><span data-i18n="meta.subject"></span><input id="meta-subject" type="text" maxlength="1000" /></label>
+                  <label class="field wide"><span data-i18n="meta.keywords"></span><input id="meta-keywords" type="text" maxlength="1000" data-i18n-placeholder="meta.keywordsPlaceholder" /></label>
+                  <label class="field wide"><span data-i18n="meta.creator"></span><input id="meta-creator" type="text" maxlength="1000" /></label>
+                  <p id="meta-info" class="muted wide" data-no-batch data-i18n="meta.waiting"></p>
+                </div>
+              </section>
+              <!-- PDF → images -->
+              <section class="section" data-tools="images" hidden>
+                <div class="form-grid">
+                  <div class="field"><span data-i18n="images.format"></span>
+                    <div class="segmented compact six" data-setting="imageFormat"><button type="button" class="segment" data-value="png"><b>PNG</b></button><button type="button" class="segment" data-value="jpg"><b>JPG</b></button><button type="button" class="segment" data-value="webp"><b>WebP</b></button><button type="button" class="segment" data-value="tiff"><b>TIFF</b></button><button type="button" class="segment" data-value="bmp"><b>BMP</b></button><button type="button" class="segment" data-value="gif"><b>GIF</b></button></div>
+                    <small data-i18n="images.formatHelp"></small></div>
+                  <div class="field"><span data-i18n="images.dpi"></span>
+                    <div class="segmented compact" data-setting="imageDpi"><button type="button" class="segment" data-value="72"><b>72</b><small data-i18n="images.dpiScreen"></small></button><button type="button" class="segment" data-value="150"><b>150</b><small data-i18n="images.dpiStandard"></small></button><button type="button" class="segment" data-value="300"><b>300</b><small data-i18n="images.dpiPrint"></small></button></div></div>
+                  <div class="field"><span data-i18n="images.color"></span>
+                    <div class="segmented compact" data-setting="imageColor"><button type="button" class="segment" data-value="color"><b data-i18n="images.colorColor"></b></button><button type="button" class="segment" data-value="gray"><b data-i18n="images.colorGray"></b></button><button type="button" class="segment" data-value="bw"><b data-i18n="images.colorBw"></b></button></div></div>
+                  <label class="field" id="img-threshold-field" hidden><span data-i18n="images.threshold"></span><input id="img-threshold" type="range" min="1" max="255" step="1" value="128" /><output id="img-threshold-out">128</output></label>
+                  <label class="field" id="img-quality-field" hidden><span data-i18n="images.quality"></span><input id="img-quality" type="range" min="1" max="100" step="1" value="90" /><output id="img-quality-out">90</output></label>
+                  <label class="field" id="img-compression-field" hidden><span data-i18n="images.compression"></span><select id="img-compression"><option value="lzw">LZW</option><option value="deflate">Deflate (ZIP)</option><option value="jpeg">JPEG</option><option value="none" data-i18n="images.compressionNone"></option></select><small data-i18n="images.compressionHelp"></small></label>
+                  <label class="check-row wide" id="img-lossless-row" hidden><input id="img-lossless" type="checkbox" /><span data-i18n="images.lossless"></span></label>
+                  <label class="check-row wide" id="img-multipage-row" hidden><input id="img-multipage" type="checkbox" /><span data-i18n="images.multipage"></span></label>
+                  <label class="field wide"><span data-i18n="images.pages"></span><input id="image-pages" type="text" data-i18n-placeholder="images.pagesPlaceholder" autocomplete="off" /></label>
+                </div>
+              </section>
+              <!-- Images → PDF -->
+              <section class="section" data-tools="fromimages" hidden>
+                <div class="section-head"><div><h2 data-i18n="fromimages.layout"></h2><p data-i18n="fromimages.layoutHelp"></p></div></div>
+                <div class="form-grid">
+                  <div class="field"><span data-i18n="fromimages.size"></span>
+                    <div class="segmented compact" data-setting="pageSize"><button type="button" class="segment" data-value="fit"><b data-i18n="fromimages.fit"></b></button><button type="button" class="segment" data-value="a4"><b>A4</b></button><button type="button" class="segment" data-value="letter"><b>Letter</b></button></div></div>
+                  <div class="field"><span data-i18n="fromimages.orientation"></span>
+                    <div class="segmented compact" data-setting="orientation"><button type="button" class="segment" data-value="auto"><b data-i18n="fromimages.auto"></b></button><button type="button" class="segment" data-value="portrait"><b data-i18n="fromimages.portrait"></b></button><button type="button" class="segment" data-value="landscape"><b data-i18n="fromimages.landscape"></b></button></div></div>
+                  <div class="field"><span data-i18n="fromimages.margin"></span>
+                    <div class="segmented compact" data-setting="margin"><button type="button" class="segment" data-value="none"><b data-i18n="fromimages.none"></b></button><button type="button" class="segment" data-value="small"><b data-i18n="fromimages.small"></b></button><button type="button" class="segment" data-value="large"><b data-i18n="fromimages.large"></b></button></div></div>
+                </div>
+              </section>
+              <!-- Office -> PDF (needs an installed LibreOffice) -->
+              <section class="section" data-tools="office" hidden>
+                <div id="office-status" class="notice neutral"><svg class="i"><use href="#i-office" /></svg><p data-i18n="office.checking"></p></div>
+                <div id="office-missing" class="notice warn" hidden>
+                  <svg class="i"><use href="#i-alert" /></svg>
+                  <div class="notice-body">
+                    <p><b data-i18n="office.missingTitle"></b> <span data-i18n="office.missingBody"></span></p>
+                    <code id="office-install"></code>
+                    <p class="muted"><a href="https://www.libreoffice.org/download/download/" target="_blank" rel="noopener" data-i18n="office.download"></a></p>
+                  </div>
+                  <div class="notice-actions">
+                    <button type="button" id="office-open-settings" class="ghost-button" data-i18n="office.openSettings"></button>
+                    <button type="button" id="office-recheck" class="ghost-button" data-i18n="office.recheck"></button>
+                  </div>
+                </div>
+                <div id="office-options">
+                  <div class="form-grid">
+                    <label class="check-row wide" data-no-batch><input id="office-merge" type="checkbox" /><span data-i18n="office.merge"></span></label>
+                    <p class="muted wide" data-no-batch data-i18n="office.mergeHelp"></p>
+                    <p class="muted wide" data-i18n="office.note"></p>
+                  </div>
+                </div>
+              </section>
+              <!-- HTML -> PDF (needs an installed Chromium-based browser: Edge, Chrome, Chromium) -->
+              <section class="section" data-tools="htmlpdf html" hidden>
+                <div id="html-status" class="notice neutral"><svg class="i"><use href="#i-office" /></svg><p data-i18n="html.checking"></p></div>
+                <div id="html-missing" class="notice warn" hidden>
+                  <svg class="i"><use href="#i-alert" /></svg>
+                  <div class="notice-body">
+                    <p><b data-i18n="html.missingTitle"></b> <span data-i18n="html.missingBody"></span></p>
+                    <code id="html-install"></code>
+                  </div>
+                  <div class="notice-actions">
+                    <button type="button" id="html-open-settings" class="ghost-button" data-i18n="html.openSettings"></button>
+                    <button type="button" id="html-recheck" class="ghost-button" data-i18n="html.recheck"></button>
+                  </div>
+                </div>
+                <div id="html-options">
+                  <div class="notice neutral"><svg class="i"><use href="#i-info" /></svg><p data-i18n="html.localOnly"></p></div>
+                  <div class="form-grid">
+                    <label class="field"><span data-i18n="html.paper"></span><select id="html-paper"><option value="a4">A4</option><option value="letter">Letter</option><option value="a3">A3</option><option value="legal">Legal</option></select></label>
+                    <label class="field"><span data-i18n="html.orientation"></span><select id="html-orientation"><option value="portrait" data-i18n="html.portrait"></option><option value="landscape" data-i18n="html.landscape"></option></select></label>
+                    <label class="field"><span data-i18n="html.margins"></span><select id="html-margins"><option value="none" data-i18n="html.marginNone"></option><option value="narrow" data-i18n="html.marginNarrow"></option><option value="normal" data-i18n="html.marginNormal" selected></option></select></label>
+                    <label class="field"><span data-i18n="html.scale"></span><input id="html-scale" type="number" min="25" max="200" step="5" value="100" inputmode="numeric" /></label>
+                    <label class="check-row wide"><input id="html-background" type="checkbox" checked /><span data-i18n="html.background"></span></label>
+                    <label class="check-row wide"><input id="html-javascript" type="checkbox" /><span data-i18n="html.javascript"></span></label>
+                    <p class="muted wide" data-i18n="html.javascriptHelp"></p>
+                    <label class="check-row wide" data-no-batch><input id="html-merge" type="checkbox" /><span data-i18n="html.merge"></span></label>
+                    <p class="muted wide" data-no-batch data-i18n="html.mergeHelp"></p>
+                    <label class="field wide" id="html-entry-field" data-no-batch hidden><span data-i18n="html.entry"></span><select id="html-entry"></select><small class="muted" data-i18n="html.entryHelp"></small></label>
+                  </div>
+                </div>
+              </section>
+              <!-- OCR -->
+              <section class="section" data-tools="ocr" hidden>
+                <div id="ocr-status" class="notice neutral"><svg class="i"><use href="#i-ocr" /></svg><p data-i18n="ocr.checking"></p></div>
+                <div id="ocr-missing" class="notice warn" hidden>
+                  <svg class="i"><use href="#i-alert" /></svg>
+                  <div class="notice-body">
+                    <p><b data-i18n="ocr.missingTitle"></b> <span data-i18n="ocr.missingBody"></span></p>
+                    <code id="ocr-install"></code>
+                  </div>
+                  <button type="button" id="ocr-recheck" class="ghost-button" data-i18n="ocr.recheck"></button>
+                </div>
+                <div id="ocr-options">
+                  <div class="section-head"><div><h2 data-i18n="ocr.languages"></h2><p data-i18n="ocr.languagesHelp"></p></div></div>
+                  <div id="ocr-languages" class="chip-group"></div>
+                  <div class="section-head spaced"><div><h2 data-i18n="ocr.mode"></h2></div></div>
+                  <div class="segmented two" data-setting="ocrMode">
+                    <button type="button" class="segment" data-value="skip-text"><b data-i18n="ocr.skipText"></b><small data-i18n="ocr.skipTextHelp"></small></button>
+                    <button type="button" class="segment" data-value="all"><b data-i18n="ocr.all"></b><small data-i18n="ocr.allHelp"></small></button>
+                  </div>
+                </div>
+              </section>
+              <!-- PDF/A (Ghostscript) -->
+              <section class="section" data-tools="pdfa" hidden>
+                <div id="pdfa-status" class="notice neutral"><svg class="i"><use href="#i-office" /></svg><p data-i18n="pdfa.checking"></p></div>
+                <div id="pdfa-missing" class="notice warn" hidden>
+                  <svg class="i"><use href="#i-alert" /></svg>
+                  <div class="notice-body">
+                    <p><b data-i18n="pdfa.missingTitle"></b> <span data-i18n="pdfa.missingBody"></span></p>
+                    <p id="pdfa-missing-note" hidden></p>
+                    <code id="pdfa-install"></code>
+                  </div>
+                  <div class="notice-actions">
+                    <button type="button" id="pdfa-recheck" class="ghost-button" data-i18n="pdfa.recheck"></button>
+                    <button type="button" id="pdfa-open-settings" class="ghost-button" data-i18n="pdfa.openSettings"></button>
+                  </div>
+                </div>
+                <div id="pdfa-options">
+                  <div class="section-head"><div><h2 data-i18n="pdfa.level"></h2><p data-i18n="pdfa.levelHelp"></p></div></div>
+                  <div class="segmented three">
+                    <button type="button" class="segment" data-pdfa-level="2b" aria-pressed="true"><b data-i18n="pdfa.l2b"></b><small data-i18n="pdfa.l2bHelp"></small></button>
+                    <button type="button" class="segment" data-pdfa-level="3b" aria-pressed="false"><b data-i18n="pdfa.l3b"></b><small data-i18n="pdfa.l3bHelp"></small></button>
+                    <button type="button" class="segment" data-pdfa-level="1b" aria-pressed="false"><b data-i18n="pdfa.l1b"></b><small data-i18n="pdfa.l1bHelp"></small></button>
+                  </div>
+                  <p class="notice neutral batch-hint"><svg class="i"><use href="#i-info" /></svg><span data-i18n="pdfa.limits"></span></p>
+                </div>
+              </section>
+              <!-- Repair -->
+              <section class="section" data-tools="repair" hidden>
+                <div class="section-head"><div><h2 data-i18n="repair.section"></h2><p data-i18n="repair.sectionHelp"></p></div></div>
+              </section>
+              <!-- Extract content -->
+              <section class="section" data-tools="extract" hidden>
+                <div class="section-head"><div><h2 data-i18n="extract.mode"></h2></div></div>
+                <div class="segmented" data-setting="extractMode">
+                  <button type="button" class="segment" data-value="text"><b data-i18n="extract.text"></b><small data-i18n="extract.textHelp"></small></button>
+                  <button type="button" class="segment" data-value="images"><b data-i18n="extract.images"></b><small data-i18n="extract.imagesHelp"></small></button>
+                  <button type="button" class="segment" data-value="tables"><b data-i18n="extract.tables"></b><small data-i18n="extract.tablesHelp"></small></button>
+                </div>
+                <div class="form-grid">
+                  <label class="field wide"><span data-i18n="extract.pages"></span><input id="extract-pages" type="text" data-i18n-placeholder="extract.pagesPlaceholder" autocomplete="off" /></label>
+                  <label class="check-row wide" data-extract-only="text"><input id="extract-layout" type="checkbox" /><span data-i18n="extract.layout"></span></label>
+                  <p class="muted wide" data-extract-only="text" data-i18n="extract.ocrHint"></p>
+                  <p class="muted wide" data-extract-only="images" data-i18n="extract.imagesNote" hidden></p>
+                  <p class="muted wide" data-extract-only="tables" data-i18n="extract.tablesNote" hidden></p>
+                </div>
+              </section>
+              <!-- Protect -->
+              <section class="section" data-tools="protect" hidden>
+                <div class="section-head"><div><h2 data-i18n="protect.section"></h2><p data-i18n="protect.sectionHelp"></p></div></div>
+                <div class="form-grid card">
+                  <label class="field"><span data-i18n="protect.userPassword"></span><span class="pw-wrap"><input id="protect-user" type="password" maxlength="128" autocomplete="new-password" autocapitalize="off" spellcheck="false" /><button type="button" class="icon-button" data-toggle-password="protect-user" aria-pressed="false" data-i18n-aria="pw.show" data-i18n-title="pw.show"><svg class="i"><use href="#i-eye" /></svg></button></span></label>
+                  <label class="field"><span data-i18n="protect.confirmPassword"></span><span class="pw-wrap"><input id="protect-confirm" type="password" maxlength="128" autocomplete="new-password" autocapitalize="off" spellcheck="false" /><button type="button" class="icon-button" data-toggle-password="protect-confirm" aria-pressed="false" data-i18n-aria="pw.show" data-i18n-title="pw.show"><svg class="i"><use href="#i-eye" /></svg></button></span></label>
+                  <label class="field wide"><span data-i18n="protect.ownerPassword"></span><span class="pw-wrap"><input id="protect-owner" type="password" maxlength="128" autocomplete="new-password" autocapitalize="off" spellcheck="false" /><button type="button" class="icon-button" data-toggle-password="protect-owner" aria-pressed="false" data-i18n-aria="pw.show" data-i18n-title="pw.show"><svg class="i"><use href="#i-eye" /></svg></button></span><small data-i18n="protect.ownerHelp"></small></label>
+                  <p id="protect-status" class="muted wide" role="status"></p>
+                </div>
+                <div class="section-head spaced"><div><h2 data-i18n="protect.permissions"></h2><p data-i18n="protect.permissionsHelp"></p></div></div>
+                <div class="form-grid card">
+                  <label class="check-row wide"><input id="protect-print" type="checkbox" checked /><span data-i18n="protect.allowPrint"></span></label>
+                  <label class="check-row wide"><input id="protect-copy" type="checkbox" checked /><span data-i18n="protect.allowCopy"></span></label>
+                  <label class="check-row wide"><input id="protect-modify" type="checkbox" checked /><span data-i18n="protect.allowModify"></span></label>
+                </div>
+              </section>
+              <!-- Unlock -->
+              <section class="section" data-tools="unlock" hidden>
+                <div class="section-head"><div><h2 data-i18n="unlock.section"></h2><p data-i18n="unlock.sectionHelp"></p></div></div>
+                <div class="form-grid card">
+                  <label class="field wide"><span data-i18n="unlock.password"></span><span class="pw-wrap"><input id="unlock-password" type="password" maxlength="128" autocomplete="current-password" autocapitalize="off" spellcheck="false" /><button type="button" class="icon-button" data-toggle-password="unlock-password" aria-pressed="false" data-i18n-aria="pw.show" data-i18n-title="pw.show"><svg class="i"><use href="#i-eye" /></svg></button></span><small data-i18n="unlock.passwordHelp"></small></label>
+                </div>
+              </section>
+              <!-- Signatures: certificate and options (digital signature only) -->
+              <section class="section" data-tools="digisign" hidden>
+                <div class="section-head"><div><h2 data-i18n="digisign.cert"></h2></div></div>
+                <div class="form-grid card">
+                  <label class="field wide"><span data-i18n="digisign.certFile"></span><input id="dsig-cert" type="file" accept=".p12,.pfx,application/x-pkcs12" /><small data-i18n="digisign.certHelp"></small></label>
+                  <label class="field wide"><span data-i18n="digisign.password"></span><span class="pw-wrap"><input id="dsig-password" type="password" maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false" /><button type="button" class="icon-button" data-toggle-password="dsig-password" aria-pressed="false" data-i18n-aria="pw.show" data-i18n-title="pw.show"><svg class="i"><use href="#i-eye" /></svg></button></span></label>
+                  <label class="field wide"><span data-i18n="digisign.reason"></span><input id="dsig-reason" type="text" maxlength="200" autocomplete="off" data-i18n-placeholder="digisign.reasonPlaceholder" /></label>
+                  <label class="field"><span data-i18n="digisign.location"></span><input id="dsig-location" type="text" maxlength="200" autocomplete="off" /></label>
+                  <label class="field"><span data-i18n="digisign.contact"></span><input id="dsig-contact" type="text" maxlength="200" autocomplete="off" /></label>
+                </div>
+                <div class="section-head spaced"><div><h2 data-i18n="digisign.type"></h2></div></div>
+                <div class="segmented two" data-setting="digiType">
+                  <button type="button" class="segment" data-value="approval"><b data-i18n="digisign.approval"></b><small data-i18n="digisign.approvalHelp"></small></button>
+                  <button type="button" class="segment" data-value="certify"><b data-i18n="digisign.certify"></b><small data-i18n="digisign.certifyHelp"></small></button>
+                </div>
+                <div class="form-grid sig-gap" data-dsig-only="certify" hidden>
+                  <label class="field wide"><span data-i18n="digisign.permission"></span>
+                    <select id="dsig-permission">
+                      <option value="form_filling" data-i18n="digisign.permForms"></option>
+                      <option value="no_changes" data-i18n="digisign.permNone"></option>
+                      <option value="form_filling_and_annotations" data-i18n="digisign.permAnnotations"></option>
+                    </select></label>
+                </div>
+                <p class="muted sig-gap" data-i18n="digisign.profile"></p>
+                <div class="sig-card sig-gap">
+                  <label class="check-row"><input id="dsig-tsa-on" type="checkbox" /><span data-i18n="digisign.tsaOn"></span></label>
+                  <div class="form-grid" id="dsig-tsa-fields" hidden>
+                    <label class="field wide"><span data-i18n="digisign.tsaUrl"></span><input id="dsig-tsa-url" type="url" maxlength="2048" autocomplete="off" spellcheck="false" data-i18n-placeholder="digisign.tsaPlaceholder" /></label>
+                  </div>
+                  <p class="muted sig-note" data-i18n="digisign.tsaNote"></p>
+                </div>
+                <div class="sig-card sig-gap">
+                  <label class="check-row"><input id="dsig-visible" type="checkbox" /><span data-i18n="digisign.visible"></span></label>
+                  <p class="muted sig-note" data-i18n="digisign.visibleHelp"></p>
+                  <div class="sig-look" id="dsig-look" hidden>
+                    <div class="segmented two" data-setting="digiLook">
+                      <button type="button" class="segment" data-value="text"><b data-i18n="digisign.lookText"></b><small data-i18n="digisign.lookTextHelp"></small></button>
+                      <button type="button" class="segment" data-value="image"><b data-i18n="digisign.lookImage"></b><small data-i18n="digisign.lookImageHelp"></small></button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+              <!-- Flatten (batch) -->
+              <section class="section" data-tools="batch-flatten" hidden>
+                <div class="form-grid card">
+                  <label class="check-row wide"><input id="bflat-all" type="checkbox" /><span data-i18n="forms.flattenAll"></span></label>
+                  <label class="check-row wide"><input id="bflat-sig" type="checkbox" /><span data-i18n="forms.allowSig"></span></label>
+                </div>
+              </section>
+              <!-- Bookmarks and attachments (batch) -->
+              <section class="section" data-tools="batch-bookmarks-auto" hidden>
+                <div class="form-grid card">
+                  <label class="field"><span data-i18n="bookmarks.levels"></span><select id="bbm-levels"><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option></select></label>
+                  <label class="check-row wide"><input id="bbm-replace" type="checkbox" /><span data-i18n="bookmarks.batchReplace"></span></label>
+                  <label class="check-row wide"><input id="bbm-show" type="checkbox" checked /><span data-i18n="bookmarks.showOnOpen"></span></label>
+                  <label class="check-row wide"><input id="bbm-sig" type="checkbox" /><span data-i18n="forms.allowSig"></span></label>
+                  <p class="muted wide" data-i18n="bookmarks.batchHelp"></p>
+                </div>
+              </section>
+              <section class="section" data-tools="batch-bookmarks-remove" hidden>
+                <div class="form-grid card">
+                  <label class="check-row wide"><input id="bbmr-sig" type="checkbox" /><span data-i18n="forms.allowSig"></span></label>
+                </div>
+              </section>
+              <section class="section" data-tools="batch-attachments-remove" hidden>
+                <div class="form-grid card">
+                  <label class="check-row wide"><input id="batt-sig" type="checkbox" /><span data-i18n="forms.allowSig"></span></label>
+                  <p class="muted wide" data-i18n="attachments.batchHelp"></p>
+                </div>
+              </section>
+              <!-- PDF -> PowerPoint -->
+              <section class="section" data-tools="powerpoint" hidden>
+                <div class="section-head"><div><h2 data-i18n="powerpoint.approach"></h2><p data-i18n="powerpoint.approachHelp"></p></div></div>
+                <div class="option-cards" data-setting="pptxMode">
+                  <button type="button" class="option-card" data-value="fidelity"><span class="option-top"><b data-i18n="powerpoint.fidelity"></b><em data-i18n="badge.recommended"></em></span><small data-i18n="powerpoint.fidelityHelp"></small></button>
+                  <button type="button" class="option-card" data-value="editable"><span class="option-top"><b data-i18n="powerpoint.editable"></b><em data-i18n="badge.flexible"></em></span><small data-i18n="powerpoint.editableHelp"></small></button>
+                </div>
+                <div class="form-grid">
+                  <div class="field"><span data-i18n="powerpoint.dpi"></span>
+                    <div class="segmented compact" data-setting="pptxDpi"><button type="button" class="segment" data-value="100"><b>100</b></button><button type="button" class="segment" data-value="150"><b>150</b></button><button type="button" class="segment" data-value="200"><b>200</b></button></div></div>
+                  <label class="field"><span data-i18n="powerpoint.pages"></span><input id="pptx-pages" type="text" data-i18n-placeholder="powerpoint.pagesPlaceholder" autocomplete="off" /></label>
+                  <label class="check-row wide"><input id="pptx-notes" type="checkbox" /><span data-i18n="powerpoint.notes"></span></label>
+                </div>
+              </section>
+            </div>
+            <section id="result" class="result" hidden aria-live="polite">
+              <div class="result-head">
+                <span class="result-icon"><svg class="i"><use href="#i-check" /></svg></span>
+                <strong id="result-title"></strong>
+                <small id="result-time" class="result-time"></small>
+              </div>
+              <small id="result-detail" class="result-detail"></small>
+              <div id="result-sizes" class="result-sizes" hidden>
+                <div class="size-row"><span data-i18n="stage.before">Önce</span><span class="size-bar"><i id="size-before-bar"></i></span><span id="size-before"></span></div>
+                <div class="size-row after"><span data-i18n="stage.after">Sonra</span><span class="size-bar"><i id="size-after-bar"></i></span><strong id="size-after"></strong></div>
+              </div>
+              <div class="result-actions">
+                <button id="result-save" class="outline-button" type="button" hidden><span data-i18n="result.save"></span></button>
+                <button id="result-reveal" class="outline-button" type="button" hidden><span data-i18n="result.reveal"></span></button>
+                <button id="result-open" class="primary-button" type="button" hidden><span data-i18n="result.open"></span></button>
+              </div>
+              <div id="result-next" class="result-next" hidden><span data-i18n="result.next">Devam et</span><div id="result-next-list" class="result-next-list"></div></div>
+            </section>
+            <footer class="actionbar">
+              <div id="message" class="message" role="status" aria-live="assertive" hidden></div>
+              <p id="action-status" class="action-status"></p>
+              <button id="submit-button" class="primary-button" type="submit" disabled>
+                <span class="spinner" aria-hidden="true"></span>
+                <span id="button-label"></span>
+              </button>
+            </footer>
+          </div>
+
+          <div class="stage" id="content">
+            <label id="dropzone" class="dropzone">
+              <input id="file-input" name="files" type="file" accept="application/pdf,.pdf" multiple />
+              <span class="drop-art" aria-hidden="true"><span class="drop-sheet back"></span><span class="drop-sheet front"><svg class="i"><use href="#i-upload" /></svg></span></span>
+              <span class="drop-copy">
+                <strong id="drop-title"></strong>
+                <small id="drop-hint" data-i18n="stage.drop">Önizleme burada görünecek.</small>
+              </span>
+              <span class="drop-actions">
+                <span class="dark-button" data-i18n="home.choose">Dosya seç</span>
+                <small><span data-i18n="stage.or">ya da</span> <kbd class="mod-key">Ctrl</kbd> <kbd>O</kbd></small>
+              </span>
+              <span class="drop-compact"><svg class="i"><use href="#i-plus" /></svg><span data-i18n="files.add">Dosya ekle</span></span>
+            </label>
+            <section id="queue-section" class="section" hidden>
+              <div class="section-head">
+                <div><h2 id="queue-title"></h2><p id="queue-help"></p></div>
+                <div class="section-actions">
+                  <button id="add-more" class="ghost-button" type="button"><svg class="i"><use href="#i-plus" /></svg><span data-i18n="files.add">Dosya ekle</span></button>
+                  <button id="clear-files" class="ghost-button danger" type="button"><svg class="i"><use href="#i-trash" /></svg><span data-i18n="files.clear">Temizle</span></button>
+                </div>
+              </div>
+              <div id="file-list" class="file-list" aria-live="polite"></div>
+            </section>
+            <!-- Batch: progress of the running job -->
+            <section id="batch-progress" class="section batch-progress" data-batch-progress hidden aria-live="polite">
+              <div class="batch-head">
+                <div class="batch-title"><strong id="batch-state"></strong><small id="batch-detail"></small></div>
+                <div class="batch-actions">
+                  <button id="batch-cancel" type="button" class="ghost-button danger" hidden><svg class="i"><use href="#i-x" /></svg><span id="batch-cancel-label" data-i18n="batch.cancel"></span></button>
+                  <button id="batch-save" type="button" class="ghost-button" hidden><svg class="i"><use href="#i-download" /></svg><span data-i18n="batch.save"></span></button>
+                  <button id="batch-dismiss" type="button" class="ghost-button" hidden><svg class="i"><use href="#i-trash" /></svg><span data-i18n="batch.dismiss"></span></button>
+                </div>
+              </div>
+              <div id="batch-bar" class="batch-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="batch-bar-fill"></span></div>
+              <ul id="batch-items" class="batch-items"></ul>
+            </section>
+            <!-- Organize -->
+            <section id="organize-options" class="section organize" data-tools="organize" hidden>
+              <div class="section-head"><div><h2 data-i18n="organize.sources"></h2><p data-i18n="organize.sourcesHelp"></p></div></div>
+              <div id="source-library" class="source-library"></div>
+              <div class="section-head">
+                <div><h2><span data-i18n="organize.output"></span> <span id="sequence-count" class="count"></span></h2><p data-i18n="organize.outputHelp"></p></div>
+                <div class="section-actions">
+                  <button id="rotate-all" class="ghost-button" type="button"><svg class="i"><use href="#i-rotate" /></svg><span data-i18n="organize.rotateAll"></span></button>
+                  <button id="reverse-pages" class="ghost-button" type="button"><svg class="i"><use href="#i-reverse" /></svg><span data-i18n="organize.reverse"></span></button>
+                  <button id="clear-pages" class="ghost-button danger" type="button"><svg class="i"><use href="#i-trash" /></svg><span data-i18n="organize.clear"></span></button>
+                </div>
+              </div>
+              <div id="replace-notice" class="notice" hidden>
+                <svg class="i"><use href="#i-swap" /></svg>
+                <p><b data-i18n="organize.replaceTitle"></b> <span data-i18n="organize.replaceBody"></span></p>
+                <button type="button" id="cancel-replace" class="ghost-button" data-i18n="organize.cancel"></button>
+              </div>
+              <div id="page-sequence" class="page-grid sequence" aria-live="polite"></div>
+            </section>
+            <!-- Crop pages -->
+            <section class="section" data-tools="crop" hidden>
+              <div class="section-head"><div><h2 data-i18n="crop.mode"></h2></div></div>
+              <div class="segmented two" data-setting="cropMode">
+                <button type="button" class="segment" data-value="margins"><b data-i18n="crop.margins"></b><small data-i18n="crop.marginsHelp"></small></button>
+                <button type="button" class="segment" data-value="auto"><b data-i18n="crop.auto"></b><small data-i18n="crop.autoHelp"></small></button>
+              </div>
+              <div class="crop-layout">
+                <div class="form-grid crop-fields">
+                  <div class="wide crop-sides" data-crop-only="margins">
+                    <label class="field"><span data-i18n="crop.top"></span><input id="crop-top" data-crop-side type="number" min="0" max="200" step="0.5" value="0" inputmode="decimal" /></label>
+                    <label class="field"><span data-i18n="crop.right"></span><input id="crop-right" data-crop-side type="number" min="0" max="200" step="0.5" value="0" inputmode="decimal" /></label>
+                    <label class="field"><span data-i18n="crop.bottom"></span><input id="crop-bottom" data-crop-side type="number" min="0" max="200" step="0.5" value="0" inputmode="decimal" /></label>
+                    <label class="field"><span data-i18n="crop.left"></span><input id="crop-left" data-crop-side type="number" min="0" max="200" step="0.5" value="0" inputmode="decimal" /></label>
+                  </div>
+                  <label class="check-row wide" data-crop-only="margins"><input id="crop-link" type="checkbox" checked /><span data-i18n="crop.link"></span></label>
+                  <label class="field wide" data-crop-only="auto" hidden><span data-i18n="crop.padding"></span><input id="crop-padding" type="number" min="0" max="200" step="0.5" value="5" inputmode="decimal" /></label>
+                  <div class="wide" data-crop-only="auto" hidden>
+                    <button type="button" id="crop-detect" class="ghost-button" data-i18n="crop.detect"></button>
+                  </div>
+                  <label class="field wide"><span data-i18n="crop.pages"></span><input id="crop-pages" type="text" data-i18n-placeholder="crop.pagesPlaceholder" autocomplete="off" /></label>
+                  <label class="check-row wide"><input id="crop-permanent" type="checkbox" /><span data-i18n="crop.permanent"></span></label>
+                  <p class="muted wide" data-i18n="crop.note"></p>
+                </div>
+                <figure class="crop-preview" id="crop-preview" hidden>
+                  <div class="crop-stage" id="crop-stage">
+                    <img id="crop-image" alt="" draggable="false" />
+                    <div class="crop-box" id="crop-box" hidden></div>
+                  </div>
+                  <figcaption id="crop-caption" class="muted"></figcaption>
+                </figure>
+              </div>
+            </section>
+            <!-- Clean up scan -->
+            <section class="section" data-tools="scan" hidden>
+              <div class="section-head"><div><h2 data-i18n="scan.steps"></h2><p data-i18n="scan.stepsHelp"></p></div></div>
+              <div class="form-grid card scan-steps">
+                <div class="scan-step wide">
+                  <label class="check-row"><input id="scan-blank" type="checkbox" checked /><span><b data-i18n="scan.blank"></b><small data-i18n="scan.blankHelp"></small></span></label>
+                  <div class="scan-sub">
+                    <label class="field"><span data-i18n="scan.sensitivity"></span>
+                      <select id="scan-sensitivity">
+                        <option value="low" data-i18n="scan.sensLow"></option>
+                        <option value="medium" selected data-i18n="scan.sensMedium"></option>
+                        <option value="high" data-i18n="scan.sensHigh"></option>
+                      </select></label>
+                    <label class="check-row"><input id="scan-report-only" type="checkbox" /><span data-i18n="scan.reportOnly"></span></label>
+                  </div>
+                </div>
+                <div class="scan-step wide">
+                  <label class="check-row"><input id="scan-rotate" type="checkbox" checked /><span><b data-i18n="scan.rotate"></b><small data-i18n="scan.rotateHelp"></small></span></label>
+                  <p id="scan-rotate-hint" class="muted scan-sub" data-i18n="scan.rotateNoOcr" hidden></p>
+                </div>
+                <div class="scan-step wide">
+                  <label class="check-row"><input id="scan-deskew" type="checkbox" checked /><span><b data-i18n="scan.deskew"></b><small data-i18n="scan.deskewHelp"></small></span></label>
+                </div>
+                <div class="scan-step wide">
+                  <label class="check-row"><input id="scan-enhance" type="checkbox" /><span><b data-i18n="scan.enhance"></b><small data-i18n="scan.enhanceHelp"></small></span></label>
+                  <div class="scan-sub scan-enhance-fields" id="scan-enhance-fields" hidden>
+                    <label class="field"><span data-i18n="scan.mode"></span>
+                      <select id="scan-mode">
+                        <option value="gray" data-i18n="scan.modeGray"></option>
+                        <option value="color" data-i18n="scan.modeColor"></option>
+                        <option value="bw" data-i18n="scan.modeBw"></option>
+                      </select></label>
+                    <label class="field"><span data-i18n="scan.dpi"></span>
+                      <select id="scan-dpi">
+                        <option value="150">150 dpi</option>
+                        <option value="200" selected>200 dpi</option>
+                        <option value="300">300 dpi</option>
+                        <option value="original" data-i18n="scan.dpiOriginal"></option>
+                      </select></label>
+                    <label class="check-row"><input id="scan-sharpen" type="checkbox" /><span data-i18n="scan.sharpen"></span></label>
+                  </div>
+                </div>
+                <p class="muted wide" data-i18n="scan.note"></p>
+              </div>
+              <div class="scan-analyze" data-scan-single>
+                <button type="button" id="scan-analyze" class="ghost-button" data-i18n="scan.analyze"></button>
+                <span id="scan-analyze-status" class="muted" aria-live="polite"></span>
+              </div>
+              <div id="scan-preview" class="scan-preview" data-scan-single hidden>
+                <p id="scan-summary" class="muted"></p>
+                <ul id="scan-pages" class="scan-pages"></ul>
+              </div>
+            </section>
+            <!-- Redact -->
+            <section class="section" data-tools="redact" hidden>
+              <div class="section-head"><div><h2 data-i18n="redact.mode"></h2></div></div>
+              <div class="notice warn redact-warning"><svg class="i"><use href="#i-shield" /></svg><p data-i18n="redact.warning"></p></div>
+              <div class="segmented two" data-setting="redactMode">
+                <button type="button" class="segment" data-value="search"><b data-i18n="redact.search"></b><small data-i18n="redact.searchHelp"></small></button>
+                <button type="button" class="segment" data-value="areas"><b data-i18n="redact.areas"></b><small data-i18n="redact.areasHelp"></small></button>
+              </div>
+              <div class="redact-layout">
+                <div class="redact-controls">
+                  <div class="form-grid" data-redact-only="search">
+                    <label class="field wide"><span data-i18n="redact.terms"></span><textarea id="redact-terms" rows="4" spellcheck="false" autocomplete="off" data-i18n-placeholder="redact.termsPlaceholder"></textarea><small data-i18n="redact.termsHelp"></small></label>
+                    <div class="wide redact-options">
+                      <label class="check-row"><input id="redact-case" type="checkbox" checked /><span data-i18n="redact.caseInsensitive"></span></label>
+                      <label class="check-row"><input id="redact-word" type="checkbox" /><span data-i18n="redact.wholeWord"></span></label>
+                      <label class="check-row"><input id="redact-regex" type="checkbox" /><span data-i18n="redact.regex"></span></label>
+                    </div>
+                    <fieldset class="wide redact-presets"><legend data-i18n="redact.presets"></legend>
+                      <label class="check-row"><input type="checkbox" data-redact-preset="email" /><span data-i18n="redact.preset.email"></span></label>
+                      <label class="check-row"><input type="checkbox" data-redact-preset="phone" /><span data-i18n="redact.preset.phone"></span></label>
+                      <label class="check-row"><input type="checkbox" data-redact-preset="tckn" /><span data-i18n="redact.preset.tckn"></span></label>
+                      <label class="check-row"><input type="checkbox" data-redact-preset="iban" /><span data-i18n="redact.preset.iban"></span></label>
+                      <label class="check-row"><input type="checkbox" data-redact-preset="card" /><span data-i18n="redact.preset.card"></span></label>
+                      <label class="check-row"><input type="checkbox" data-redact-preset="date" /><span data-i18n="redact.preset.date"></span></label>
+                    </fieldset>
+                    <label class="field wide"><span data-i18n="redact.pages"></span><input id="redact-pages" type="text" data-i18n-placeholder="redact.pagesPlaceholder" autocomplete="off" /></label>
+                    <div class="wide redact-find-row">
+                      <button type="button" id="redact-find" class="ghost-button" data-i18n="redact.find"></button>
+                      <span id="redact-summary" class="muted" role="status" aria-live="polite"></span>
+                    </div>
+                    <div class="wide redact-bulk" id="redact-bulk" hidden>
+                      <button type="button" id="redact-all-on" class="ghost-button" data-i18n="redact.selectAll"></button>
+                      <button type="button" id="redact-all-off" class="ghost-button" data-i18n="redact.selectNone"></button>
+                    </div>
+                    <ul id="redact-results" class="redact-results wide" hidden></ul>
+                  </div>
+                  <div class="form-grid" data-redact-only="areas" hidden>
+                    <p class="muted wide" data-i18n="redact.areasHint"></p>
+                    <label class="check-row wide"><input id="redact-all-pages" type="checkbox" /><span data-i18n="redact.allPages"></span></label>
+                    <label class="field wide"><span data-i18n="redact.areaPages"></span><input id="redact-area-pages" type="text" data-i18n-placeholder="redact.areaPagesPlaceholder" autocomplete="off" /></label>
+                    <ul id="redact-areas" class="redact-results wide" hidden></ul>
+                  </div>
+                  <div class="form-grid redact-output">
+                    <div class="wide segmented two" data-setting="redactFill">
+                      <button type="button" class="segment" data-value="black"><b data-i18n="redact.fillBlack"></b></button>
+                      <button type="button" class="segment" data-value="white"><b data-i18n="redact.fillWhite"></b></button>
+                    </div>
+                    <label class="check-row wide"><input id="redact-label" type="checkbox" /><span data-i18n="redact.label"></span></label>
+                    <label class="check-row wide"><input id="redact-strip" type="checkbox" checked /><span data-i18n="redact.strip"></span></label>
+                  </div>
+                </div>
+                <figure class="redact-viewer" id="redact-viewer" hidden>
+                  <div class="redact-pager">
+                    <button type="button" id="redact-prev" class="icon-button" data-i18n-title="redact.prev" data-i18n-aria="redact.prev"><svg class="i"><use href="#i-up" /></svg></button>
+                    <label class="redact-page-input"><span data-i18n="redact.page"></span> <input id="redact-page" type="number" min="1" value="1" inputmode="numeric" /> <span id="redact-page-total"></span></label>
+                    <button type="button" id="redact-next" class="icon-button" data-i18n-title="redact.next" data-i18n-aria="redact.next"><svg class="i"><use href="#i-down" /></svg></button>
+                  </div>
+                  <div class="redact-stage" id="redact-stage">
+                    <img id="redact-image" alt="" draggable="false" />
+                    <div class="redact-layer" id="redact-layer"></div>
+                  </div>
+                  <figcaption id="redact-caption" class="muted"></figcaption>
+                </figure>
+              </div>
+            </section>
+            <!-- Signatures: the signature picture (visual signature; optional for a visible digital one) -->
+            <section class="section" data-tools="sign digisign" hidden>
+              <div id="sig-maker" hidden>
+                <div class="section-head"><div><h2 data-i18n="sigmaker.title"></h2></div></div>
+                <div class="notice warn sig-warning" data-sign-only="sign"><svg class="i"><use href="#i-alert" /></svg><p data-i18n="sigmaker.notCryptographic"></p></div>
+                <div class="notice warn sig-warning" id="sig-replaces" hidden><svg class="i"><use href="#i-alert" /></svg><p id="sig-replaces-text"></p></div>
+                <div class="segmented three" data-setting="signSource">
+                  <button type="button" class="segment" data-value="draw"><b data-i18n="sigmaker.draw"></b><small data-i18n="sigmaker.drawHelp"></small></button>
+                  <button type="button" class="segment" data-value="type"><b data-i18n="sigmaker.type"></b><small data-i18n="sigmaker.typeHelp"></small></button>
+                  <button type="button" class="segment" data-value="upload"><b data-i18n="sigmaker.upload"></b><small data-i18n="sigmaker.uploadHelp"></small></button>
+                </div>
+                <div class="sig-pane" data-sig-source="draw">
+                  <div class="sig-canvas-wrap">
+                    <canvas id="sig-canvas" width="1200" height="400" role="img" data-i18n-aria="sigmaker.canvasLabel"></canvas>
+                    <span class="sig-canvas-hint muted" id="sig-canvas-hint" data-i18n="sigmaker.drawHint"></span>
+                  </div>
+                  <div class="sig-tools">
+                    <label class="field"><span data-i18n="sigmaker.width"></span><input id="sig-width" type="range" min="2" max="18" value="6" /></label>
+                    <label class="field"><span data-i18n="sigmaker.color"></span><input id="sig-color" type="color" value="#14213d" /></label>
+                    <button type="button" id="sig-undo" class="ghost-button" data-i18n="sigmaker.undo"></button>
+                    <button type="button" id="sig-clear" class="ghost-button danger" data-i18n="sigmaker.clear"></button>
+                  </div>
+                </div>
+                <div class="sig-pane" data-sig-source="type" hidden>
+                  <div class="form-grid">
+                    <label class="field wide"><span data-i18n="sigmaker.name"></span><input id="sig-name-text" type="text" maxlength="80" autocomplete="off" data-i18n-placeholder="sigmaker.namePlaceholder" /></label>
+                    <label class="field"><span data-i18n="sigmaker.color"></span><input id="sig-type-color" type="color" value="#14213d" /></label>
+                  </div>
+                </div>
+                <div class="sig-pane" data-sig-source="upload" hidden>
+                  <label class="field"><span data-i18n="sigmaker.file"></span><input id="sig-upload" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" /><small data-i18n="sigmaker.fileHelp"></small></label>
+                </div>
+                <div class="sig-preview-row">
+                  <figure class="sig-preview" id="sig-preview-box"><img id="sig-preview" alt="" hidden /><figcaption class="muted" id="sig-status" role="status" aria-live="polite"></figcaption></figure>
+                </div>
+                <div class="form-grid sig-gap" data-sign-only="sign">
+                  <label class="check-row"><input id="sig-caption-on" type="checkbox" /><span data-i18n="sigmaker.captionName"></span></label>
+                  <label class="field" id="sig-caption-field" hidden><input id="sig-caption-text" type="text" maxlength="80" autocomplete="off" data-i18n-placeholder="sigmaker.captionNamePlaceholder" /></label>
+                  <label class="check-row wide"><input id="sig-caption-date" type="checkbox" /><span data-i18n="sigmaker.captionDate"></span></label>
+                </div>
+                <div class="form-grid sig-gap" data-sign-only="digisign" hidden>
+                  <label class="check-row"><input id="dsig-show-name" type="checkbox" checked /><span data-i18n="digisign.showName"></span></label>
+                  <label class="check-row"><input id="dsig-show-date" type="checkbox" checked /><span data-i18n="digisign.showDate"></span></label>
+                </div>
+              </div>
+            </section>
+            <!-- Signatures: placement on the page -->
+            <section class="section" data-tools="sign digisign" hidden>
+              <div id="sig-place" hidden>
+                <div class="section-head"><div><h2 data-i18n="sigplace.title"></h2><p id="sig-hint"></p></div></div>
+                <div class="sig-layout">
+                  <figure class="sig-viewer" id="sig-viewer" hidden>
+                    <div class="redact-pager">
+                      <button type="button" id="sig-prev" class="icon-button" data-i18n-title="sigplace.prev" data-i18n-aria="sigplace.prev"><svg class="i"><use href="#i-up" /></svg></button>
+                      <label class="redact-page-input"><span data-i18n="sigplace.page"></span> <input id="sig-page" type="number" min="1" value="1" inputmode="numeric" /> <span id="sig-page-total"></span></label>
+                      <button type="button" id="sig-next" class="icon-button" data-i18n-title="sigplace.next" data-i18n-aria="sigplace.next"><svg class="i"><use href="#i-down" /></svg></button>
+                    </div>
+                    <div class="sig-stage" id="sig-stage">
+                      <img id="sig-page-image" alt="" draggable="false" />
+                      <div class="sig-layer" id="sig-layer"></div>
+                    </div>
+                    <figcaption id="sig-caption" class="muted"></figcaption>
+                  </figure>
+                  <div class="sig-controls" id="sig-controls">
+                    <div class="form-grid" id="sig-scope-box" data-sign-only="sign" hidden>
+                      <label class="field wide"><span data-i18n="sigplace.scope"></span>
+                        <select id="sig-scope">
+                          <option value="page" data-i18n="sigplace.scopePage"></option>
+                          <option value="all" data-i18n="sigplace.scopeAll"></option>
+                          <option value="pages" data-i18n="sigplace.scopePages"></option>
+                        </select></label>
+                      <label class="field wide" id="sig-scope-pages-field" hidden><input id="sig-scope-pages" type="text" autocomplete="off" data-i18n-placeholder="sigplace.pagesPlaceholder" data-i18n-aria="sigplace.scopePages" /></label>
+                    </div>
+                    <ul id="sig-boxes" class="redact-results" hidden></ul>
+                    <p id="sig-none" class="muted"></p>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <!-- Fill form / flatten (forms.js) -->
+            <section class="section" data-tools="forms" hidden>
+              <div class="section-head"><div><h2 data-i18n="forms.fields"></h2></div></div>
+              <p id="frm-status" class="muted" role="status"></p>
+              <div id="frm-notices" class="frm-notices"></div>
+              <div class="frm-layout" id="frm-layout" hidden>
+                <ul id="frm-list" class="frm-list"></ul>
+                <figure class="frm-viewer" id="frm-viewer">
+                  <div class="redact-pager">
+                    <button type="button" id="frm-prev" class="icon-button" data-i18n-title="forms.prev" data-i18n-aria="forms.prev"><svg class="i"><use href="#i-up" /></svg></button>
+                    <label class="redact-page-input"><span data-i18n="forms.viewerPage"></span> <input id="frm-page" type="number" min="1" value="1" inputmode="numeric" /> <span id="frm-page-total"></span></label>
+                    <button type="button" id="frm-next" class="icon-button" data-i18n-title="forms.next" data-i18n-aria="forms.next"><svg class="i"><use href="#i-down" /></svg></button>
+                  </div>
+                  <div class="frm-stage" id="frm-stage">
+                    <img id="frm-page-image" alt="" draggable="false" />
+                    <div class="frm-layer" id="frm-layer"></div>
+                  </div>
+                  <figcaption id="frm-caption" class="muted"></figcaption>
+                </figure>
+              </div>
+              <div class="form-grid card frm-options" id="frm-options" hidden>
+                <label class="check-row wide"><input id="frm-flatten" type="checkbox" /><span data-i18n="forms.flatten"></span></label>
+                <p class="muted wide" data-i18n="forms.flattenHelp"></p>
+                <label class="check-row wide" id="frm-flatten-all-row" hidden><input id="frm-flatten-all" type="checkbox" /><span data-i18n="forms.flattenAll"></span></label>
+                <label class="check-row wide" id="frm-allow-row" hidden><input id="frm-allow-sig" type="checkbox" /><span data-i18n="forms.allowSig"></span></label>
+                <p id="frm-validation" class="muted wide" role="status"></p>
+              </div>
+            </section>
+            <!-- Bookmarks (bookmarks.js) -->
+            <section class="section" data-tools="bookmarks" hidden>
+              <div class="section-head">
+                <div><h2 data-i18n="bookmarks.tree"></h2><p id="bm-status" class="muted" role="status"></p></div>
+              </div>
+              <div id="bm-notices" class="frm-notices"></div>
+              <div id="bm-editor" hidden>
+                <div class="bm-toolbar" role="toolbar" data-i18n-aria="bookmarks.toolbar">
+                  <button type="button" id="bm-add" class="ghost-button"><svg class="i"><use href="#i-plus" /></svg><span data-i18n="bookmarks.add"></span></button>
+                  <button type="button" id="bm-add-child" class="ghost-button" data-i18n="bookmarks.addChild"></button>
+                  <span class="bm-sep"></span>
+                  <button type="button" id="bm-up" class="icon-button" data-i18n-title="bookmarks.moveUp" data-i18n-aria="bookmarks.moveUp"><svg class="i"><use href="#i-up" /></svg></button>
+                  <button type="button" id="bm-down" class="icon-button" data-i18n-title="bookmarks.moveDown" data-i18n-aria="bookmarks.moveDown"><svg class="i"><use href="#i-down" /></svg></button>
+                  <button type="button" id="bm-outdent" class="icon-button" data-i18n-title="bookmarks.outdent" data-i18n-aria="bookmarks.outdent"><svg class="i"><use href="#i-outdent" /></svg></button>
+                  <button type="button" id="bm-indent" class="icon-button" data-i18n-title="bookmarks.indent" data-i18n-aria="bookmarks.indent"><svg class="i"><use href="#i-indent" /></svg></button>
+                  <button type="button" id="bm-delete" class="icon-button danger" data-i18n-title="bookmarks.delete" data-i18n-aria="bookmarks.delete"><svg class="i"><use href="#i-trash" /></svg></button>
+                  <span class="bm-sep"></span>
+                  <button type="button" id="bm-expand" class="ghost-button" data-i18n="bookmarks.expandAll"></button>
+                  <button type="button" id="bm-collapse" class="ghost-button" data-i18n="bookmarks.collapseAll"></button>
+                </div>
+                <div class="bm-layout">
+                  <ul id="bm-tree" class="bm-tree" role="tree" data-i18n-aria="bookmarks.tree"></ul>
+                  <div id="bm-detail" class="bm-detail form-grid card" hidden>
+                    <label class="field wide"><span data-i18n="bookmarks.title.field"></span><input id="bm-title" type="text" maxlength="500" autocomplete="off" /></label>
+                    <label class="field"><span data-i18n="bookmarks.page"></span><input id="bm-page" type="number" min="1" inputmode="numeric" /></label>
+                    <div class="field"><span>&nbsp;</span><button type="button" id="bm-use-picker" class="ghost-button" data-i18n="bookmarks.usePicker"></button></div>
+                    <label class="field"><span data-i18n="bookmarks.view"></span><select id="bm-view"><option value="top" data-i18n="bookmarks.viewTop"></option><option value="fit" data-i18n="bookmarks.viewFit"></option><option value="fit-width" data-i18n="bookmarks.viewFitWidth"></option><option value="xyz" data-i18n="bookmarks.viewXyz"></option></select></label>
+                    <label class="field" id="bm-top-field" hidden><span data-i18n="bookmarks.topOffset"></span><input id="bm-top" type="number" step="1" inputmode="decimal" /></label>
+                    <label class="check-row"><input id="bm-bold" type="checkbox" /><span data-i18n="bookmarks.bold"></span></label>
+                    <label class="check-row"><input id="bm-italic" type="checkbox" /><span data-i18n="bookmarks.italic"></span></label>
+                    <label class="check-row"><input id="bm-color-on" type="checkbox" /><span data-i18n="bookmarks.color"></span> <input id="bm-color" type="color" value="#cf3427" /></label>
+                    <p id="bm-external" class="muted wide" hidden></p>
+                  </div>
+                </div>
+                <div class="bm-generate card">
+                  <div class="bm-generate-row">
+                    <button type="button" id="bm-detect" class="ghost-button" data-i18n="bookmarks.fromHeadings"></button>
+                    <label class="bm-inline"><span data-i18n="bookmarks.levels"></span> <select id="bm-levels"><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option></select></label>
+                    <span class="bm-sep"></span>
+                    <button type="button" id="bm-by-page" class="ghost-button" data-i18n="bookmarks.fromPages"></button>
+                    <label class="bm-inline"><span data-i18n="bookmarks.every"></span> <input id="bm-every" type="number" min="1" value="1" inputmode="numeric" /></label>
+                    <span class="bm-sep"></span>
+                    <button type="button" id="bm-clear" class="ghost-button danger"><svg class="i"><use href="#i-trash" /></svg><span data-i18n="bookmarks.clear"></span></button>
+                  </div>
+                  <div id="bm-proposal" hidden>
+                    <p id="bm-proposal-title" class="bm-proposal-title"></p>
+                    <ul id="bm-proposal-list" class="bm-proposal-list"></ul>
+                    <div class="bm-proposal-actions">
+                      <label class="check-row" id="bm-replace-row"><input id="bm-replace" type="checkbox" /><span data-i18n="bookmarks.replaceExisting"></span></label>
+                      <button type="button" id="bm-apply" class="ghost-button" data-i18n="bookmarks.apply"></button>
+                      <button type="button" id="bm-cancel" class="ghost-button" data-i18n="bookmarks.cancel"></button>
+                    </div>
+                  </div>
+                </div>
+                <details id="bm-picker-box" class="bm-picker-box" open>
+                  <summary><span data-i18n="bookmarks.picker"></span> <span id="bm-picker-page" class="muted"></span></summary>
+                  <div id="bm-picker" class="bm-picker" role="listbox" data-i18n-aria="bookmarks.picker"></div>
+                </details>
+                <div class="form-grid card">
+                  <label class="check-row wide"><input id="bm-show" type="checkbox" /><span data-i18n="bookmarks.showOnOpen"></span></label>
+                  <label class="check-row wide" id="bm-allow-row" hidden><input id="bm-allow-sig" type="checkbox" /><span data-i18n="forms.allowSig"></span></label>
+                  <p id="bm-validation" class="muted wide" role="status"></p>
+                </div>
+              </div>
+            </section>
+            <!-- Attachments (attachments.js) -->
+            <section class="section" data-tools="attachments" hidden>
+              <div class="section-head">
+                <div><h2 data-i18n="attachments.list"></h2><p id="att-status" class="muted" role="status"></p></div>
+                <div class="section-actions"><button type="button" id="att-extract-all" class="ghost-button" hidden><svg class="i"><use href="#i-download" /></svg><span data-i18n="attachments.extractAll"></span></button></div>
+              </div>
+              <div id="att-notices" class="frm-notices"></div>
+              <ul id="att-list" class="att-list"></ul>
+              <div id="att-edit" hidden>
+                <div class="section-head spaced"><div><h2 data-i18n="attachments.addTitle"></h2><p id="att-add-help"></p></div>
+                  <div class="section-actions"><button type="button" id="att-add" class="ghost-button"><svg class="i"><use href="#i-plus" /></svg><span data-i18n="attachments.add"></span></button></div></div>
+                <input id="att-file-input" type="file" multiple hidden />
+                <ul id="att-new" class="att-list"></ul>
+                <div class="form-grid card">
+                  <label class="check-row wide" id="att-allow-row" hidden><input id="att-allow-sig" type="checkbox" /><span data-i18n="forms.allowSig"></span></label>
+                  <p id="att-validation" class="muted wide" role="status"></p>
+                </div>
+              </div>
+            </section>
+            <!-- Annotate (editor.js, annotate.js) -->
+            <section class="section" data-tools="annotate" hidden>
+              <div class="section-head"><div><h2 data-i18n="annotate.section"></h2></div></div>
+              <p id="ann-status" class="muted" role="status"></p>
+              <div id="ann-notices" class="frm-notices"></div>
+              <div id="ann-editor" class="ed-host" hidden></div>
+              <div class="form-grid card ed-footer" id="ann-options" hidden>
+                <label class="field wide"><span data-i18n="annotate.author"></span><input id="ann-author" type="text" maxlength="100" autocomplete="off" /><small data-i18n="annotate.authorHelp"></small></label>
+                <label class="check-row wide"><input id="ann-flatten" type="checkbox" /><span data-i18n="annotate.flatten"></span></label>
+                <p class="muted wide" data-i18n="annotate.flattenHelp"></p>
+                <label class="check-row wide" id="ann-flatten-all-row" hidden><input id="ann-flatten-all" type="checkbox" /><span data-i18n="annotate.flattenAll"></span></label>
+                <label class="check-row wide" id="ann-allow-row" hidden><input id="ann-allow-sig" type="checkbox" /><span data-i18n="annotate.allowSig"></span></label>
+              </div>
+            </section>
+            <!-- Create form (editor.js, formcreate.js) -->
+            <section class="section" data-tools="formcreate" hidden>
+              <div class="section-head"><div><h2 data-i18n="formc.section"></h2></div></div>
+              <p id="fc-status" class="muted" role="status"></p>
+              <div id="fc-notices" class="frm-notices"></div>
+              <div id="fc-editor" class="ed-host" hidden></div>
+              <div class="form-grid card ed-footer" id="fc-options" hidden>
+                <label class="check-row wide" id="fc-allow-row" hidden><input id="fc-allow-sig" type="checkbox" /><span data-i18n="formc.allowSig"></span></label>
+                <p id="fc-validation" class="muted wide" role="status"></p>
+              </div>
+            </section>
+            <!-- Edit content (editor.js, contentedit.js) -->
+            <section class="section" data-tools="contentedit" hidden>
+              <div class="section-head"><div><h2 data-i18n="ce.section"></h2></div></div>
+              <div class="notice warn"><svg class="i"><use href="#i-alert" /></svg><p data-i18n="ce.warn"></p></div>
+              <p id="ce-status" class="muted" role="status"></p>
+              <div id="ce-notices" class="frm-notices"></div>
+              <div id="ce-editor" class="ed-host" hidden></div>
+              <div class="form-grid card ed-footer" id="ce-options" hidden>
+                <p id="ce-summary" class="muted wide" role="status"></p>
+                <label class="check-row wide" id="ce-allow-row" hidden><input id="ce-allow-sig" type="checkbox" /><span data-i18n="ce.allowSig"></span></label>
+              </div>
+              <div id="ce-results" class="ce-results" hidden></div>
+            </section>
+            <!-- Compare PDFs (compare.js) -->
+            <section class="section" data-tools="compare" hidden>
+              <div class="section-head"><div><h2 data-i18n="compare.mode"></h2></div></div>
+              <div class="segmented three" data-setting="compareMode">
+                <button type="button" class="segment" data-value="text"><b data-i18n="compare.modeText"></b><small data-i18n="compare.modeTextHelp"></small></button>
+                <button type="button" class="segment" data-value="visual"><b data-i18n="compare.modeVisual"></b><small data-i18n="compare.modeVisualHelp"></small></button>
+                <button type="button" class="segment" data-value="both"><b data-i18n="compare.modeBoth"></b><small data-i18n="compare.modeBothHelp"></small></button>
+              </div>
+              <div class="form-grid">
+                <label class="field"><span data-i18n="compare.pages"></span><input id="cmp-pages" type="text" data-i18n-placeholder="compare.pagesPlaceholder" autocomplete="off" /></label>
+                <div class="field" data-cmp-visual><span data-i18n="compare.sensitivity"></span>
+                  <div class="segmented compact" data-setting="compareSens"><button type="button" class="segment" data-value="80"><b data-i18n="compare.sensLow"></b></button><button type="button" class="segment" data-value="40"><b data-i18n="compare.sensNormal"></b></button><button type="button" class="segment" data-value="15"><b data-i18n="compare.sensHigh"></b></button></div></div>
+              </div>
+              <div id="cmp-output" class="cmp-output" hidden>
+                <div class="section-head spaced"><div><h2 data-i18n="compare.summaryTitle"></h2><p id="cmp-legend" class="muted"></p></div>
+                  <div class="section-actions"><button type="button" id="cmp-report" class="ghost-button" data-i18n-title="compare.reportHelp"><svg class="i"><use href="#i-download" /></svg><span data-i18n="compare.report"></span></button></div></div>
+                <div id="cmp-summary" class="cmp-summary"></div>
+                <div class="cmp-layout">
+                  <ul id="cmp-list" class="cmp-list"></ul>
+                  <div class="cmp-viewer" id="cmp-viewer">
+                    <div class="redact-pager">
+                      <button type="button" id="cmp-prev" class="icon-button" data-i18n-title="compare.prev" data-i18n-aria="compare.prev"><svg class="i"><use href="#i-up" /></svg></button>
+                      <span id="cmp-pair" class="cmp-pair"></span>
+                      <button type="button" id="cmp-next" class="icon-button" data-i18n-title="compare.next" data-i18n-aria="compare.next"><svg class="i"><use href="#i-down" /></svg></button>
+                    </div>
+                    <div class="cmp-sides">
+                      <figure class="cmp-side"><figcaption data-i18n="compare.old"></figcaption>
+                        <div class="cmp-stage" id="cmp-stage-old"><img id="cmp-image-old" alt="" draggable="false" /><div class="cmp-layer" id="cmp-layer-old"></div><p class="cmp-missing" id="cmp-missing-old" hidden data-i18n="compare.noPage"></p></div></figure>
+                      <figure class="cmp-side"><figcaption data-i18n="compare.new"></figcaption>
+                        <div class="cmp-stage" id="cmp-stage-new"><img id="cmp-image-new" alt="" draggable="false" /><div class="cmp-layer" id="cmp-layer-new"></div><p class="cmp-missing" id="cmp-missing-new" hidden data-i18n="compare.noPage"></p></div></figure>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <!-- Verify signatures: the report -->
+            <section class="section" data-tools="verify" hidden>
+              <div class="verify-head">
+                <p id="verify-summary" class="muted" role="status" aria-live="polite"></p>
+                <div class="verify-actions">
+                  <button type="button" id="verify-trust" class="ghost-button" data-i18n="verify.manageTrust"></button>
+                  <button type="button" id="verify-save" class="ghost-button" data-i18n="verify.save" hidden></button>
+                </div>
+              </div>
+              <p id="verify-trust-note" class="muted" hidden></p>
+              <div id="verify-results" class="verify-results"></div>
+            </section>
+            <section id="viewer" class="viewer" hidden data-i18n-aria="stage.pages">
+              <div class="viewer-bar">
+                <div id="viewer-compare" class="view-toggle" hidden>
+                  <button type="button" id="viewer-before" data-i18n="stage.before">Önce</button>
+                  <button type="button" id="viewer-after" aria-pressed="true" data-i18n="stage.after">Sonra</button>
+                </div>
+                <span id="viewer-name" class="viewer-name"></span>
+                <div class="zoom">
+                  <button type="button" id="viewer-zoom-out" data-i18n-title="stage.zoomOut" data-i18n-aria="stage.zoomOut">−</button>
+                  <span id="viewer-zoom"></span>
+                  <button type="button" id="viewer-zoom-in" data-i18n-title="stage.zoomIn" data-i18n-aria="stage.zoomIn">+</button>
+                </div>
+              </div>
+              <div id="viewer-page" class="viewer-page"></div>
+              <div class="viewer-strip">
+                <div id="viewer-thumbs" class="viewer-thumbs"></div>
+                <span id="viewer-count" class="viewer-count"></span>
+              </div>
+            </section>
+          </div>
+        </form>
+      </main>
+    </div>
+
+    <dialog id="settings" class="about settings" aria-labelledby="settings-title">
+      <header class="about-head">
+        <span class="settings-mark"><svg class="i"><use href="#i-gear" /></svg></span>
+        <div>
+          <h2 id="settings-title" data-i18n="settings.title"></h2>
+          <p data-i18n="settings.subtitle"></p>
+        </div>
+        <button type="button" class="icon-button" id="settings-close" data-i18n-aria="about.close" data-i18n-title="about.close"><svg class="i"><use href="#i-x" /></svg></button>
+      </header>
+      <div class="about-body">
+        <!-- Each section groups related system preferences; add new ones as further <section class="settings-group">. -->
+        <section class="settings-group" aria-labelledby="settings-appearance">
+          <h3 id="settings-appearance" data-i18n="settings.appearance"></h3>
+          <div class="setting-row">
+            <div><strong data-i18n="theme.label"></strong><small data-i18n="settings.themeHelp"></small></div>
+            <div class="theme-switch" role="radiogroup" data-i18n-aria="theme.label">
+              <button type="button" data-theme-choice="system" role="radio" aria-checked="true" data-i18n-title="theme.system"><svg class="i"><use href="#i-auto" /></svg><span data-i18n="theme.systemShort"></span></button>
+              <button type="button" data-theme-choice="light" role="radio" aria-checked="false" data-i18n-title="theme.light"><svg class="i"><use href="#i-sun" /></svg><span data-i18n="theme.lightShort"></span></button>
+              <button type="button" data-theme-choice="dark" role="radio" aria-checked="false" data-i18n-title="theme.dark"><svg class="i"><use href="#i-moon" /></svg><span data-i18n="theme.darkShort"></span></button>
+            </div>
+          </div>
+        </section>
+        <section class="settings-group" aria-labelledby="settings-language">
+          <h3 id="settings-language" data-i18n="lang.label"></h3>
+          <div class="setting-row">
+            <div><strong data-i18n="settings.interfaceLanguage"></strong><small data-i18n="settings.languageHelp"></small></div>
+            <div id="lang-choices" class="lang-switch" role="radiogroup" data-i18n-aria="lang.label">
+              <button type="button" data-lang-choice="tr" role="radio" aria-checked="true">Türkçe</button>
+              <button type="button" data-lang-choice="en" role="radio" aria-checked="false">English</button>
+            </div>
+          </div>
+        </section>
+        <section class="settings-group" id="settings-langpacks-group" aria-labelledby="settings-langpacks">
+          <h3 id="settings-langpacks" data-i18n="langpack.title"></h3>
+          <div class="setting-row stacked">
+            <div><small data-i18n="langpack.help"></small></div>
+            <ul id="langpack-list" class="trust-list"></ul>
+            <div class="path-row">
+              <input id="langpack-file" type="file" accept=".json,application/json" hidden />
+              <button type="button" id="langpack-add" class="ghost-button"><svg class="i"><use href="#i-plus" /></svg><span data-i18n="langpack.add"></span></button>
+              <button type="button" id="langpack-template" class="ghost-button"><svg class="i"><use href="#i-download" /></svg><span data-i18n="langpack.template"></span></button>
+            </div>
+            <small id="langpack-status" aria-live="polite"></small>
+          </div>
+        </section>
+        <section class="settings-group" aria-labelledby="settings-updates">
+          <h3 id="settings-updates" data-i18n="settings.updates"></h3>
+          <label class="setting-row" for="update-toggle">
+            <div><strong data-i18n="updates.toggle"></strong><small data-i18n="updates.toggleHelp"></small></div>
+            <input id="update-toggle" class="switch" type="checkbox" role="switch" checked />
+          </label>
+          <div class="setting-row">
+            <div><strong data-i18n="updates.manual"></strong><small id="update-status" aria-live="polite" data-i18n="updates.manualHelp"></small></div>
+            <button type="button" id="update-check-now" class="ghost-button"><svg class="i"><use href="#i-rotate" /></svg><span data-i18n="updates.checkNow"></span></button>
+          </div>
+        </section>
+        <section class="settings-group" id="settings-external-group" aria-labelledby="settings-external">
+          <h3 id="settings-external" data-i18n="settings.external"></h3>
+          <div class="setting-row stacked">
+            <div><strong>LibreOffice</strong><small id="office-setting-status" aria-live="polite"></small><small data-i18n="office.settingHelp"></small></div>
+            <div class="path-row">
+              <input id="office-path" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="office.pathPlaceholder" data-i18n-aria="office.pathLabel" />
+              <button type="button" id="office-save" class="ghost-button" data-i18n="office.save"></button>
+              <button type="button" id="office-auto" class="ghost-button" data-i18n="office.auto"></button>
+            </div>
+            <a class="setting-link" href="https://www.libreoffice.org/download/download/" target="_blank" rel="noopener"><svg class="i"><use href="#i-open" /></svg><span data-i18n="office.download"></span></a>
+          </div>
+          <div class="setting-row stacked">
+            <div><strong>Ghostscript</strong><small id="gs-setting-status" aria-live="polite"></small><small data-i18n="gs.help"></small></div>
+            <div class="path-row">
+              <input id="gs-path" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="gs.pathPlaceholder" data-i18n-aria="gs.pathLabel" />
+              <button type="button" id="gs-save" class="ghost-button" data-i18n="gs.save"></button>
+              <button type="button" id="gs-auto" class="ghost-button" data-i18n="gs.auto"></button>
+            </div>
+            <a class="setting-link" href="https://www.ghostscript.com/releases/gsdnld.html" target="_blank" rel="noopener"><svg class="i"><use href="#i-open" /></svg><span data-i18n="gs.download"></span></a>
+          </div>
+          <div class="setting-row stacked">
+            <div><strong data-i18n="html.settingName"></strong><small id="browser-setting-status" aria-live="polite"></small><small data-i18n="html.settingHelp"></small></div>
+            <div class="path-row">
+              <input id="browser-path" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="html.pathPlaceholder" data-i18n-aria="html.pathLabel" />
+              <button type="button" id="browser-save" class="ghost-button" data-i18n="html.save"></button>
+              <button type="button" id="browser-auto" class="ghost-button" data-i18n="html.auto"></button>
+            </div>
+          </div>
+        </section>
+        <section class="settings-group" id="settings-ocrlang-group" aria-labelledby="settings-ocrlang">
+          <h3 id="settings-ocrlang" data-i18n="ocrlang.title"></h3>
+          <div class="setting-row stacked">
+            <div><small data-i18n="ocrlang.help"></small></div>
+            <div class="path-row"><input id="ocrlang-search" type="search" spellcheck="false" autocomplete="off" data-i18n-placeholder="ocrlang.search" data-i18n-aria="ocrlang.searchLabel" /></div>
+            <div id="ocrlang-list" class="ocrlang-list" aria-live="polite"></div>
+          </div>
+        </section>
+        <section class="settings-group" id="settings-trust-group" aria-labelledby="settings-trust">
+          <h3 id="settings-trust" data-i18n="trust.title"></h3>
+          <div class="setting-row stacked">
+            <div><strong data-i18n="trust.title"></strong><small data-i18n="trust.help"></small><small id="trust-builtin"></small></div>
+            <ul id="trust-list" class="trust-list"></ul>
+            <div class="path-row">
+              <input id="trust-file" type="file" accept=".cer,.crt,.pem,.der" hidden />
+              <button type="button" id="trust-add" class="ghost-button"><svg class="i"><use href="#i-plus" /></svg><span data-i18n="trust.add"></span></button>
+              <span class="muted" data-i18n="trust.addHelp"></span>
+            </div>
+            <small id="trust-status" aria-live="polite"></small>
+          </div>
+        </section>
+      </div>
+    </dialog>
+
+    <dialog id="about" class="about" aria-labelledby="about-title">
+      <header class="about-head">
+        <img class="mark-light" src="/static/brand-symbol.svg" alt="" width="44" height="44" /><img class="mark-dark" src="/static/brand-symbol-dark.svg" alt="" width="44" height="44" />
+        <div>
+          <h2 id="about-title">Papirus</h2>
+          <p class="about-maker">by NidusByte</p>
+          <p id="about-version"></p>
+        </div>
+        <button type="button" class="icon-button" id="about-close" data-i18n-aria="about.close" data-i18n-title="about.close"><svg class="i"><use href="#i-x" /></svg></button>
+      </header>
+      <div class="about-body">
+        <p data-i18n="about.tagline"></p>
+        <div class="about-links">
+          <a href="https://github.com/berksemerci/papirus" target="_blank" rel="noopener"><svg class="i"><use href="#i-open" /></svg><span data-i18n="about.source"></span></a>
+          <a href="https://github.com/berksemerci/papirus/blob/main/PRIVACY.md" target="_blank" rel="noopener"><svg class="i"><use href="#i-shield" /></svg><span data-i18n="about.privacyLink"></span></a>
+          <a class="about-donate" href="https://buymeacoffee.com/berksemerci" target="_blank" rel="noopener" data-i18n-title="donate.hint"><svg class="i"><use href="#i-coffee" /></svg><span data-i18n="donate.cta"></span></a>
+        </div>
+        <section class="about-section">
+          <h3 data-i18n="about.privacyTitle"></h3>
+          <p data-i18n="about.privacyBody"></p>
+        </section>
+        <section class="about-section">
+          <h3 data-i18n="about.licenseTitle"></h3>
+          <p data-i18n="about.licenseBody"></p>
+          <pre id="app-license" class="app-license" tabindex="0"></pre>
+        </section>
+        <section class="about-section">
+          <h3 data-i18n="about.licenses"></h3>
+          <p id="licenses-text" class="licenses-text"><span class="muted" data-i18n="about.loading"></span></p>
+          <p class="muted" data-i18n="about.licensesHelp"></p>
+        </section>
+      </div>
+    </dialog>
+
+    <dialog id="search-dialog" class="search-dialog" data-i18n-aria="search.open">
+      <div class="search-field"><svg class="i" aria-hidden="true"><use href="#i-search" /></svg><input id="search-input" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="search.placeholder" role="combobox" aria-controls="search-results" aria-expanded="true" /></div>
+      <ul id="search-results" class="search-results" role="listbox"></ul>
+    </dialog>
+
+    <div id="drop-overlay" class="drop-overlay" hidden>
+      <div><svg class="i"><use href="#i-upload" /></svg><strong data-i18n="drop.overlay"></strong></div>
+    </div>
+    <script src="/static/i18n.js" defer></script>
+    <script src="/static/sign-i18n.js" defer></script>
+    <script src="/static/forms-i18n.js" defer></script>
+    <script src="/static/packs-i18n.js" defer></script>
+    <script src="/static/bookmarks-i18n.js" defer></script>
+    <script src="/static/attachments-i18n.js" defer></script>
+    <script src="/static/imageformats-i18n.js" defer></script>
+    <script src="/static/htmlpdf-i18n.js" defer></script>
+    <script src="/static/editor-i18n.js" defer></script>
+    <script src="/static/contentedit-i18n.js" defer></script>
+    <script src="/static/workflow-i18n.js" defer></script>
+    <script src="/static/langpacks-i18n.js" defer></script>
+    <script src="/static/app.js" defer></script>
+    <script src="/static/sign.js" defer></script>
+    <script src="/static/forms.js" defer></script>
+    <script src="/static/compare.js" defer></script>
+    <script src="/static/packs.js" defer></script>
+    <script src="/static/editor.js" defer></script>
+    <script src="/static/annotate.js" defer></script>
+    <script src="/static/formcreate.js" defer></script>
+    <script src="/static/contentedit.js" defer></script>
+    <script src="/static/bookmarks.js" defer></script>
+    <script src="/static/attachments.js" defer></script>
+    <script src="/static/imageformats.js" defer></script>
+    <script src="/static/htmlpdf.js" defer></script>
+    <script src="/static/workflow.js" defer></script>
+    <script src="/static/langpacks.js" defer></script>
+  </body>
+</html>

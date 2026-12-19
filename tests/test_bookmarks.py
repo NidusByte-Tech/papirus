@@ -11,9 +11,9 @@ from pypdf import PdfReader
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
-from pavrelio import bookmarks_detect, bookmarks_service, i18n, spool
-from pavrelio.app import app
-from pavrelio.errors import PdfToolError
+from papirus import bookmarks_detect, bookmarks_service, i18n, spool
+from papirus.app import app
+from papirus.errors import PdfToolError
 
 TURKISH = "Şükrü Çağlar ığ İÖ"
 
@@ -403,7 +403,7 @@ def test_save_endpoint_names_and_header_in_both_languages(client):
                      data={"tree": tree, "show_on_open": "true"})
     assert tr.status_code == 200
     assert "rapor-yer-imli.pdf" in tr.headers["content-disposition"]
-    assert json.loads(tr.headers["x-pavrelio-bookmarks"]) == {"bookmarks": 2, "signatures": 0}
+    assert json.loads(tr.headers["x-papirus-bookmarks"]) == {"bookmarks": 2, "signatures": 0}
     assert read(tr.content)["show_on_open"]
     en = client.post("/api/bookmarks/save", files=upload(blank()), data={"tree": tree},
                      headers={"X-Lang": "en"})

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Papirus
+GenericName=PDF Toolbox
+GenericName[tr]=PDF Araç Kutusu
+Comment=Merge, split, organize, compress and convert PDFs offline
+Comment[tr]=PDF dosyalarını çevrimdışı birleştirin, bölün, düzenleyin, sıkıştırın ve dönüştürün
+Exec=papirus %F
+Icon=papirus
+Terminal=false
+Categories=Office;Utility;
+MimeType=application/pdf;
+Keywords=pdf;merge;split;word;excel;compress;birleştir;böl;
+StartupWMClass=papirus

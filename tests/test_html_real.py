@@ -13,8 +13,8 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from pypdf import PdfReader
 
-from pavrelio import browser, html_service, spool
-from pavrelio.app import app, results
+from papirus import browser, html_service, spool
+from papirus.app import app, results
 
 BROWSER = browser.find_browser()
 pytestmark = pytest.mark.skipif(

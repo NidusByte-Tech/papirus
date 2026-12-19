@@ -11,10 +11,10 @@ from PIL import Image
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
-from pavrelio import compare_service as compare
-from pavrelio import i18n, workers
-from pavrelio.app import app
-from pavrelio.errors import PdfToolError
+from papirus import compare_service as compare
+from papirus import i18n, workers
+from papirus.app import app
+from papirus.errors import PdfToolError
 
 PAGE = (400, 500)
 
@@ -203,9 +203,9 @@ def test_many_pages_use_the_worker_pool(monkeypatch):
     changed = [list(p) for p in pages]
     changed[6][0] = "Page 7 has different words"
     old, new = make_doc(pages), make_doc(changed)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "1")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "1")
     serial = compare.compare_pdfs(old, new, "both")
-    monkeypatch.setenv("PAVRELIO_WORKERS", "2")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "2")
     before = workers.status()["parallel_jobs"]
     parallel = compare.compare_pdfs(old, new, "both")
     workers.shutdown(wait=True)
@@ -315,7 +315,7 @@ def test_compare_keeps_the_csrf_guard(client):
 
 
 def test_compare_is_limited_per_file(client, monkeypatch):
-    import pavrelio.app as application
+    import papirus.app as application
 
     monkeypatch.setattr(application, "MEMORY_BOUND_LIMIT", 500)
     response = post(client, "/api/compare", make_doc(BASE), make_doc(BASE), lang="en")

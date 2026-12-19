@@ -7,11 +7,11 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from pypdf import PdfReader, PdfWriter
 
-from pavrelio import i18n, ocr, updates
-from pavrelio.app import app
-from pavrelio.errors import PdfToolError
-from pavrelio.pdf_service import compose_pdfs
-from pavrelio.tools_service import (
+from papirus import i18n, ocr, updates
+from papirus.app import app
+from papirus.errors import PdfToolError
+from papirus.pdf_service import compose_pdfs
+from papirus.tools_service import (
     StampOptions,
     images_to_pdf,
     pdf_to_images,
@@ -195,7 +195,7 @@ def test_every_service_message_has_a_translation():
     import re
     from pathlib import Path
 
-    source_dir = Path(__file__).parents[1] / "src" / "pavrelio"
+    source_dir = Path(__file__).parents[1] / "src" / "papirus"
     pattern = re.compile(r'PdfToolError\(\s*f?"([^"]+)"', re.S)
     missing = []
     for path in source_dir.glob("*.py"):

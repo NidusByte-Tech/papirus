@@ -2,4 +2,4 @@
 # AppImage entry point: run the bundled PyInstaller build.
 HERE="$(dirname "$(readlink -f "$0")")"
 export QT_API="${QT_API:-pyside6}"
-exec "$HERE/usr/lib/pavrelio/pavrelio" "$@"
+exec "$HERE/usr/lib/papirus/papirus" "$@"

@@ -16,10 +16,10 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFont
 from pypdf import PdfReader
 
-from pavrelio import i18n, ocr, ocr_languages, spool
-from pavrelio.app import app, results
-from pavrelio.errors import PdfToolError
-from pavrelio.ocr_languages import Language
+from papirus import i18n, ocr, ocr_languages, spool
+from papirus.app import app, results
+from papirus.errors import PdfToolError
+from papirus.ocr_languages import Language
 
 PAYLOAD = (b"fake-traineddata-" * 100)[:1500]
 
@@ -211,9 +211,9 @@ def test_open_sends_user_agent_timeout_and_checks_final_url(monkeypatch):
     )
     response = ocr_languages._open("https://raw.githubusercontent.com/z")
     assert response.geturl().startswith("https://raw.githubusercontent.com")
-    from pavrelio import __version__
+    from papirus import __version__
 
-    assert captured["request"].get_header("User-agent") == f"Pavrelio/{__version__}"
+    assert captured["request"].get_header("User-agent") == f"Papirus/{__version__}"
     assert captured["timeout"] == ocr_languages.TIMEOUT
     monkeypatch.setattr(
         ocr_languages.urllib.request, "build_opener", lambda *_h: Opener("https://evil.example/z")
@@ -318,7 +318,7 @@ needs_tesseract = pytest.mark.skipif(
 
 
 def scanned_pdf() -> bytes:
-    from pavrelio.tools_service import images_to_pdf
+    from papirus.tools_service import images_to_pdf
 
     image = Image.new("RGB", (1240, 400), "white")
     draw = ImageDraw.Draw(image)
@@ -381,7 +381,7 @@ def test_merged_folder_contains_only_what_is_needed(packs, tmp_path):
 # ───────────── Optional: the real repository ─────────────
 
 @pytest.mark.skipif(
-    os.environ.get("PAVRELIO_NETWORK_TESTS") != "1", reason="real-network test (opt-in)"
+    os.environ.get("PAPIRUS_NETWORK_TESTS") != "1", reason="real-network test (opt-in)"
 )
 def test_real_download_of_a_small_language(tmp_path, monkeypatch):
     monkeypatch.setattr(ocr_languages, "data_dir", lambda: tmp_path)

@@ -4,8 +4,8 @@ from zipfile import ZipFile
 import pytest
 from pypdf import PdfReader, PdfWriter
 
-from pavrelio.errors import PdfToolError
-from pavrelio.pdf_service import (
+from papirus.errors import PdfToolError
+from papirus.pdf_service import (
     compose_pdfs,
     compress_pdf,
     merge_pdfs,

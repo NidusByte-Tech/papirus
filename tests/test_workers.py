@@ -8,9 +8,9 @@ from PIL import Image
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
-from pavrelio import workers
-from pavrelio.pdf_service import compress_pdf
-from pavrelio.tools_service import pdf_to_images
+from papirus import workers
+from papirus.pdf_service import compress_pdf
+from papirus.tools_service import pdf_to_images
 
 
 def image_pdf(pages: int = 4) -> bytes:
@@ -28,7 +28,7 @@ def image_pdf(pages: int = 4) -> bytes:
 @pytest.fixture
 def force_parallel(monkeypatch):
     monkeypatch.setattr(workers, "MIN_PARALLEL_ITEMS", 1)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "2")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "2")
     yield
     workers.shutdown(wait=True)
 
@@ -42,11 +42,11 @@ def test_small_inputs_stay_serial():
 
 
 def test_worker_count_is_bounded(monkeypatch):
-    monkeypatch.delenv("PAVRELIO_WORKERS", raising=False)
+    monkeypatch.delenv("PAPIRUS_WORKERS", raising=False)
     assert 1 <= workers.worker_count() <= workers.MAX_WORKERS
-    monkeypatch.setenv("PAVRELIO_WORKERS", "99")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "99")
     assert workers.worker_count() == workers.MAX_WORKERS
-    monkeypatch.setenv("PAVRELIO_WORKERS", "1")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "1")
     assert not workers.should_parallelize(1000)
 
 
@@ -58,10 +58,10 @@ def test_split_chunks_cover_everything_once():
 
 def test_parallel_images_match_serial(monkeypatch):
     document = image_pdf(5)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "1")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "1")
     expected = pdf_to_images(document, "png", 72, "all")
     monkeypatch.setattr(workers, "MIN_PARALLEL_ITEMS", 1)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "2")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "2")
     try:
         actual = pdf_to_images(document, "png", 72, "all")
     finally:
@@ -75,11 +75,11 @@ def test_parallel_images_match_serial(monkeypatch):
 
 def test_parallel_compress_matches_serial(monkeypatch):
     document = image_pdf(4)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "1")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "1")
     expected = compress_pdf(document, "strong")
     assert len(expected) < len(document)
     monkeypatch.setattr(workers, "MIN_PARALLEL_ITEMS", 1)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "2")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "2")
     try:
         actual = compress_pdf(document, "strong")
     finally:
@@ -97,7 +97,7 @@ def test_fallback_when_processes_cannot_start(monkeypatch):
 
     monkeypatch.setattr(workers, "_get_executor", refuse)
     monkeypatch.setattr(workers, "MIN_PARALLEL_ITEMS", 1)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "2")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "2")
     monkeypatch.setattr(workers, "_broken", False)
     document = image_pdf(3)
     try:
@@ -115,7 +115,7 @@ def test_task_errors_propagate_instead_of_falling_back(monkeypatch):
     def boom(chunk):
         raise ValueError("task failed")
 
-    monkeypatch.setenv("PAVRELIO_WORKERS", "1")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "1")
     with pytest.raises(ValueError, match="task failed"):
         workers.run_chunks(boom, [[1], [2]], parallel=False)
 
@@ -131,10 +131,10 @@ def test_pool_shuts_down_cleanly(force_parallel):
 
 _ORPHAN_SCRIPT = """
 import os, sys, time
-from pavrelio import workers
+from papirus import workers
 
 if __name__ == "__main__":
-    os.environ["PAVRELIO_WORKERS"] = "2"
+    os.environ["PAPIRUS_WORKERS"] = "2"
     pids = workers.run_chunks(workers_pid, [[0], [1], [2], [3]])
     print(",".join(str(p) for p in sorted({p for chunk in pids for p in chunk})), flush=True)
     time.sleep(120)  # killed by the test long before this
@@ -147,7 +147,7 @@ def test_workers_exit_when_the_app_is_killed(tmp_path):
     import sys
     import time
 
-    from pavrelio.spool import _pid_alive
+    from papirus.spool import _pid_alive
 
     script = tmp_path / "orphan.py"
     script.write_text(

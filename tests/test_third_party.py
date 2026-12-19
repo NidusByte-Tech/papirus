@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
-from pavrelio import third_party
-from pavrelio.app import app
+from papirus import third_party
+from papirus.app import app
 
 WINDOWS_TESSERACT_LIBS = [
     "libLerc.dll", "libarchive-13.dll", "libb2-1.dll", "libbrotlicommon.dll",

@@ -13,10 +13,10 @@ from PIL import Image
 from pypdf import PdfReader
 from reportlab.pdfgen import canvas
 
-from pavrelio import fonts, office, redact_search, redact_service
-from pavrelio.app import app, results
-from pavrelio.errors import PdfToolError
-from pavrelio.redact_engine import (
+from papirus import fonts, office, redact_search, redact_service
+from papirus.app import app, results
+from papirus.errors import PdfToolError
+from papirus.redact_engine import (
     FontCache,
     Glyph,
     build_text,
@@ -24,7 +24,7 @@ from pavrelio.redact_engine import (
     display_to_user,
     user_to_display,
 )
-from pavrelio.redact_search import (
+from papirus.redact_search import (
     fold,
     parse_spec,
     preset_spans,
@@ -32,13 +32,13 @@ from pavrelio.redact_search import (
     valid_luhn,
     valid_tckn,
 )
-from pavrelio.redact_service import (
+from papirus.redact_service import (
     SAFE_FAILURE,
     _reachable_streams,
     find_matches,
     redact_pdf,
 )
-from pavrelio.spool import Blob
+from papirus.spool import Blob
 
 client = TestClient(app)
 UNICODE_FONT = fonts.unicode_font()
@@ -1008,7 +1008,7 @@ def test_verification_catches_text_under_a_box_even_without_search_terms(monkeyp
 
 
 def test_page_with_unparsable_content_is_refused(monkeypatch):
-    from pavrelio import redact_engine
+    from papirus import redact_engine
 
     def broken(_stream):
         raise pikepdf.PdfError("cannot parse")
@@ -1080,9 +1080,9 @@ def test_endpoints_round_trip_with_names_and_header():
         )
         assert response.status_code == 200
         assert expected_name in response.headers["content-disposition"]
-        report = json.loads(response.headers["x-pavrelio-redact"])
+        report = json.loads(response.headers["x-papirus-redact"])
         assert report["verified"] is True and report["text_items"] == 1
-        assert response.headers["x-pavrelio-redact"].isascii()
+        assert response.headers["x-papirus-redact"].isascii()
         assert "ahmet" not in plumber_text(response.content).lower()
         assert expected_type is None
     client.delete(f"/api/documents/{registered['id']}")
@@ -1137,7 +1137,7 @@ def test_encrypted_input_asks_to_remove_the_password_first():
 
 
 def test_size_limit_message_names_the_limit(monkeypatch):
-    import pavrelio.app as app_module
+    import papirus.app as app_module
 
     monkeypatch.setattr(app_module, "MEMORY_BOUND_LIMIT", 2 * 1024 * 1024)
     big = rl_pdf(lambda c, n: c.drawString(50, 350, "x")) + b"\n%" + b"0" * (3 * 1024 * 1024)
@@ -1188,7 +1188,7 @@ def test_no_unredacted_copy_of_an_image_stays_in_the_file():
 
 
 def test_verification_notices_an_original_that_was_not_removed(monkeypatch):
-    from pavrelio.redact_engine import Scope
+    from papirus.redact_engine import Scope
 
     monkeypatch.setattr(Scope, "prune", lambda self, used: None)  # leaves the original behind
     with pytest.raises(PdfToolError, match="doğrulanamadı"):
@@ -1246,6 +1246,6 @@ def test_ui_markup_and_strings_exist():
 
 
 def test_safe_failure_message_is_translated():
-    from pavrelio.i18n import known_message
+    from papirus.i18n import known_message
 
     assert known_message(SAFE_FAILURE)

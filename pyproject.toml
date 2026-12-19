@@ -3,13 +3,13 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "pavrelio"
+name = "papirus"
 dynamic = ["version"]
 description = "Free, open-source and fully offline desktop PDF toolbox: merge, split, organize, compress, OCR and convert PDFs."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { file = "LICENSE" }
-authors = [{ name = "Pavrelio contributors" }]
+authors = [{ name = "Papirus contributors" }]
 dependencies = [
   "fastapi>=0.115,<1",
   "openpyxl>=3.1,<4",
@@ -64,9 +64,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/berksemerci/pavrelio"
-Issues = "https://github.com/berksemerci/pavrelio/issues"
-Releases = "https://github.com/berksemerci/pavrelio/releases"
+Homepage = "https://github.com/berksemerci/papirus"
+Issues = "https://github.com/berksemerci/papirus/issues"
+Releases = "https://github.com/berksemerci/papirus/releases"
 
 [project.optional-dependencies]
 dev = [
@@ -78,22 +78,22 @@ build = [
   "pyinstaller>=6.11,<7",
 ]
 # Rust accelerators (native/, #41): needs a Rust toolchain to build. Optional: without it the
-# app uses pure-Python fallbacks (pavrelio/native.py). Release packages always include it.
+# app uses pure-Python fallbacks (papirus/native.py). Release packages always include it.
 native = [
-  "pavrelio-native",
+  "papirus-native",
 ]
 
 [project.scripts]
-pavrelio = "pavrelio.__main__:main"
+papirus = "papirus.__main__:main"
 
 [project.gui-scripts]
-pavrelio-gui = "pavrelio.__main__:main"
+papirus-gui = "papirus.__main__:main"
 
 [tool.hatch.version]
-path = "src/pavrelio/__init__.py"
+path = "src/papirus/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/pavrelio"]
+packages = ["src/papirus"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -108,7 +108,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = ["B008"]  # FastAPI's File()/Form() defaults are idiomatic
 
 [tool.uv.sources]
-pavrelio-native = { path = "native" }
+papirus-native = { path = "native" }
 
 [tool.uv]
 # Always use prebuilt cryptography wheels. Newer releases have no Intel-macOS wheel;

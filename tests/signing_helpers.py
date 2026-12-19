@@ -18,7 +18,7 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 PASSWORD = "s3cret-P12-pass"  # noqa: S105 - test value
 
 
-def _name(common: str, org: str = "Pavrelio Test") -> x509.Name:
+def _name(common: str, org: str = "Papirus Test") -> x509.Name:
     return x509.Name([
         x509.NameAttribute(NameOID.COUNTRY_NAME, "TR"),
         x509.NameAttribute(NameOID.ORGANIZATION_NAME, org),
@@ -31,7 +31,7 @@ def _validity(days: int = 365, back: int = 1):
     return now - datetime.timedelta(days=back), now + datetime.timedelta(days=days)
 
 
-def make_ca(common: str = "Pavrelio Test Root CA"):
+def make_ca(common: str = "Papirus Test Root CA"):
     key = ec.generate_private_key(ec.SECP256R1())
     start, end = _validity(3650, 2)
     subject = _name(common)
@@ -55,7 +55,7 @@ def make_signer(ca=None, common: str = "Ayse Yilmaz", days: int = 365, back: int
     """A signing certificate; issued by ``ca`` (key, cert) or self-signed when ``ca`` is None."""
     key = ec.generate_private_key(ec.SECP256R1())
     start, end = _validity(days, back)
-    subject = _name(common, "Pavrelio Signer")
+    subject = _name(common, "Papirus Signer")
     issuer_key, issuer_name, issuer_cert = (
         (ca[0], ca[1].subject, ca[1]) if ca else (key, subject, None)
     )

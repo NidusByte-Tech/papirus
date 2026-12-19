@@ -1,23 +1,23 @@
 # Third-Party Notices
 
-Pavrelio is released under the [MIT License](LICENSE). The installable packages also contain
+Papirus is released under the [MIT License](LICENSE). The installable packages also contain
 third-party software, each distributed under its own license.
 
 ## Where to find the full license texts
 
 The exact list of components — with versions, bundled file names and the complete license texts —
 is generated automatically for every platform package from the files PyInstaller actually
-bundles (`scripts/notices.py`, `src/pavrelio/third_party.py`). Every bundled native file must
+bundles (`scripts/notices.py`, `src/papirus/third_party.py`). Every bundled native file must
 map to a known component, and license texts are scanned for the GNU GPL/LGPL. The release
 workflow fails on unknown, unlicensed or disallowed copyleft components. You can read it:
 
 - **In the app:** sidebar ⓘ → *About and licenses* → *Open source licenses*
-- **On the release page:** `Pavrelio-<version>-<platform>-THIRD_PARTY_NOTICES.txt`
-- **Inside the package:** `pavrelio/third_party/THIRD_PARTY_NOTICES.txt`
+- **On the release page:** `Papirus-<version>-<platform>-THIRD_PARTY_NOTICES.txt`
+- **Inside the package:** `papirus/third_party/THIRD_PARTY_NOTICES.txt`
 
 Standard license texts (Apache-2.0, BSD, MIT, LGPL, GPL, …) come from the
 [SPDX License List](https://spdx.org/licenses/) and are stored in
-[`src/pavrelio/licenses/`](src/pavrelio/licenses/).
+[`src/papirus/licenses/`](src/papirus/licenses/).
 
 ## Overview
 
@@ -29,7 +29,8 @@ Standard license texts (Apache-2.0, BSD, MIT, LGPL, GPL, …) come from the
 | PyInstaller bootloader | GPL-2.0-or-later WITH Bootloader-exception |
 | PDFium via pypdfium2 (incl. its third-party code) | BSD-3-Clause, Apache-2.0 and dependency licenses |
 | Tesseract OCR | Apache-2.0 |
-| sRGB2014 ICC color profile (output intent of PDF/A files) | ICC free-distribution license ([text](src/pavrelio/licenses/ICC-sRGB2014.txt)) |
+| sRGB2014 ICC color profile (output intent of PDF/A files) | ICC free-distribution license ([text](src/papirus/licenses/ICC-sRGB2014.txt)) |
+| Inter and Manrope fonts (interface text and headings) | OFL-1.1 ([Inter](src/papirus/licenses/OFL-1.1-Inter.txt), [Manrope](src/papirus/licenses/OFL-1.1-Manrope.txt)) |
 | Leptonica | BSD-2-Clause |
 | Image libraries used by Leptonica: libjpeg-turbo, libpng, LibTIFF, libwebp, GIFLIB, OpenJPEG, zlib | BSD-style, MIT, Zlib, IJG, libpng, libtiff |
 | FastAPI, Starlette, Uvicorn, Pydantic, AnyIO, h11, websockets, httptools, watchfiles | MIT / BSD-3-Clause |
@@ -84,7 +85,7 @@ The **Linux package** uses Qt 6 / Qt for Python under the **LGPL-3.0**. Qt is sh
 as separate shared libraries that you may replace with your own builds (extract the AppImage with
 `--appimage-extract`). The complete corresponding source code of the exact Qt and Qt for Python
 version is mirrored on this project's releases as `qt-source-<version>` (for example
-[qt-source-6.12.0](https://github.com/berksemerci/pavrelio/releases/tag/qt-source-6.12.0)),
+[qt-source-6.12.0](https://github.com/berksemerci/papirus/releases/tag/qt-source-6.12.0)),
 and the Linux package notices link to it.
 
 ## Earlier releases
@@ -93,9 +94,9 @@ The downloads of **1.1.0 and 1.1.1** (all platforms) and the **Linux** downloads
 withdrawn on 30 November 2026: they lacked complete license notices and contained GPL/LGPL
 libraries without their source code. Their release pages list those components. If you
 downloaded one of these packages and need the corresponding source code, open an issue at
-<https://github.com/berksemerci/pavrelio/issues> and it will be provided.
+<https://github.com/berksemerci/papirus/issues> and it will be provided.
 
 ## Trademarks
 
 “PDF” is used descriptively as the name of the ISO 32000 document format. Other product names
-are trademarks of their respective owners. Pavrelio is not affiliated with Adobe Inc.
+are trademarks of their respective owners. Papirus is not affiliated with Adobe Inc.

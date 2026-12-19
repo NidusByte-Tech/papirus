@@ -1,20 +1,20 @@
-; Inno Setup script for the Pavrelio Windows installer.
+; Inno Setup script for the Papirus Windows installer.
 ; Built by scripts/build.py, which passes /DAppVersion=... and /DSourceDir=...
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
 #ifndef SourceDir
-  #define SourceDir "..\..\dist\Pavrelio"
+  #define SourceDir "..\..\dist\Papirus"
 #endif
 #ifndef OutputDir
   #define OutputDir "..\..\dist"
 #endif
 
-#define AppName "Pavrelio"
-#define AppExe "Pavrelio.exe"
-#define AppPublisher "Pavrelio contributors"
-#define AppURL "https://github.com/berksemerci/pavrelio"
+#define AppName "Papirus"
+#define AppExe "Papirus.exe"
+#define AppPublisher "NidusByte"
+#define AppURL "https://github.com/berksemerci/papirus"
 
 [Setup]
 AppId={{6C4B9E8A-2F1D-4C7B-9A57-3E0D5B1F7A21}
@@ -35,8 +35,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir={#OutputDir}
-OutputBaseFilename=Pavrelio-{#AppVersion}-windows-x64-setup
-SetupIconFile=..\..\assets\app-icon.ico
+OutputBaseFilename=Papirus-{#AppVersion}-windows-x64-setup
+SetupIconFile=..\..\assets\Desktop\Papirus.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
 LicenseFile=..\..\LICENSE
@@ -82,7 +82,7 @@ var
 begin
   if (CurStep = ssPostInstall) and (not WizardSilent()) and (not WebView2Installed()) then
   begin
-    if MsgBox('Pavrelio, Microsoft Edge WebView2 Runtime bileşenini kullanır ve bu bilgisayarda bulunamadı.' + #13#10 +
+    if MsgBox('Papirus, Microsoft Edge WebView2 Runtime bileşenini kullanır ve bu bilgisayarda bulunamadı.' + #13#10 +
               'İndirme sayfası açılsın mı? (Bileşen olmadan uygulama tarayıcıda açılır.)',
               mbConfirmation, MB_YESNO) = IDYES then
       ShellExec('open', 'https://developer.microsoft.com/microsoft-edge/webview2/', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);

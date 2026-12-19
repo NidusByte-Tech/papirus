@@ -16,10 +16,10 @@ import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfReader, PdfWriter
 
-from pavrelio import browser, html_service, i18n, office, settings, spool
-from pavrelio.app import app, batches, results
-from pavrelio.errors import PdfToolError
-from pavrelio.spool import Blob
+from papirus import browser, html_service, i18n, office, settings, spool
+from papirus.app import app, batches, results
+from papirus.errors import PdfToolError
+from papirus.spool import Blob
 
 SCRIPT = r'''
 import json, os, shutil, sys, time
@@ -109,7 +109,7 @@ def make_fake(folder: Path, name: str = "chromium") -> Path:
 
 @pytest.fixture
 def fake(tmp_path, monkeypatch):
-    """A working fake browser, selected through PAVRELIO_BROWSER; nothing else is detected."""
+    """A working fake browser, selected through PAPIRUS_BROWSER; nothing else is detected."""
     launcher = make_fake(tmp_path / "bin")
     template = tmp_path / "template.pdf"
     template.write_bytes(pdf_bytes(2))
@@ -118,7 +118,7 @@ def fake(tmp_path, monkeypatch):
     (tmp_path / "data").mkdir()
     monkeypatch.setattr(browser, "_auto_candidates", lambda: [])
     monkeypatch.setattr(browser, "ALLOWED_NAMES", browser.ALLOWED_NAMES | {launcher.name.lower()})
-    monkeypatch.setenv("PAVRELIO_BROWSER", str(launcher))
+    monkeypatch.setenv("PAPIRUS_BROWSER", str(launcher))
     if sys.platform == "win32":
         # cmd.exe would read the "<" of "--proxy-bypass-list=<-loopback>" as a redirection; a
         # real browser is an .exe and never goes through cmd.
@@ -144,7 +144,7 @@ def nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "data_dir", lambda: tmp_path / "data")
     (tmp_path / "data").mkdir()
     monkeypatch.setattr(browser, "_auto_candidates", lambda: [])
-    monkeypatch.delenv("PAVRELIO_BROWSER", raising=False)
+    monkeypatch.delenv("PAPIRUS_BROWSER", raising=False)
     browser.find_browser(refresh=True)
     yield
     browser.find_browser(refresh=True)
@@ -202,7 +202,7 @@ def test_detection_order_settings_then_env_then_auto(tmp_path, monkeypatch, noth
     assert (found.source, found.path, found.version, found.major) == (
         "auto", str(third), "158.0.4370.61", 158,
     )
-    monkeypatch.setenv("PAVRELIO_BROWSER", str(second))
+    monkeypatch.setenv("PAPIRUS_BROWSER", str(second))
     found = browser.find_browser(refresh=True)
     assert (found.source, found.path) == ("env", str(second))
     settings.set_value("browser_path", str(first))
@@ -217,7 +217,7 @@ def test_detection_order_settings_then_env_then_auto(tmp_path, monkeypatch, noth
 
 def test_result_is_cached_until_refresh(fake, monkeypatch):
     assert browser.find_browser().source == "env"
-    monkeypatch.delenv("PAVRELIO_BROWSER")
+    monkeypatch.delenv("PAPIRUS_BROWSER")
     assert browser.find_browser() is not None
     assert browser.find_browser(refresh=True) is None
 
@@ -311,7 +311,7 @@ def test_status_endpoint(client, fake, monkeypatch):
     assert body == {
         "available": True, "version": "158.0.4370.61", "path": str(fake), "source": "env",
     }
-    monkeypatch.delenv("PAVRELIO_BROWSER")
+    monkeypatch.delenv("PAPIRUS_BROWSER")
     assert client.get("/api/html/status").json()["available"] is True  # cached
     refreshed = client.get("/api/html/status?refresh=true").json()
     assert refreshed == {"available": False, "version": None, "path": None, "source": None}
@@ -324,7 +324,7 @@ def settings_file(tmp_path: Path) -> Path:
 
 
 def test_settings_save_clear_and_persist(client, fake, tmp_path, monkeypatch):
-    monkeypatch.delenv("PAVRELIO_BROWSER")
+    monkeypatch.delenv("PAPIRUS_BROWSER")
     browser.find_browser(refresh=True)
     assert client.get("/api/settings/browser").json()["available"] is False
     saved = client.post("/api/settings/browser", data={"path": str(fake)})
@@ -340,7 +340,7 @@ def test_settings_save_clear_and_persist(client, fake, tmp_path, monkeypatch):
 
 
 def test_settings_validation_saves_nothing(client, fake, tmp_path, monkeypatch):
-    monkeypatch.delenv("PAVRELIO_BROWSER")
+    monkeypatch.delenv("PAPIRUS_BROWSER")
     notes = tmp_path / "notes.txt"
     notes.write_text("hello")
     not_found = "Belirtilen dosya bulunamadı. Tam dosya yolunu yazın."
@@ -770,7 +770,7 @@ def test_unavailable_gives_a_friendly_message(client, nothing):
 @pytest.mark.parametrize("mode", ["fail", "empty", "garbage"])
 def test_failed_conversions_are_user_safe(client, fake, monkeypatch, caplog, mode):
     monkeypatch.setenv("FAKE_BROWSER_MODE", mode)
-    with caplog.at_level("WARNING", logger="pavrelio.html"):
+    with caplog.at_level("WARNING", logger="papirus.html"):
         response = post(client, [page("a.html"), page("Bozuk Sayfa.html")])
     assert response.status_code == 422
     assert response.json()["detail"] == "a.html dönüştürülemedi."

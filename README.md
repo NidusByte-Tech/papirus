@@ -1,12 +1,11 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/pavrelio-logo-dark.svg" />
-    <img src="assets/brand/pavrelio-logo.svg" width="360" alt="Pavrelio logo" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/Banners/readme-dark.png" />
+    <img src="assets/Banners/readme-light.png" width="800" alt="Papirus: The Art of Documents." />
   </picture>
 
-  <h1>Pavrelio</h1>
-  <h3>Documents, without limits.</h3>
-  <p>A free, open-source, cross-platform document toolkit built for privacy, simplicity and performance.</p>
+  <p>Papirus is an open-source desktop toolkit for editing, converting and organizing documents locally.<br />
+  Free, private and cross-platform. <sub>Papirus by NidusByte</sub></p>
 
   <hr width="80%" />
 
@@ -18,8 +17,8 @@
   </p>
 
   <p>
-    <a href="https://github.com/berksemerci/pavrelio/releases/latest"><img src="https://img.shields.io/github/v/release/berksemerci/pavrelio?style=flat-square&amp;color=23A692&amp;include_prereleases" alt="Latest release" /></a>
-    <a href="https://github.com/berksemerci/pavrelio/actions/workflows/build-executables.yml"><img src="https://github.com/berksemerci/pavrelio/actions/workflows/build-executables.yml/badge.svg" alt="Build status" /></a>
+    <a href="https://github.com/berksemerci/papirus/releases/latest"><img src="https://img.shields.io/github/v/release/berksemerci/papirus?style=flat-square&amp;color=23A692&amp;include_prereleases" alt="Latest release" /></a>
+    <a href="https://github.com/berksemerci/papirus/actions/workflows/build-executables.yml"><img src="https://github.com/berksemerci/papirus/actions/workflows/build-executables.yml/badge.svg" alt="Build status" /></a>
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-182C39?style=flat-square" alt="Windows, macOS, Linux" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-182C39?style=flat-square" alt="MIT License" /></a>
     <a href="https://buymeacoffee.com/berksemerci"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-support-ffdd00?style=flat-square&amp;logo=buymeacoffee&amp;logoColor=black" alt="Buy me a coffee" /></a>
@@ -31,13 +30,13 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.png" />
-    <img src="docs/screenshots/home-light.png" width="900" alt="Pavrelio home screen: drop area, favourite tools and recent operations" />
+    <img src="docs/screenshots/home-light.png" width="900" alt="Papirus home screen: drop area, favourite tools and recent operations" />
   </picture>
 </p>
 
 ---
 
-> **Pavrelio is the next generation of [We Hate PDF](https://github.com/berksemerci/we-hate-pdf).**
+> **Papirus is the next generation of [We Hate PDF](https://github.com/berksemerci/we-hate-pdf).**
 > It keeps everything that app does, gets a new identity, and grows from a PDF toolbox into a
 > complete document toolkit. See the [roadmap](ROADMAP.md) for what is coming.
 
@@ -103,7 +102,7 @@
 - Results are saved through the system **Save As** dialog, followed by *Show in folder* / *Open*
 - Light / dark / system theme, drop files anywhere in the window
 - Smart output names: `Report.pdf` → `Report-merged.pdf`, `Report.docx` …
-- "Open with" support: `pavrelio file.pdf` or the Linux desktop entry loads files straight away
+- "Open with" support: `papirus file.pdf` or the Linux desktop entry loads files straight away
 - **Settings window** (`Ctrl/⌘ + ,`): theme, interface language and update checks in one place, ready for more system preferences
 - **Turkish, English and German interface**; error messages and output file names follow the selected language.
   More languages come as **language packs** (Settings → Language packs): import a `.json` pack, or
@@ -142,17 +141,17 @@
 
 ## 📦 Download and install
 
-Ready-to-use packages are on the [GitHub Releases](https://github.com/berksemerci/pavrelio/releases/latest)
+Ready-to-use packages are on the [GitHub Releases](https://github.com/berksemerci/papirus/releases/latest)
 page. Python is not required.
 
 | Platform | File | Notes |
 |---|---|---|
-| 🪟 Windows 10/11 (x64) | `Pavrelio-<version>-windows-x64-setup.exe` | Installer; no admin rights needed |
-| 🪟 Windows (portable) | `Pavrelio-<version>-windows-x64-portable.zip` | No installation |
-| 🍎 macOS 14+ Apple Silicon | `Pavrelio-<version>-macos-arm64.dmg` | M1–M4 |
-| 🍎 macOS 15+ Intel | `Pavrelio-<version>-macos-x86_64.dmg` | Intel Macs |
-| 🐧 Linux x86_64 | `Pavrelio-<version>-linux-x86_64.AppImage` | Runs on most distributions |
-| 🐧 Linux x86_64 | `Pavrelio-<version>-linux-x86_64.tar.gz` | Run from the extracted folder |
+| 🪟 Windows 10/11 (x64) | `Papirus-<version>-windows-x64-setup.exe` | Installer; no admin rights needed |
+| 🪟 Windows (portable) | `Papirus-<version>-windows-x64-portable.zip` | No installation |
+| 🍎 macOS 14+ Apple Silicon | `Papirus-<version>-macos-arm64.dmg` | M1–M4 |
+| 🍎 macOS 15+ Intel | `Papirus-<version>-macos-x86_64.dmg` | Intel Macs |
+| 🐧 Linux x86_64 | `Papirus-<version>-linux-x86_64.AppImage` | Runs on most distributions |
+| 🐧 Linux x86_64 | `Papirus-<version>-linux-x86_64.tar.gz` | Run from the extracted folder |
 
 Every release includes a `SHA256SUMS.txt` file.
 
@@ -167,7 +166,7 @@ Windows 10/11; if it is missing, the installer offers the download page.
 The Tesseract OCR engine and its English + Turkish language data are **included in every package**
 (Windows, macOS, Linux), so there is nothing extra to install.
 
-Only when running from source (`uv run pavrelio`) does Tesseract need to be installed on the system:
+Only when running from source (`uv run papirus`) does Tesseract need to be installed on the system:
 
 ```bash
 winget install UB-Mannheim.TesseractOCR                   # Windows
@@ -175,22 +174,22 @@ brew install tesseract tesseract-lang                     # macOS
 sudo apt install tesseract-ocr tesseract-ocr-tur          # Ubuntu / Debian
 ```
 
-To use a different Tesseract binary, set the `PAVRELIO_TESSERACT=/path/to/tesseract` environment variable.
+To use a different Tesseract binary, set the `PAPIRUS_TESSERACT=/path/to/tesseract` environment variable.
 
 ### macOS
 
-Open the `.dmg` and drag **Pavrelio** into *Applications*. For builds that are not notarized,
+Open the `.dmg` and drag **Papirus** into *Applications*. For builds that are not notarized,
 right-click the app and choose **Open** the first time, or run:
 
 ```bash
-xattr -dr com.apple.quarantine "/Applications/Pavrelio.app"
+xattr -dr com.apple.quarantine "/Applications/Papirus.app"
 ```
 
 ### Linux
 
 ```bash
-chmod +x Pavrelio-*-linux-x86_64.AppImage
-./Pavrelio-*-linux-x86_64.AppImage
+chmod +x Papirus-*-linux-x86_64.AppImage
+./Papirus-*-linux-x86_64.AppImage
 ```
 
 AppImages need FUSE 2 (Ubuntu 22.04+: `sudo apt install libfuse2`). Without FUSE, run it with the
@@ -201,10 +200,10 @@ AppImages need FUSE 2 (Ubuntu 22.04+: `sudo apt install libfuse2`). Without FUSE
 Requirements: Python **3.12+**; the recommended package manager is [`uv`](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/berksemerci/pavrelio.git
-cd pavrelio
+git clone https://github.com/berksemerci/papirus.git
+cd papirus
 uv sync --extra dev
-uv run pavrelio
+uv run papirus
 ```
 
 Optional: `uv sync --extra dev --extra native` also builds the Rust accelerators in `native/`
@@ -217,17 +216,17 @@ With `pip`:
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
-pavrelio
+papirus
 ```
 
 | Command | Description |
 |---|---|
-| `pavrelio` | Opens the desktop window (falls back to the browser if no webview is available) |
-| `pavrelio a.pdf b.pdf` | Loads files on start-up |
-| `pavrelio --browser` | Opens in the default browser |
-| `pavrelio --no-browser` | Starts the local API only |
-| `pavrelio --port 9000` | Preferred port (the next free one is used if it is taken) |
-| `pavrelio --version` | Prints the version |
+| `papirus` | Opens the desktop window (falls back to the browser if no webview is available) |
+| `papirus a.pdf b.pdf` | Loads files on start-up |
+| `papirus --browser` | Opens in the default browser |
+| `papirus --no-browser` | Starts the local API only |
+| `papirus --port 9000` | Preferred port (the next free one is used if it is taken) |
+| `papirus --version` | Prints the version |
 
 ## 🛠️ Building and packaging
 
@@ -267,7 +266,7 @@ Linux x86_64 packages. The smoke tests remove the system Tesseract to prove each
 own OCR engine. Pushing a `v*` tag publishes all packages and `SHA256SUMS.txt` as a GitHub Release:
 
 ```bash
-# bump __version__ in src/pavrelio/__init__.py first
+# bump __version__ in src/papirus/__init__.py first
 git tag v1.2.0
 git push origin v1.2.0
 ```
@@ -315,12 +314,12 @@ such as `de`) to get error messages and file names in that language (Turkish is 
 | `POST` | `/api/merge` | `files` | Merges PDFs in upload order |
 | `POST` | `/api/split` | `file`, `groups` | Returns groups such as `1-3; 4,6; 5` in a ZIP |
 | `POST` | `/api/organize` | `files`, `pages` | New PDF from `1:1-3; 2:all; 1:7@90` (`@90/180/270` rotates) |
-| `POST` | `/api/compress` | `file`, `level`, optional `quality` (30-95), `dpi` (`72`/`96`/`150`/`200`/`300`/`original`), `grayscale`, `lossless`, `strip_metadata`, `strip_extras` | `level` (`light`, `balanced`, `strong`) alone is the simple preset. Any advanced field switches to the advanced path (real-size DPI downsampling, structure clean-up). The `X-Pavrelio-Compress` header carries a JSON breakdown (`images`: `recompressed`, `downsampled`, `skipped`, `saved_bytes`; `structure_saved_bytes`, `merged_streams`, `lossless`, `unchanged`) |
-| `POST` | `/api/crop` | `file`, `mode` (`margins`/`auto`), `top`, `right`, `bottom`, `left` (mm, 0-200), `padding` (mm), `pages`, `permanent` | Sets each page's crop box (media box too with `permanent`); header `X-Pavrelio-Crop` = JSON `pages`, `cropped`, `skipped` |
+| `POST` | `/api/compress` | `file`, `level`, optional `quality` (30-95), `dpi` (`72`/`96`/`150`/`200`/`300`/`original`), `grayscale`, `lossless`, `strip_metadata`, `strip_extras` | `level` (`light`, `balanced`, `strong`) alone is the simple preset. Any advanced field switches to the advanced path (real-size DPI downsampling, structure clean-up). The `X-Papirus-Compress` header carries a JSON breakdown (`images`: `recompressed`, `downsampled`, `skipped`, `saved_bytes`; `structure_saved_bytes`, `merged_streams`, `lossless`, `unchanged`) |
+| `POST` | `/api/crop` | `file`, `mode` (`margins`/`auto`), `top`, `right`, `bottom`, `left` (mm, 0-200), `padding` (mm), `pages`, `permanent` | Sets each page's crop box (media box too with `permanent`); header `X-Papirus-Crop` = JSON `pages`, `cropped`, `skipped` |
 | `POST` | `/api/crop/preview` | `document_id`, `page`, `padding` | Auto-trim preview for one registered page: its size and the margins (points, displayed sides) that would be cut |
 | `GET` | `/api/documents/{id}/pages/{n}/geometry` | — | Displayed size (points) and rotation of a page, for the crop overlay |
 | `POST` | `/api/scan/analyze` | `document_id` or `file`, `blank_sensitivity` (`low`/`medium`/`high`), `auto_rotate`, `deskew`, `orient_confidence` | Detections per page without changing anything: `pages[]` with `page`, `kind` (`scan`/`text`/`vector`/`empty`), `blank` and `ink_percent`, `orientation` (`angle`, `confidence`, `source` `text`/`ocr`, `apply`), `skew` (degrees, positive = counter-clockwise) and `deskew`; plus `blank` (page numbers) and `tesseract` |
-| `POST` | `/api/scan/clean` | `file`, `remove_blank`, `blank_sensitivity`, `blank_report_only`, `auto_rotate`, `deskew`, `enhance`, `mode` (`color`/`gray`/`bw`), `dpi` (`150`/`200`/`300`/`original`), optional `orient_confidence` (default 5), `despeckle` (default on), `sharpen`, `keep_pages` (blank candidates to keep) | Runs the selected steps page by page and returns the PDF (`…-iyilestirilmis.pdf` / `…-cleaned.pdf`); header `X-Pavrelio-Scan` = JSON `pages`, `blank`, `removed`, `rotated` (`[page, degrees, source]`), `deskewed` (`[page, degrees]`), `enhanced`, `rasterized`, `mode`, `dpi`, `tesseract`, `failed` (lists are capped at 200 entries, with `*_count` totals) |
+| `POST` | `/api/scan/clean` | `file`, `remove_blank`, `blank_sensitivity`, `blank_report_only`, `auto_rotate`, `deskew`, `enhance`, `mode` (`color`/`gray`/`bw`), `dpi` (`150`/`200`/`300`/`original`), optional `orient_confidence` (default 5), `despeckle` (default on), `sharpen`, `keep_pages` (blank candidates to keep) | Runs the selected steps page by page and returns the PDF (`…-iyilestirilmis.pdf` / `…-cleaned.pdf`); header `X-Papirus-Scan` = JSON `pages`, `blank`, `removed`, `rotated` (`[page, degrees, source]`), `deskewed` (`[page, degrees]`), `enhanced`, `rasterized`, `mode`, `dpi`, `tesseract`, `failed` (lists are capped at 200 entries, with `*_count` totals) |
 | `POST` | `/api/stamp` | `file`, `page_numbers`, `watermark`, … | Page numbers and watermark |
 | `POST` | `/api/metadata` | `file`, `title`, `author`, `subject`, `keywords`, `creator` | Writes document info |
 | `POST` | `/api/convert/word` | `file`, `mode` | `fidelity` or `editable` DOCX |
@@ -328,10 +327,10 @@ such as `de`) to get error messages and file names in that language (Turkish is 
 | `POST` | `/api/convert/powerpoint` | `file`, `mode` (`fidelity` \| `editable`), `dpi` (`72`/`100`/`150`/`200`/`300`), `pages`, `notes` | PDF to PPTX, a slide per page (named `<name>.pptx`) |
 | `POST` | `/api/convert/images` | `file`, `format` (`png`, `jpg`, `webp`, `tiff`, `bmp`, `gif`), `dpi`, `pages`, `quality` (1–100, 0 = default), `lossless` (WebP), `compression` (TIFF: `lzw`, `deflate`, `jpeg`, `none`; 1-bit pages use CCITT G4), `multipage` (TIFF: one file), `color_mode` (`color`, `gray`, `bw`), `threshold` (1–255, for `bw`) | Pages as one image or a ZIP (`…-gorsel.<ext>` / `…-image.<ext>`; one `.tiff` with `multipage`) |
 | `POST` | `/api/bookmarks/list` | `file` or `document_id` | JSON: `bookmarks` (nested: `title`, `page`, `view`, `top`, `left`, `zoom`, `open`, `bold`, `italic`, `color`, `external`, `children`), `count`, `pages`, `show_on_open`, `signatures` |
-| `POST` | `/api/bookmarks/save` | `file`, `tree` (JSON, same shape; `[]` removes), `show_on_open`, `allow_breaking_signatures` | PDF with the new outline (`…-yer-imli.pdf` / `…-bookmarked.pdf`); header `X-Pavrelio-Bookmarks` = JSON `bookmarks`, `signatures` |
+| `POST` | `/api/bookmarks/save` | `file`, `tree` (JSON, same shape; `[]` removes), `show_on_open`, `allow_breaking_signatures` | PDF with the new outline (`…-yer-imli.pdf` / `…-bookmarked.pdf`); header `X-Papirus-Bookmarks` = JSON `bookmarks`, `signatures` |
 | `POST` | `/api/bookmarks/detect` | `file` or `document_id`, `mode` (`headings` \| `pages`), `pages`, `max_levels`, `every` | JSON proposal (`bookmarks`, `count`); nothing is written |
 | `POST` | `/api/attachments/list` | `file` or `document_id` | JSON: `attachments[]` (`id`, `name`, `safe_name`, `source` `embedded` \| `annotation`, `page`, `description`, `size`, `mime`, `created`, `modified`, `relationship`, `checksum`, `dangerous`), `pdfa`, `signatures` |
-| `POST` | `/api/attachments/save` | `file`, `files` (up to 50, ≤ 100 MB each), `metadata` (JSON list: `description`, `relationship`), `delete` (JSON list of ids), `renames` (JSON `{id: name}`), `allow_breaking_signatures` | PDF (`…-ekli.pdf` / `…-with-attachments.pdf`); header `X-Pavrelio-Attachments` = JSON `added`, `deleted`, `renamed`, `signatures`, `pdfa`, `pdfa_broken` |
+| `POST` | `/api/attachments/save` | `file`, `files` (up to 50, ≤ 100 MB each), `metadata` (JSON list: `description`, `relationship`), `delete` (JSON list of ids), `renames` (JSON `{id: name}`), `allow_breaking_signatures` | PDF (`…-ekli.pdf` / `…-with-attachments.pdf`); header `X-Papirus-Attachments` = JSON `added`, `deleted`, `renamed`, `signatures`, `pdfa`, `pdfa_broken` |
 | `POST` | `/api/attachments/extract` | `file` or `document_id`, `names` (JSON list of ids) or `all` | The file (`application/octet-stream`, sanitised name) or a ZIP (`…-ekler.zip` / `…-attachments.zip`) |
 | `POST` | `/api/images-to-pdf` | `files`, `page_size`, `orientation`, `margin` | PDF from images |
 | `POST` | `/api/convert/office` | `files`, `merge` | Word / Excel / PowerPoint / OpenDocument / RTF / CSV to PDF with the installed LibreOffice: a PDF for one file, a ZIP of PDFs for several, one PDF with `merge=true` (max 30 files, 256 MB each) |
@@ -342,30 +341,30 @@ such as `de`) to get error messages and file names in that language (Turkish is 
 | `GET` / `POST` | `/api/settings/browser` | `path` (POST; empty = auto-detect) | Status plus `configured_path`; saved only if the file is a working Chromium-based browser (112+) |
 | `GET` | `/api/pdfa/status?refresh=` | — | Ghostscript status: `available`, `version`, `path`, `source`, `too_old` (version of an installed Ghostscript older than 9.55), `min_version` |
 | `GET` / `POST` | `/api/settings/ghostscript` | `path` (POST; empty = auto-detect) | Status plus `configured_path`; saved only if the file is a working Ghostscript 9.55+ |
-| `POST` | `/api/pdfa` | `file`, `level` (`2b` default, `3b`, `1b`) | PDF/A with the installed Ghostscript (`…-pdfa.pdf`); header `X-Pavrelio-Pdfa` = JSON self-check (`label`, `part`, `conformance`, `output_intent`, `encrypted`, `javascript`, `unembedded_fonts`, `pages`, `gs_version`) |
+| `POST` | `/api/pdfa` | `file`, `level` (`2b` default, `3b`, `1b`) | PDF/A with the installed Ghostscript (`…-pdfa.pdf`); header `X-Papirus-Pdfa` = JSON self-check (`label`, `part`, `conformance`, `output_intent`, `encrypted`, `javascript`, `unembedded_fonts`, `pages`, `gs_version`) |
 | `POST` | `/api/settings/office` | `path` | Saves the path of `soffice` after checking that it runs (empty clears it and goes back to auto-detection) |
 | `POST` | `/api/ocr` | `file`, `languages`, `mode` | Searchable PDF (`tur+eng`, `skip-text`/`all`) |
-| `POST` | `/api/repair` | `file` | Rebuilt PDF; the `X-Pavrelio-Repair` header carries a JSON report (`pages`, `recovered`, `warning_count`, `warnings`) |
+| `POST` | `/api/repair` | `file` | Rebuilt PDF; the `X-Papirus-Repair` header carries a JSON report (`pages`, `recovered`, `warning_count`, `warnings`) |
 | `POST` | `/api/extract` | `file`, `mode`, `layout`, `pages` | `mode` is `text` (TXT), `images` (ZIP) or `tables` (ZIP of CSV); `layout` keeps the page layout (text only); `pages` e.g. `1-3,5` |
 | `POST` | `/api/redact/preview` | `file` or `document_id`, `terms` (one per line), `case_insensitive` (default on), `whole_word`, `regex`, `presets` (`email,phone,tckn,iban,card,date`), `pages` | Finds matches on the text layer without changing anything: `matches` (`id`, `page`, `kind`, `text`, masked `preview`, `boxes`), `truncated`, and `warnings` for pages where pdfplumber sees text the search could not locate. Boxes are **displayed points**: origin at the top left of the visible page (CropBox clipped to MediaBox, after `/Rotate`), y down; the same system as `/geometry`. User regular expressions run in a separate process that is killed after 5 s |
-| `POST` | `/api/redact` | `file`, `boxes` (JSON `[{page, x0, y0, x1, y1}]` or `[page, x0, y0, x1, y1]` in displayed points; `page` may be `"all"`), optional `terms` (JSON `[{page, text}]`: the kept matches, used to clean bookmarks etc. and to verify), `fill` (`black`/`white`), `label`, `strip_metadata` (default `true`) | Permanently removes the content under the boxes and verifies the result; header `X-Pavrelio-Redact` = JSON `pages`, `text_items`, `glyphs`, `images`, `images_dropped`, `annotations`, `bookmarks`, `fallbacks`, `fallback_kinds`, `verified`, `checks`. 422 and no file if verification fails. Files up to 256 MB |
+| `POST` | `/api/redact` | `file`, `boxes` (JSON `[{page, x0, y0, x1, y1}]` or `[page, x0, y0, x1, y1]` in displayed points; `page` may be `"all"`), optional `terms` (JSON `[{page, text}]`: the kept matches, used to clean bookmarks etc. and to verify), `fill` (`black`/`white`), `label`, `strip_metadata` (default `true`) | Permanently removes the content under the boxes and verifies the result; header `X-Papirus-Redact` = JSON `pages`, `text_items`, `glyphs`, `images`, `images_dropped`, `annotations`, `bookmarks`, `fallbacks`, `fallback_kinds`, `verified`, `checks`. 422 and no file if verification fails. Files up to 256 MB |
 | `POST` | `/api/protect` | `file`, `user_password`, `owner_password`, `allow_print`, `allow_copy`, `allow_modify` | AES-256 encrypted PDF |
 | `POST` | `/api/unlock` | `file`, `password` | Unprotected copy of an encrypted PDF |
 | `POST` | `/api/forms/fields` | `file` or `document_id` | AcroForm fields: `xfa` (`none`/`hybrid`/`only`), `signatures`, `pages` and `fields[]` with `name` (fully qualified), `type` (`text`, `multiline`, `checkbox`, `radio`, `combo`, `list`, `signature`), `value`, `required`, `readonly`, `max_length`, `options`, `widgets[]` (`page`, `rect` in displayed points, `export` for checkboxes / radios) |
-| `POST` | `/api/forms/fill` | `file`, `values` (JSON `{name: value}`: text, `true`/`false`, export value, list of values), `flatten`, `flatten_all`, `allow_breaking_signatures`, `check_required` | Filled PDF (`…-dolduruldu.pdf` / `…-filled.pdf`); without values and with `flatten=true` it only flattens (`…-duzlestirildi.pdf` / `…-flattened.pdf`); header `X-Pavrelio-Forms` = JSON (`filled`, `flattened`, `missing_required`, `skipped_readonly`, `xfa_removed`, `signatures`) |
+| `POST` | `/api/forms/fill` | `file`, `values` (JSON `{name: value}`: text, `true`/`false`, export value, list of values), `flatten`, `flatten_all`, `allow_breaking_signatures`, `check_required` | Filled PDF (`…-dolduruldu.pdf` / `…-filled.pdf`); without values and with `flatten=true` it only flattens (`…-duzlestirildi.pdf` / `…-flattened.pdf`); header `X-Papirus-Forms` = JSON (`filled`, `flattened`, `missing_required`, `skipped_readonly`, `xfa_removed`, `signatures`) |
 | `POST` | `/api/compare` | `old` + `new` (or `old_id` + `new_id` of registered documents), `mode` (`text`/`visual`/`both`), `pages`, `dpi` (50-200), `tolerance` (0-255) | JSON report: `summary` counts, `pairs[]` (matched, added, removed pages) and `changes[]` (`kind`: `inserted`, `deleted`, `changed`, `visual`, `page_added`, `page_removed`, `size`; `old` / `new` parts with `page` and `boxes` in displayed points) |
-| `POST` | `/api/annotate` | `file` (or `document_id`), `items` (JSON list: `highlight` `underline` `strikeout` with `quads`, `note`, `freetext`, `ink`, `rect`, `ellipse`, `line`, `arrow`, `stamp`; displayed points), `delete` (ids), `edits` (`{id: {contents}}`), `author`, `flatten`, `flatten_all`, `allow_breaking_signatures` | Annotated PDF (`…-aciklamali.pdf` / `…-annotated.pdf`); header `X-Pavrelio-Annotate` = JSON |
+| `POST` | `/api/annotate` | `file` (or `document_id`), `items` (JSON list: `highlight` `underline` `strikeout` with `quads`, `note`, `freetext`, `ink`, `rect`, `ellipse`, `line`, `arrow`, `stamp`; displayed points), `delete` (ids), `edits` (`{id: {contents}}`), `author`, `flatten`, `flatten_all`, `allow_breaking_signatures` | Annotated PDF (`…-aciklamali.pdf` / `…-annotated.pdf`); header `X-Papirus-Annotate` = JSON |
 | `GET` / `POST` | `/api/annotations` | `document_id` (or `file`) | JSON: existing annotations (`id`, `page`, `type`, `author`, `contents`, `date`, `rect`) |
 | `POST` | `/api/annotate/words` | `document_id` (or `file`), `page` | JSON: words with displayed-point boxes and a line number |
 | `POST` | `/api/edit/objects` | `document_id` (or `file`), `page` | JSON: text lines (id, text, box, baseline, size, font, colour, `encoding` full / subset / none, `charset`), images and path groups in displayed points |
-| `POST` | `/api/edit/apply` | `file` (or `document_id`), `items` (JSON: `add_text`, `add_image` (`image` = index into `images`), `add_shape`, `delete` (`target` text / image / path, `id`), `replace_text` (`id`, `text`)), `images` (PNG / JPEG uploads), `allow_breaking_signatures` | Edited PDF (`…-duzenlendi.pdf` / `…-edited.pdf`); header `X-Pavrelio-Edit` = JSON with the method per item (`in_place` / `replaced_with_new_font` / `added` / `deleted`) |
+| `POST` | `/api/edit/apply` | `file` (or `document_id`), `items` (JSON: `add_text`, `add_image` (`image` = index into `images`), `add_shape`, `delete` (`target` text / image / path, `id`), `replace_text` (`id`, `text`)), `images` (PNG / JPEG uploads), `allow_breaking_signatures` | Edited PDF (`…-duzenlendi.pdf` / `…-edited.pdf`); header `X-Papirus-Edit` = JSON with the method per item (`in_place` / `replaced_with_new_font` / `added` / `deleted`) |
 | `POST` | `/api/forms/create` | `file` (or `document_id`), `fields` (JSON specs; `replace` + `geometry_only` edits an existing field), `delete` (names), `allow_breaking_signatures` | PDF with the new AcroForm fields (`…-form.pdf`) |
 | `POST` | `/api/forms/describe` | `file` (or `document_id`) | Like `/api/forms/fields` plus tooltip, font size, alignment, colours, date format |
 | `GET` | `/api/documents/{id}/pages/{n}/image` | `width` (160-2400) | JPEG of the page for the editor |
 | `POST` | `/api/compare/report` | same as `/api/compare` | PDF: summary page(s) + the new document with highlight annotations (`…-karsilastirma.pdf` / `…-comparison.pdf`) |
 | `POST` | `/api/sign/image` | `mode` (`draw` \| `text` \| `upload`), `file` (the canvas PNG or an uploaded PNG/JPG), `name` + `color` (for `text`) | The signature picture as a transparent, trimmed PNG (a light background becomes transparent, margins are cut, longest side ≤ 1600 px); the typed name uses an oblique Unicode system font |
-| `POST` | `/api/sign/visual` | `file`, `image` (PNG), `placements` (JSON `[{page, x, y, w, h}]` in displayed points, origin top left of the visible page, `page` may be `"all"`), `name`, `show_date` | Stamps the picture (image with `/SMask`; `/Rotate` and CropBox handled) as `…-imzali.pdf` / `…-signed.pdf`; header `X-Pavrelio-Sign` = JSON `pages`, `placements`, `replaced_signatures` (digital signatures the rewrite invalidated). Not a cryptographic signature |
-| `POST` | `/api/sign/digital` | `file`, `certificate` (`.p12`/`.pfx`), `password`, `reason`, `location`, `contact`, `certify` (`true` for a certification signature), `permission` (`no_changes` \| `form_filling` \| `form_filling_and_annotations`), `timestamp_url` (empty = no network), `placement` (JSON `{page, x, y, w, h}`; makes it visible), `image`, `show_name`, `show_date` | PAdES B-B signature appended as an incremental update (`…-dijital-imzali.pdf` / `…-digitally-signed.pdf`); header `X-Pavrelio-Sign` = JSON `field`, `signer`, `certified`, `permission`, `visible`, `timestamped`, `existing_signatures`. Form fields only (never the URL); wrong password gives one generic 422. Encrypted PDFs are refused; files up to 256 MB |
+| `POST` | `/api/sign/visual` | `file`, `image` (PNG), `placements` (JSON `[{page, x, y, w, h}]` in displayed points, origin top left of the visible page, `page` may be `"all"`), `name`, `show_date` | Stamps the picture (image with `/SMask`; `/Rotate` and CropBox handled) as `…-imzali.pdf` / `…-signed.pdf`; header `X-Papirus-Sign` = JSON `pages`, `placements`, `replaced_signatures` (digital signatures the rewrite invalidated). Not a cryptographic signature |
+| `POST` | `/api/sign/digital` | `file`, `certificate` (`.p12`/`.pfx`), `password`, `reason`, `location`, `contact`, `certify` (`true` for a certification signature), `permission` (`no_changes` \| `form_filling` \| `form_filling_and_annotations`), `timestamp_url` (empty = no network), `placement` (JSON `{page, x, y, w, h}`; makes it visible), `image`, `show_name`, `show_date` | PAdES B-B signature appended as an incremental update (`…-dijital-imzali.pdf` / `…-digitally-signed.pdf`); header `X-Papirus-Sign` = JSON `field`, `signer`, `certified`, `permission`, `visible`, `timestamped`, `existing_signatures`. Form fields only (never the URL); wrong password gives one generic 422. Encrypted PDFs are refused; files up to 256 MB |
 | `POST` / `GET` | `/api/verify` | `file` (POST) or `document_id` (GET) | JSON report: `count`, `trust` (`mozilla_roots`, `user_roots`), `message` (when there are no signatures) and `signatures[]` with `signer`, `issuer`, `signing_time`, `timestamp_time`, `integrity`, `coverage` (`entire_file` \| `revision` \| `partial` \| `unclear`), `later_changes`, `docmdp_ok`, `kind` (`approval` \| `certification`), `docmdp_level`, `trusted`, `trust_problem`, `revocation`, `verdict` (`trusted` \| `untrusted` \| `invalid`), `reasons`, `notes` |
 | `GET` / `POST` | `/api/settings/trust` | — / `file` (`.cer`, `.crt`, `.pem`, `.der`) | The trust anchors you added (subject, issuer, validity, id) / adds the certificates of a file (files with private keys are refused) |
 | `DELETE` | `/api/settings/trust/{id}` | — | Removes one of your trust anchors |
@@ -388,7 +387,7 @@ such as `de`) to get error messages and file names in that language (Turkish is 
 | `GET` | `/api/update-check` | — | Compares with the latest GitHub release |
 
 ```bash
-pavrelio --no-browser --port 8000 &
+papirus --no-browser --port 8000 &
 curl -X POST http://127.0.0.1:8000/api/merge \
   -F "files=@first.pdf" -F "files=@second.pdf" -o merged.pdf
 ```
@@ -396,23 +395,21 @@ curl -X POST http://127.0.0.1:8000/api/merge \
 ## 🗃️ Project layout
 
 ```text
-pavrelio/
+papirus/
 ├── .github/workflows/build-executables.yml  # Tests, 4 platform builds, releases
-├── assets/                                  # App icons (ICO, ICNS, PNG)
-│   └── brand/                               # Logo, symbol and app icon (SVG + PNG)
+├── assets/                                  # Brand kit: logos, app icons, banners, fonts (see assets/README.md)
 ├── docs/
 │   ├── FEATURES.md                          # Every tool in detail
 │   └── screenshots/                         # README screenshots (scripts/screenshots.py)
 ├── packaging/
 │   ├── windows/installer.iss                # Inno Setup installer
 │   └── linux/                               # AppImage AppRun and .desktop entry
-├── native/                                  # Rust/PyO3 accelerators (pavrelio_native, optional)
+├── native/                                  # Rust/PyO3 accelerators (papirus_native, optional)
 ├── scripts/
 │   ├── build.py                             # Per-platform build + packaging
 │   ├── launcher.py                          # PyInstaller entry point
-│   ├── generate_app_icons.py                # Generates app icons from the brand icon
 │   └── screenshots.py                       # Retakes the README screenshots (headless Edge / Chrome)
-├── src/pavrelio/
+├── src/papirus/
 │   ├── static/                              # Interface (HTML, CSS, JS, translations)
 │   ├── __main__.py                          # Command line and start-up modes
 │   ├── desktop.py                           # Native window and save-dialog bridge
@@ -465,7 +462,7 @@ pavrelio/
 │   └── errors.py                            # User-safe error type
 ├── tests/
 ├── pyproject.toml
-└── pavrelio.spec                            # PyInstaller recipe (Windows/macOS/Linux)
+└── papirus.spec                            # PyInstaller recipe (Windows/macOS/Linux)
 ```
 
 ## 🧪 Development
@@ -474,8 +471,8 @@ pavrelio/
 uv sync --extra dev
 uv run pytest                      # tests
 uv run ruff check src tests scripts
-node --check src/pavrelio/static/app.js
-uv run pavrelio --browser       # inspect the UI with browser dev tools
+node --check src/papirus/static/app.js
+uv run papirus --browser       # inspect the UI with browser dev tools
 ```
 
 | Layer | Technology |
@@ -493,7 +490,7 @@ uv run pavrelio --browser       # inspect the UI with browser dev tools
 | HTML → PDF | Your own Edge, Chrome or Chromium installation (used if present, never bundled or downloaded) |
 | OCR language packs | `tessdata_fast` models (Apache 2.0), downloaded on request from the official repository and checksum-verified |
 | Scan clean-up | NumPy (BSD) and Pillow; no OpenCV |
-| Office → PDF | Your own LibreOffice installation (MPL 2.0; used if present, not distributed with Pavrelio) |
+| Office → PDF | Your own LibreOffice installation (MPL 2.0; used if present, not distributed with Papirus) |
 | Word / Excel | python-docx, openpyxl |
 | Packaging | PyInstaller, Inno Setup, hdiutil, appimagetool |
 
@@ -515,16 +512,16 @@ uv run pavrelio --browser       # inspect the UI with browser dev tools
   Office, and missing fonts are replaced. Excel prints **every sheet** with the page setup stored in the
   spreadsheet (orientation, scaling, print area). Documents are converted one at a time, up to 256 MB
   each; password-protected and macro-enabled files are not supported. LibreOffice installed as a
-  Snap or Flatpak may not be able to read Pavrelio's temporary folder.
+  Snap or Flatpak may not be able to read Papirus's temporary folder.
 - **Redaction** removes text *objects*, image pixels, annotations and form values under the chosen areas. It does not see text that was converted to outlines or is part of a scanned image (there is no text layer to search): draw areas for those, or run OCR first and search the recognised text. Glyphs are cut out of the strings using the font's own widths; for fonts whose strings cannot be split (unreadable or unusual encodings, vertical writing) the whole text run is removed at an approximate position and the report says so (`fallbacks`). Content that lives in Type 3 glyph procedures, tiling patterns, shadings or soft-mask groups is not edited, images that cannot be decoded (JBIG2/JPX without a decoder) are dropped instead of painted, and `/Mask` stencils keep their own shape. Embedded font subsets are not shrunk, so which letters a font contains is not hidden. Digital signatures are invalidated, XFA data is removed, and attachments and JavaScript are always removed. Annotations that touch an area are deleted completely. Matching is lenient on purpose (`i`, `ı`, `I`, `İ` are one letter) and a literal term may wrap onto the next line, but words split by hyphenation are not joined. Redaction loads the whole file, so it accepts files up to 256 MB.
 - **Signatures.** A *visual* signature is only a picture: anyone can copy or move it, and it says nothing about who placed it or whether the file changed. Adding one rewrites the file, so signatures the file already carries stop being valid (the tool warns and reports how many); sign digitally last. *Digital* signatures use your own PKCS#12 certificate and are written with pyHanko as an incremental update; a certification signature must be the first signature, and a file locked with "no changes" cannot take another one. Only the key types pyHanko supports (RSA, ECDSA, Ed25519) work, and an expired certificate is refused. **Verification is offline:** *no OCSP/CRL requests are made*, so a certificate that was revoked is only reported as revoked when the PDF itself embeds the revocation data (a DSS dictionary, PAdES B-LT); the report says "revocation not checked (offline)" otherwise. **Trust = the Mozilla root bundle plus the certificates you add yourself**: Mozilla's list covers web (TLS) CAs, not the certificate authorities that issue document-signing certificates (for example Turkey's e-signature providers), so such signatures show as "valid but not trusted" until you add their root or intermediate certificate under Settings → Trusted certificates (a certificate you add is a trust anchor: only add ones from a source you are sure about). Intermediate certificates must be embedded in the signature. The claimed signing time is whatever the signer's computer said; only a trusted timestamp token proves it. Qualified-signature (eIDAS) status is not evaluated. Encrypted PDFs are not signed or verified (remove the password first), and signing and verification load the whole file (256 MB limit).
 - Other tools reject password-protected PDFs; remove the password with **Remove password** first.
 - **Clean up scan** re-renders only pages that consist of a single large image (and have no text or annotations) and only when deskew or enhancement is on; the image is re-created with PDFium at the chosen resolution, so a scan's own invisible OCR layer is dropped (run OCR again afterwards) and a very old, low-resolution scan is not upscaled beyond its "original" setting. Blank detection ignores a 5 % margin band and clusters smaller than a few pixels on a 50 dpi render; pages that carry only a tiny mark (under about 3 mm) count as blank at medium sensitivity, which is why "report only" and the preview exist. Orientation of scanned pages needs Tesseract with its `osd` data (bundled on Windows; pages with a text layer do not need it), is only applied when its confidence is at least 5, and fails quietly on pages with very little text. Deskew searches ±10° on projection profiles, so pages dominated by photos or tables of diagonal lines may be left alone. The encoded images of all re-rendered pages are held in memory until the file is saved (the source is read page by page from disk); every other page is copied untouched.
 - Complex columns, vector drawings and nested tables may not be reproduced exactly in editable conversions.
 - **PDF/A** needs Ghostscript 9.55+ installed on your computer (it is not included; older versions have known PDF/A and security problems). The built-in check after conversion confirms the PDF/A identification, the sRGB output intent, no encryption and no JavaScript; it is **not** a full PDF/A validation, so use a validator such as veraPDF when compliance matters. Colors are converted to RGB, fonts that cannot be embedded are substituted by Ghostscript (the result reports how many descriptors still lack a font file), transparency is flattened for PDF/A-1b, and interactive elements and attachments may be dropped. Files are converted one at a time.
-- **HTML → PDF** needs an installed Chromium-based browser (112+; the Windows built-in Edge qualifies). Only local files are converted and the browser runs with its network blocked, so remote resources (web fonts, CDN CSS / JS, `http(s)` images) are not loaded: put what the page needs into a ZIP. JavaScript is off by default; with *Run JavaScript* a script still cannot reach the network. The page is served to the browser from a throw-away local web server (127.0.0.1, random port and secret path, running only for that conversion) that exposes nothing but the uploaded HTML / ZIP contents, so a page can only use files inside what you uploaded: `file:///…` images, frames, objects or CSS pointing at other files on your disk (or `../` escapes) do not load. References such as `//host/x` and `\\host\share` are neutralised so that a page cannot reach a network share. Layout is the browser's print layout: use `@media print` and `@page` in your CSS for fine control (paper size, orientation and margins chosen in the tool override the page's own `@page`). A browser installed as a Snap or Flatpak package may not be allowed to read Pavrelio's temporary folder; use a regular Chrome / Chromium / Edge install. Running as root (some containers) adds `--no-sandbox`, because Chromium refuses to start otherwise.
+- **HTML → PDF** needs an installed Chromium-based browser (112+; the Windows built-in Edge qualifies). Only local files are converted and the browser runs with its network blocked, so remote resources (web fonts, CDN CSS / JS, `http(s)` images) are not loaded: put what the page needs into a ZIP. JavaScript is off by default; with *Run JavaScript* a script still cannot reach the network. The page is served to the browser from a throw-away local web server (127.0.0.1, random port and secret path, running only for that conversion) that exposes nothing but the uploaded HTML / ZIP contents, so a page can only use files inside what you uploaded: `file:///…` images, frames, objects or CSS pointing at other files on your disk (or `../` escapes) do not load. References such as `//host/x` and `\\host\share` are neutralised so that a page cannot reach a network share. Layout is the browser's print layout: use `@media print` and `@page` in your CSS for fine control (paper size, orientation and margins chosen in the tool override the page's own `@page`). A browser installed as a Snap or Flatpak package may not be allowed to read Papirus's temporary folder; use a regular Chrome / Chromium / Edge install. Running as root (some containers) adds `--no-sandbox`, because Chromium refuses to start otherwise.
 - **OCR language packs** need an internet connection once per language (see PRIVACY.md); `tessdata_fast` models are smaller and slightly less accurate than the `best` models. At most four languages can be combined per run.
-- **Forms.** Only AcroForms are filled; XFA-only (dynamic) forms are refused, and in hybrid forms the XFA data is dropped. JavaScript calculations and formats of the form are not run (values are written as typed), rich-text fields lose their formatting when edited, and fields that need a font Pavrelio cannot find on the computer fall back to its Latin letters. Saving or flattening re-writes the file, which invalidates existing digital signatures (you must confirm first). Whole file in memory: 256 MB.
+- **Forms.** Only AcroForms are filled; XFA-only (dynamic) forms are refused, and in hybrid forms the XFA data is dropped. JavaScript calculations and formats of the form are not run (values are written as typed), rich-text fields lose their formatting when edited, and fields that need a font Papirus cannot find on the computer fall back to its Latin letters. Saving or flattening re-writes the file, which invalidates existing digital signatures (you must confirm first). Whole file in memory: 256 MB.
 - **PDF → PowerPoint** needs no PowerPoint or LibreOffice. *Editable* slides are approximate: text boxes are placed from the PDF's text positions and PowerPoint substitutes fonts it does not have, so lines can wrap or measure a little differently; vector graphics with curves, shadings or form XObjects become a background picture; scanned pages, pages with sideways text and text inside form XObjects become a single picture (the text goes to the notes if requested). Page sizes follow the first page (other sizes are scaled to fit). 256 MB per file.
 - **Annotate / Create form.** Text-markup tools need a text layer (run OCR on scans first). Squiggly underline, polygons, replies and moving existing annotations are not offered. New radio / checkbox / signature fields use drawn appearances; the /Helv font of created forms maps Turkish letters through /Differences, other viewers typing characters outside it fall back to their own fonts. Date fields carry only a format hint, no JavaScript; password fields are kept but not editable. Files up to 256 MB.
 - **Compare PDFs** compares the text layer: scanned pages without text are only comparable visually, and pairing of text-less pages is by position. Reading order is the content-stream order, so documents re-laid-out into other columns may show changes. Visual comparison renders both versions at 100 dpi, so differences below about a pixel are not seen; it flags re-wrapped text as a visual change. Files up to 256 MB each.
@@ -546,7 +543,7 @@ Highlights:
 
 ## ☕ Support the project
 
-Pavrelio is free and will stay free, with no ads and no tracking. If it saves you time, you can
+Papirus is free and will stay free, with no ads and no tracking. If it saves you time, you can
 support its development with a coffee:
 
 <a href="https://buymeacoffee.com/berksemerci"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-berksemerci-ffdd00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black" alt="Buy me a coffee" /></a>

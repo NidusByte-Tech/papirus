@@ -6,10 +6,10 @@ import pytest
 from pypdf import PdfReader, PdfWriter
 from pypdf.constants import UserAccessPermissions as Access
 
-from pavrelio import engine
-from pavrelio.errors import PdfToolError
-from pavrelio.pdf_service import compose_pdfs, merge_pdfs, organize_pdf, page_count, split_pdf
-from pavrelio.security_service import decrypt_pdf, encrypt_pdf
+from papirus import engine
+from papirus.errors import PdfToolError
+from papirus.pdf_service import compose_pdfs, merge_pdfs, organize_pdf, page_count, split_pdf
+from papirus.security_service import decrypt_pdf, encrypt_pdf
 
 
 def make_pdf(pages: int, width: int = 100) -> bytes:

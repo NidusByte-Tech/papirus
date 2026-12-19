@@ -68,7 +68,7 @@ jobs:
         run: uv run pytest
       - name: Test the pure-Python fallbacks (no Rust module)
         env:
-          PAVRELIO_NATIVE: "0"
+          PAPIRUS_NATIVE: "0"
         run: uv run pytest tests/test_native.py tests/test_compare.py
       - name: Rust licence notice is up to date
         if: runner.os == 'Linux'
@@ -76,7 +76,7 @@ jobs:
       - name: JavaScript syntax
         if: runner.os == 'Linux'
         # Every script the UI loads, including the per-tool files (sign.js, forms.js, ...).
-        run: for f in src/pavrelio/static/*.js; do node --check "$f"; done
+        run: for f in src/papirus/static/*.js; do node --check "$f"; done
 
   build:
     name: Build ${{ matrix.label }}
@@ -215,10 +215,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath "dist\Pavrelio\Pavrelio.exe" -ArgumentList "--version" -PassThru -Wait
+          $p = Start-Process -FilePath "dist\Papirus\Papirus.exe" -ArgumentList "--version" -PassThru -Wait
           if ($p.ExitCode -ne 0) { exit 1 }
-          $env:PAVRELIO_WORKERS = "2"  # force the multi-core path on small CI machines
-          $s = Start-Process -FilePath "dist\Pavrelio\Pavrelio.exe" -ArgumentList "--no-browser","--port","8765" -PassThru
+          $env:PAPIRUS_WORKERS = "2"  # force the multi-core path on small CI machines
+          $s = Start-Process -FilePath "dist\Papirus\Papirus.exe" -ArgumentList "--no-browser","--port","8765" -PassThru
           Start-Sleep -Seconds 8
           $health = Invoke-RestMethod http://127.0.0.1:8765/api/health
           $ocr = Invoke-RestMethod http://127.0.0.1:8765/api/ocr/status
@@ -235,7 +235,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           brew uninstall --ignore-dependencies tesseract  # prove the app uses its own copy
-          PAVRELIO_WORKERS=2 "dist/Pavrelio.app/Contents/MacOS/Pavrelio" --no-browser --port 8765 &
+          PAPIRUS_WORKERS=2 "dist/Papirus.app/Contents/MacOS/Papirus" --no-browser --port 8765 &
           sleep 8
           curl --fail http://127.0.0.1:8765/api/health
           curl --fail -s http://127.0.0.1:8765/api/ocr/status | tee ocr.json
@@ -248,7 +248,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           if command -v tesseract; then echo "system tesseract must not be installed"; exit 1; fi
-          PAVRELIO_WORKERS=2 dist/pavrelio/pavrelio --no-browser --port 8765 &
+          PAPIRUS_WORKERS=2 dist/papirus/papirus --no-browser --port 8765 &
           sleep 8
           curl --fail http://127.0.0.1:8765/api/health
           curl --fail -s http://127.0.0.1:8765/api/ocr/status | tee ocr.json
@@ -257,18 +257,18 @@ jobs:
           uv run python scripts/smoke_api.py --port 8765
           kill %1
           # The desktop window must start with the system libraries of the host.
-          xvfb-run -a dist/pavrelio/pavrelio --port 8766 > window.log 2>&1 &
+          xvfb-run -a dist/papirus/papirus --port 8766 > window.log 2>&1 &
           sleep 15
           curl --fail -s http://127.0.0.1:8766/api/health | tee health.json
           grep -q '"desktop":true' health.json || { cat window.log; exit 1; }
-          pkill -f "pavrelio --port 8766" || true
+          pkill -f "papirus --port 8766" || true
           chmod +x dist/*.AppImage
           APPIMAGE_EXTRACT_AND_RUN=1 dist/*.AppImage --version
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: pavrelio-${{ runner.os }}-${{ runner.arch }}
+          name: papirus-${{ runner.os }}-${{ runner.arch }}
           if-no-files-found: error
           retention-days: 14
           path: |
@@ -317,7 +317,7 @@ jobs:
           cat SHA256SUMS.txt
           gh release create "$tag" ./* --prerelease --latest=false \
             --title "Qt $version source code (LGPL-3.0, used by the Linux package)" \
-            --notes "Unmodified corresponding source code of Qt $version and Qt for Python (PySide6) $version, which the Pavrelio Linux package uses under the GNU LGPL-3.0. Downloaded from download.qt.io. This is not an app release."
+            --notes "Unmodified corresponding source code of Qt $version and Qt for Python (PySide6) $version, which the Papirus Linux package uses under the GNU LGPL-3.0. Downloaded from download.qt.io. This is not an app release."
 
       - uses: softprops/action-gh-release@v2
         with:

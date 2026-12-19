@@ -14,10 +14,10 @@ from PIL import Image, ImageChops
 from pypdf import PdfReader
 from reportlab.pdfgen import canvas
 
-from pavrelio import image_formats, spool, workers
-from pavrelio.app import app
-from pavrelio.errors import PdfToolError
-from pavrelio.tools_service import images_to_pdf, pdf_to_images
+from papirus import image_formats, spool, workers
+from papirus.app import app
+from papirus.errors import PdfToolError
+from papirus.tools_service import images_to_pdf, pdf_to_images
 
 
 def make_pdf(pages=3, width=200, height=100):
@@ -227,10 +227,10 @@ def test_multipage_tiff_from_a_file_and_blob(tmp_path):
 
 def test_multipage_tiff_with_the_worker_pool_matches_serial(monkeypatch):
     pdf = make_pdf(6)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "1")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "1")
     expected, _ = pdf_to_images(pdf, "tiff", 72, multipage=True, color_mode="bw")
     monkeypatch.setattr(workers, "MIN_PARALLEL_ITEMS", 1)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "2")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "2")
     try:
         actual, _ = pdf_to_images(pdf, "tiff", 72, multipage=True, color_mode="bw")
         assert workers._broken is False
@@ -314,7 +314,7 @@ def test_gif_and_webp_use_the_first_frame_only():
 
 
 def test_frame_limit_and_unreadable_images(monkeypatch):
-    from pavrelio import tools_service
+    from papirus import tools_service
 
     monkeypatch.setattr(tools_service, "MAX_TIFF_FRAMES", 3)
     assert page_count(images_to_pdf([("many.tiff", make_tiff(10))])) == 3  # capped per file

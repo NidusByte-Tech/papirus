@@ -3,14 +3,14 @@ requires = ["maturin>=1.8,<2"]
 build-backend = "maturin"
 
 [project]
-name = "pavrelio-native"
+name = "papirus-native"
 version = "0.1.0"
-description = "Optional Rust accelerators for Pavrelio (word diff for PDF comparison)."
+description = "Optional Rust accelerators for Papirus (word diff for PDF comparison)."
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
 classifiers = ["Programming Language :: Rust", "Programming Language :: Python :: 3"]
 
 [tool.maturin]
-module-name = "pavrelio_native"
+module-name = "papirus_native"
 features = ["pyo3/extension-module"]

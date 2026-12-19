@@ -8,9 +8,9 @@ from docx import Document
 from openpyxl import load_workbook
 from reportlab.pdfgen import canvas
 
-from pavrelio import bookmarks_detect, conversion_service, extract_service, workers
-from pavrelio.redact_search import SearchSpec
-from pavrelio.redact_service import find_matches
+from papirus import bookmarks_detect, conversion_service, extract_service, workers
+from papirus.redact_search import SearchSpec
+from papirus.redact_service import find_matches
 
 
 def text_pdf(pages: int = 4) -> bytes:
@@ -37,10 +37,10 @@ def text_pdf(pages: int = 4) -> bytes:
 
 def both(monkeypatch, func):
     """``func()`` serially, then split over two worker processes."""
-    monkeypatch.setenv("PAVRELIO_WORKERS", "1")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "1")
     serial = func()
     monkeypatch.setattr(workers, "MIN_PARALLEL_ITEMS", 1)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "2")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "2")
     jobs = workers._parallel_jobs
     try:
         parallel = func()
@@ -118,9 +118,9 @@ def test_non_turkish_languages_get_english_page_labels(document):
 
 
 def test_map_pages_small_jobs_stay_serial(monkeypatch):
-    monkeypatch.setenv("PAVRELIO_WORKERS", "2")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "2")
     jobs = workers._parallel_jobs
-    from pavrelio import text_tasks
+    from papirus import text_tasks
 
     result = workers.map_pages(text_tasks.page_texts, text_pdf(2), [1, 0])
     assert sorted(result) == [0, 1] and "page 2" in result[1]

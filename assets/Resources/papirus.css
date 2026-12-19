@@ -1,0 +1,3 @@
+:root { --ivory:#F9F6EE; --ink:#19232D; --teal:#23A692; --paper:var(--ivory); --text:var(--ink); }
+@media (prefers-color-scheme:dark){:root{--paper:var(--ink);--text:var(--ivory)}}
+.papirus-action { background:var(--teal);color:var(--ink); }

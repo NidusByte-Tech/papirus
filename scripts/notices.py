@@ -1,6 +1,6 @@
 """Generate the third-party notices from what PyInstaller actually bundles.
 
-Called from ``pavrelio.spec`` right after the PyInstaller analysis, so every
+Called from ``papirus.spec`` right after the PyInstaller analysis, so every
 native file that ends up in the package — including system libraries pulled in
 by dependency analysis — is mapped to a component and its license. Release (CI)
 builds fail on unknown, unlicensed or copyleft components.
@@ -19,7 +19,7 @@ META = BUILD / "tesseract-meta.json"  # written by scripts/build.py prepare_tess
 OUTPUT = BUILD / "third_party"
 
 sys.path.insert(0, str(ROOT / "src"))
-from pavrelio import third_party  # noqa: E402
+from papirus import third_party  # noqa: E402
 
 
 def _lookup(source: str) -> dict | None:

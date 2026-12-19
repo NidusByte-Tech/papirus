@@ -1,7 +1,7 @@
 import pytest
 
-from pavrelio.errors import PdfToolError
-from pavrelio.ranges import parse_page_range, parse_split_groups
+from papirus.errors import PdfToolError
+from papirus.ranges import parse_page_range, parse_split_groups
 
 
 def test_page_range_supports_ranges_order_and_duplicates():

@@ -4,9 +4,9 @@
     python scripts/build.py --skip-package
 
 Outputs (in dist/):
-  Windows  Pavrelio-<v>-windows-x64-setup.exe   and  Pavrelio-<v>-windows-x64-portable.zip
-  macOS    Pavrelio-<v>-macos-<arch>.dmg
-  Linux    Pavrelio-<v>-linux-x86_64.AppImage    and  Pavrelio-<v>-linux-x86_64.tar.gz
+  Windows  Papirus-<v>-windows-x64-setup.exe   and  Papirus-<v>-windows-x64-portable.zip
+  macOS    Papirus-<v>-macos-<arch>.dmg
+  Linux    Papirus-<v>-linux-x86_64.AppImage    and  Papirus-<v>-linux-x86_64.tar.gz
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 BUILD = ROOT / "build"
-APP_NAME = "Pavrelio"
+APP_NAME = "Papirus"
 # Standard (integerised "best") models: the same data Linux distributions ship.
 TESSDATA_URL = "https://github.com/tesseract-ocr/tessdata/raw/main/{lang}.traineddata"
 OCR_LANGUAGES = ("eng", "tur", "osd")
@@ -39,7 +39,7 @@ APPIMAGETOOL_URL = (
 
 
 def version() -> str:
-    text = (ROOT / "src" / "pavrelio" / "__init__.py").read_text(encoding="utf-8")
+    text = (ROOT / "src" / "papirus" / "__init__.py").read_text(encoding="utf-8")
     return re.search(r'__version__\s*=\s*"([^"]+)"', text).group(1)
 
 
@@ -62,11 +62,10 @@ def env(name: str) -> str:
 
 
 def pyinstaller() -> None:
-    run(sys.executable, ROOT / "scripts" / "generate_app_icons.py")
     run(
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
         "--distpath", DIST, "--workpath", BUILD / "pyinstaller",
-        ROOT / "pavrelio.spec",
+        ROOT / "papirus.spec",
     )
 
 
@@ -220,7 +219,7 @@ def prepare_tesseract() -> None:
 
     if vcpkg_dir:
         sys.path.insert(0, str(ROOT / "src"))
-        from pavrelio.third_party import vcpkg_components
+        from papirus.third_party import vcpkg_components
 
         VCPKG_COMPONENTS[:] = vcpkg_components(Path(vcpkg_dir))
         COVERED_FILES.add(program.name)
@@ -255,7 +254,7 @@ def publish_notices(v: str) -> Path:
     platform_name = {"win32": f"windows-{arch()}", "darwin": f"macos-{arch()}"}.get(
         sys.platform, f"linux-{arch()}"
     )
-    target = DIST / f"Pavrelio-{v}-{platform_name}-THIRD_PARTY_NOTICES.txt"
+    target = DIST / f"Papirus-{v}-{platform_name}-THIRD_PARTY_NOTICES.txt"
     shutil.copy2(BUILD / "third_party" / "THIRD_PARTY_NOTICES.txt", target)
     return target
 
@@ -312,7 +311,7 @@ def package_windows(v: str) -> list[Path]:
     app_dir = DIST / APP_NAME
     sign_windows(app_dir / f"{APP_NAME}.exe")
     outputs = []
-    portable = DIST / f"Pavrelio-{v}-windows-{arch()}-portable"
+    portable = DIST / f"Papirus-{v}-windows-{arch()}-portable"
     archive = shutil.make_archive(str(portable), "zip", root_dir=DIST, base_dir=APP_NAME)
     outputs.append(Path(archive))
 
@@ -324,7 +323,7 @@ def package_windows(v: str) -> list[Path]:
         iscc, f"/DAppVersion={v}", f"/DSourceDir={app_dir}", f"/DOutputDir={DIST}",
         ROOT / "packaging" / "windows" / "installer.iss",
     )
-    setup = DIST / f"Pavrelio-{v}-windows-x64-setup.exe"
+    setup = DIST / f"Papirus-{v}-windows-x64-setup.exe"
     sign_windows(setup)
     outputs.append(setup)
     return outputs
@@ -350,7 +349,7 @@ def package_macos(v: str) -> list[Path]:
     staging.mkdir(parents=True)
     shutil.copytree(app, staging / app.name, symlinks=True)
     (staging / "Applications").symlink_to("/Applications")
-    dmg = DIST / f"Pavrelio-{v}-macos-{arch()}.dmg"
+    dmg = DIST / f"Papirus-{v}-macos-{arch()}.dmg"
     dmg.unlink(missing_ok=True)
     run(
         "hdiutil", "create", "-volname", APP_NAME, "-srcfolder", staging,
@@ -372,27 +371,28 @@ def package_macos(v: str) -> list[Path]:
 
 # ───────────── Linux ─────────────
 def package_linux(v: str) -> list[Path]:
-    bundle = DIST / "pavrelio"
+    bundle = DIST / "papirus"
     outputs = []
 
-    tarball = DIST / f"Pavrelio-{v}-linux-{arch()}.tar.gz"
+    tarball = DIST / f"Papirus-{v}-linux-{arch()}.tar.gz"
     with tarfile.open(tarball, "w:gz") as archive:
-        archive.add(bundle, arcname=f"pavrelio-{v}")
+        archive.add(bundle, arcname=f"papirus-{v}")
     outputs.append(tarball)
 
     appdir = BUILD / "AppDir"
     shutil.rmtree(appdir, ignore_errors=True)
     (appdir / "usr" / "lib").mkdir(parents=True)
-    shutil.copytree(bundle, appdir / "usr" / "lib" / "pavrelio", symlinks=True)
+    shutil.copytree(bundle, appdir / "usr" / "lib" / "papirus", symlinks=True)
     packaging = ROOT / "packaging" / "linux"
     shutil.copy(packaging / "AppRun", appdir / "AppRun")
     (appdir / "AppRun").chmod(0o755)
-    shutil.copy(packaging / "pavrelio.desktop", appdir / "pavrelio.desktop")
-    icons = appdir / "usr" / "share" / "icons" / "hicolor" / "256x256" / "apps"
-    icons.mkdir(parents=True)
-    shutil.copy(ROOT / "assets" / "app-icon-256.png", icons / "pavrelio.png")
-    shutil.copy(ROOT / "assets" / "app-icon-256.png", appdir / "pavrelio.png")
-    (appdir / ".DirIcon").symlink_to("pavrelio.png")
+    shutil.copy(packaging / "papirus.desktop", appdir / "papirus.desktop")
+    for size in (48, 128, 256, 512):
+        icons = appdir / "usr" / "share" / "icons" / "hicolor" / f"{size}x{size}" / "apps"
+        icons.mkdir(parents=True)
+        shutil.copy(ROOT / "assets" / "Desktop" / f"papirus-{size}.png", icons / "papirus.png")
+    shutil.copy(ROOT / "assets" / "Desktop" / "papirus-256.png", appdir / "papirus.png")
+    (appdir / ".DirIcon").symlink_to("papirus.png")
 
     machine = platform.machine()
     tool = BUILD / f"appimagetool-{machine}.AppImage"
@@ -400,7 +400,7 @@ def package_linux(v: str) -> list[Path]:
         print(f"Downloading appimagetool for {machine}…")
         urllib.request.urlretrieve(APPIMAGETOOL_URL.format(arch=machine), tool)
         tool.chmod(tool.stat().st_mode | stat.S_IEXEC)
-    image = DIST / f"Pavrelio-{v}-linux-{arch()}.AppImage"
+    image = DIST / f"Papirus-{v}-linux-{arch()}.AppImage"
     env = {**os.environ, "ARCH": machine, "APPIMAGE_EXTRACT_AND_RUN": "1"}
     run(tool, "--no-appstream", appdir, image, env=env)
     outputs.append(image)

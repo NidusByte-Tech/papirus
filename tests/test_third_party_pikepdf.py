@@ -1,4 +1,4 @@
-from pavrelio import third_party
+from papirus import third_party
 
 
 def test_qpdf_library_names_are_licensed_on_every_platform():

@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfReader, PdfWriter
 
-from pavrelio.app import app, output_name, results
+from papirus.app import app, output_name, results
 
 
 def make_pdf(pages: int = 2) -> bytes:

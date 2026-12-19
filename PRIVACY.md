@@ -1,8 +1,8 @@
 # Privacy Policy
 
-_Last updated: 2 December 2026 · applies to Pavrelio 1.1.3 and later_
+_Last updated: 2 December 2026 · applies to Papirus 1.1.3 and later_
 
-Pavrelio is a desktop application that works entirely on your own computer. This policy
+Papirus is a desktop application that works entirely on your own computer. This policy
 explains what the app does — and does not do — with your data.
 
 ## Your documents
@@ -17,7 +17,7 @@ explains what the app does — and does not do — with your data.
 
 ## Temporary files
 
-To work with very large PDFs (up to 2 GB per file) without exhausting your memory, Pavrelio
+To work with very large PDFs (up to 2 GB per file) without exhausting your memory, Papirus
 writes some data to disk temporarily:
 
 - **When:** a PDF you open or a result the app produces that is larger than 64 MB is kept in a
@@ -25,7 +25,7 @@ writes some data to disk temporarily:
   also write short-lived scratch files while they work: page images during text recognition
   (OCR), rendered pages for PDF → images, and a copy of the document that the parallel worker
   processes read.
-- **Where:** in a private folder named `pavrelio-<number>-<random>` inside your system's
+- **Where:** in a private folder named `papirus-<number>-<random>` inside your system's
   temporary folder (on Windows that is under your user profile, `%TEMP%`). The folder is created
   the first time you open a file, is readable only by your user account on
   macOS and Linux (permissions `0700`; on Windows it inherits your profile's access rules), and
@@ -34,7 +34,7 @@ writes some data to disk temporarily:
   request finishes, when the result has been downloaded or saved, when a preview document is
   closed or replaced by newer ones. The whole folder is removed when the app closes. If the app
   crashes or is killed, the next start removes the leftover folder; it only ever removes
-  folders that Pavrelio itself created (recognised by their name and a marker file) and whose
+  folders that Papirus itself created (recognised by their name and a marker file) and whose
   process is gone or that have been idle for more than a day.
 - Temporary files are never uploaded or shared; like everything else, they stay on your computer.
   They are ordinary files, not encrypted: anyone with access to your user account can read them
@@ -45,13 +45,13 @@ writes some data to disk temporarily:
 ## Office → PDF and LibreOffice
 
 The *Office → PDF* tool does not convert documents itself: it starts the **LibreOffice you have
-already installed**, on your own computer, in its headless mode. Pavrelio does not include,
+already installed**, on your own computer, in its headless mode. Papirus does not include,
 download or install LibreOffice.
 
 - Your documents are handed to LibreOffice through temporary files in the private folder
   described above; nothing is uploaded anywhere, and in this mode LibreOffice does not run
   document macros.
-- It runs with a **private, temporary profile** that Pavrelio creates for each conversion in that
+- It runs with a **private, temporary profile** that Papirus creates for each conversion in that
   folder and deletes afterwards, so your own LibreOffice settings and recent-document lists are
   neither read nor changed.
 - If you choose a LibreOffice location under *Settings → External programs*, that path is saved
@@ -60,7 +60,7 @@ download or install LibreOffice.
 ## HTML → PDF and your browser
 
 The *HTML → PDF* tool does not render pages itself: it starts the **Edge, Chrome or Chromium you
-have already installed**, headless, on your own computer. Pavrelio does not include, download or
+have already installed**, headless, on your own computer. Papirus does not include, download or
 install a browser.
 
 - Your pages (or the unpacked ZIP) are handed to the browser through temporary files in the
@@ -76,7 +76,7 @@ install a browser.
   network share (`//host/x`, `\\host\share`, `file://host/x`) are neutralised. Remote images,
   fonts, stylesheets and scripts therefore simply do not load, and nothing is requested from the
   internet or your local network. JavaScript is off unless you turn it on for a page.
-- The page is never opened from your disk (`file:`). Pavrelio serves the temporary copy to the
+- The page is never opened from your disk (`file:`). Papirus serves the temporary copy to the
   browser from a **throw-away web server on 127.0.0.1** (random port, random secret path, GET only,
   nothing outside that folder, closed as soon as the conversion ends), so a page can only use the
   files inside the HTML or ZIP you gave it and cannot pull other files from your computer into
@@ -87,7 +87,7 @@ install a browser.
 ## PDF/A and Ghostscript
 
 The *Convert to PDF/A* tool does not convert documents itself: it starts the **Ghostscript you
-have already installed** on your own computer. Pavrelio does not include, download or install
+have already installed** on your own computer. Papirus does not include, download or install
 Ghostscript (it is licensed under the AGPL).
 
 - Your documents are handed to Ghostscript through temporary files in the private folder
@@ -99,15 +99,15 @@ Ghostscript (it is licensed under the AGPL).
 ## OCR language packs (optional download)
 
 English and Turkish text recognition is built in. **Only when you click *Download* next to a
-language** under *Settings → OCR languages*, Pavrelio makes one HTTPS request for that language's
+language** under *Settings → OCR languages*, Papirus makes one HTTPS request for that language's
 data file:
 
 - **From:** `raw.githubusercontent.com`, the official `tesseract-ocr/tessdata_fast` repository
   (at a fixed, pinned commit); redirects are followed only within GitHub's own file hosts.
 - **What is sent:** an ordinary `GET` request for `<language>.traineddata` with
-  `User-Agent: Pavrelio/<version>`. **Nothing about your documents, file names or settings is
+  `User-Agent: Papirus/<version>`. **Nothing about your documents, file names or settings is
   sent.** As with any website, GitHub receives your IP address.
-- **Checks:** the size and a SHA-256 checksum of every file are built into Pavrelio; a file that
+- **Checks:** the size and a SHA-256 checksum of every file are built into Papirus; a file that
   does not match is deleted and not used.
 - **Stored in:** a `tessdata` folder inside the data folder below. *Remove* deletes the file again.
 
@@ -158,11 +158,11 @@ link — open in your web browser and are subject to the privacy policies of tho
 The app stores a few preferences locally (theme, language, the *Check for updates* setting,
 the optional LibreOffice, Ghostscript and browser paths in `settings.json`, OCR language files you chose to download in `tessdata`, and webview storage) in your user profile:
 
-- Windows: `%LOCALAPPDATA%\Pavrelio`
-- macOS: `~/Library/Application Support/Pavrelio`
-- Linux: `~/.local/share/pavrelio`
+- Windows: `%LOCALAPPDATA%\Papirus`
+- macOS: `~/Library/Application Support/Papirus`
+- Linux: `~/.local/share/papirus`
 
-A diagnostic log file (`pavrelio.log`) may also be written there. It never leaves your
+A diagnostic log file (`papirus.log`) may also be written there. It never leaves your
 computer. Delete the folder to remove all of this data.
 
 ## Children
@@ -172,12 +172,12 @@ The app collects no personal data from anyone, including children.
 ## Changes
 
 Changes to this policy are published in this file in the
-[project repository](https://github.com/berksemerci/pavrelio) together with a new app release.
+[project repository](https://github.com/berksemerci/papirus) together with a new app release.
 
 ## Contact
 
 Questions or concerns: open an issue at
-<https://github.com/berksemerci/pavrelio/issues>.
+<https://github.com/berksemerci/papirus/issues>.
 
 ---
 
@@ -186,7 +186,7 @@ Questions or concerns: open an issue at
 - Tüm işlemler bilgisayarınızda yapılır; **belgeleriniz hiçbir sunucuya yüklenmez.**
 - Belgeler çalışırken bellekte tutulur. 64 MB'ı aşan büyük dosyalar (dosya başına en fazla 2 GB),
   belleği doldurmamak için sistemin geçici klasöründe yalnızca sizin hesabınızın okuyabildiği,
-  rastgele adlı özel bir klasöre (`pavrelio-…`) yazılır. Her geçici dosya işi bittiği anda, tüm
+  rastgele adlı özel bir klasöre (`papirus-…`) yazılır. Her geçici dosya işi bittiği anda, tüm
   klasör ise uygulama kapanırken silinir; uygulama çökerse sonraki açılışta temizlenir. OCR ve
   görsel dönüşümü sırasında oluşan geçici sayfa görüntüleri de aynı şekilde silinir. Bunun dışında
   yalnızca sizin kaydettiğiniz sonuçlar diske yazılır.
@@ -195,14 +195,14 @@ Questions or concerns: open an issue at
   yalnızca son sürüm numarası okunur; belge, dosya adı veya kişisel veri gönderilmez. Bu sırada
   GitHub, her web isteğinde olduğu gibi IP adresinizi görür.
 - Office → PDF aracı, bilgisayarınızda **zaten kurulu olan LibreOffice**'i yerel olarak çalıştırır
-  (Pavrelio LibreOffice'i içermez, indirmez); belgeler hiçbir yere yüklenmez ve LibreOffice her
+  (Papirus LibreOffice'i içermez, indirmez); belgeler hiçbir yere yüklenmez ve LibreOffice her
   dönüştürmede, sonra silinen özel bir geçici profille açılır. Ayarlar'da seçtiğiniz LibreOffice yolu
   yalnızca bilgisayarınızdaki `settings.json` dosyasında saklanır.
 - PDF/A aracı, bilgisayarınızda **zaten kurulu olan Ghostscript**'i yerel olarak, `-dSAFER` korumasıyla
-  çalıştırır (Pavrelio Ghostscript'i içermez, indirmez); belgeler hiçbir yere yüklenmez. Seçtiğiniz
+  çalıştırır (Papirus Ghostscript'i içermez, indirmez); belgeler hiçbir yere yüklenmez. Seçtiğiniz
   Ghostscript yolu yalnızca bilgisayarınızdaki `settings.json` dosyasında saklanır.
 - HTML → PDF aracı, bilgisayarınızda **zaten kurulu olan Edge, Chrome veya Chromium**'u başsız
-  (headless) modda ve her dönüştürmede silinen özel bir geçici profille çalıştırır (Pavrelio tarayıcı
+  (headless) modda ve her dönüştürmede silinen özel bir geçici profille çalıştırır (Papirus tarayıcı
   içermez, indirmez); sayfalar hiçbir yere yüklenmez. **Ağ kapalıdır**: tarayıcı ölü bir yerel
   proxy'ye yönlendirilir, hiçbir ad çözülmez ve yalnızca yerel kaynaklara izin veren bir içerik
   güvenlik ilkesi eklenir; uzak görseller, yazı tipleri ve betikler yüklenmez. Seçtiğiniz tarayıcı
@@ -215,4 +215,4 @@ Questions or concerns: open an issue at
   **Kaldır** ile silinir. Hiçbir dil kendiliğinden indirilmez.
 - Dijital imza aracı sertifika dosyanızı (.p12/.pfx) ve parolanızı yalnızca bilgisayarınızdaki yerel sunucuya gönderir; bellekte kullanılır, diske yazılmaz, kayda geçmez ve parola alanı istek gönderilir gönderilmez temizlenir. İmza doğrulama çevrimdışıdır. Yalnızca siz **RFC 3161 zaman damgası** seçeneğini açıp bir sunucu adresi girerseniz, bu araç o adrese imzanın özet değerini içeren tek bir istek gönderir (belgeniz değil); seçenek varsayılan olarak kapalıdır.
 - Tema, dil ve güncelleme tercihi yalnızca bilgisayarınızda saklanır (yukarıdaki klasörler).
-- Sorular için: <https://github.com/berksemerci/pavrelio/issues>
+- Sorular için: <https://github.com/berksemerci/papirus/issues>

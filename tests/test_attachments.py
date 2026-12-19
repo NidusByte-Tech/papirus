@@ -10,10 +10,10 @@ import pytest
 from fastapi.testclient import TestClient
 from forms_helpers import finish, make_form
 
-from pavrelio import attachments_service as att
-from pavrelio import i18n, spool
-from pavrelio.app import app
-from pavrelio.errors import PdfToolError
+from papirus import attachments_service as att
+from papirus import i18n, spool
+from papirus.app import app
+from papirus.errors import PdfToolError
 
 
 def blank(pages=2):
@@ -321,7 +321,7 @@ def test_endpoint_round_trip_in_both_languages(client):
     )
     assert response.status_code == 200
     assert "rapor-ekli.pdf" in response.headers["content-disposition"]
-    report = json.loads(response.headers["x-pavrelio-attachments"])
+    report = json.loads(response.headers["x-papirus-attachments"])
     assert report["added"] == 2 and report["pdfa_broken"] is False
     saved = response.content
     en = client.post("/api/attachments/save", files=[upload(blank()), *attach(("a.txt", b"1"))],

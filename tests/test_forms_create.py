@@ -13,11 +13,11 @@ from fastapi.testclient import TestClient
 from forms_helpers import finish, make_form, render
 from signing_helpers import make_pdf
 
-from pavrelio import forms_create as create
-from pavrelio import forms_service as forms
-from pavrelio import spool
-from pavrelio.app import app
-from pavrelio.errors import PdfToolError
+from papirus import forms_create as create
+from papirus import forms_service as forms
+from papirus import spool
+from papirus.app import app
+from papirus.errors import PdfToolError
 
 OPEN: list = []
 
@@ -310,7 +310,7 @@ def test_rotated_pages(rotate):
 
 
 def test_digital_signature_field_works_with_the_signing_tools():
-    from pavrelio import verify_service
+    from papirus import verify_service
     result, _ = create.create_form(make_pdf(), [spec("signature", "imza", [20, 300, 200, 350])])
     assert forms.list_fields(result)["signatures"] == 0
     assert by_name(result)["imza"]["signed"] is False
@@ -374,7 +374,7 @@ def test_create_endpoint_names_reports_and_errors(client):
                            data={"fields": json.dumps(FIELDS)})
     assert response.status_code == 200
     assert "ba%C5%9Fvuru-form.pdf" in response.headers["content-disposition"]
-    assert json.loads(response.headers["x-pavrelio-forms"])["created"] == 8
+    assert json.loads(response.headers["x-papirus-forms"])["created"] == 8
     assert {f["name"] for f in forms.list_fields(response.content)["fields"]} >= {"ad", "cins"}
     english = client.post("/api/forms/create", files=pdf_file(),
                           data={"fields": json.dumps(FIELDS[:1])}, headers={"X-Lang": "en"})

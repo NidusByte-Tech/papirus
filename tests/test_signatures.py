@@ -24,9 +24,9 @@ from signing_helpers import (
     pem,
 )
 
-from pavrelio import sign_digital, sign_visual, signature_image, trust_store, verify_service
-from pavrelio.app import app
-from pavrelio.errors import PdfToolError
+from papirus import sign_digital, sign_visual, signature_image, trust_store, verify_service
+from papirus.app import app
+from papirus.errors import PdfToolError
 
 BLUE = (0x1A, 0x3A, 0x8A)
 
@@ -282,7 +282,7 @@ def test_visual_signature_endpoint(client, signature_png):
     )
     assert response.status_code == 200
     assert "s%C3%B6zle%C5%9Fme-imzali.pdf" in response.headers["content-disposition"]
-    assert json.loads(response.headers["x-pavrelio-sign"])["placements"] == 1
+    assert json.loads(response.headers["x-papirus-sign"])["placements"] == 1
     english = client.post(
         "/api/sign/visual", data={"placements": placements},
         files={"file": ("contract.pdf", make_pdf(1), "application/pdf"),
@@ -317,7 +317,7 @@ def test_approval_signature_is_an_incremental_update_and_verifies(identity):
     assert result["integrity"] == "valid" and result["coverage"] == "entire_file"
     assert result["kind"] == "approval" and result["profile"] == "PAdES"
     assert result["signer"]["cn"] == "Ayse Yilmaz"
-    assert result["issuer"]["cn"] == "Pavrelio Test Root CA"
+    assert result["issuer"]["cn"] == "Papirus Test Root CA"
     assert result["signing_time"]
     # the test CA is not trusted yet
     assert result["verdict"] == "untrusted" and result["trust_problem"] == "unknown_issuer"
@@ -717,7 +717,7 @@ def test_sign_and_verify_through_the_api(client, identity):
     )
     assert response.status_code == 200
     assert "report-dijital-imzali.pdf" in response.headers["content-disposition"]
-    assert json.loads(response.headers["x-pavrelio-sign"])["certified"] is True
+    assert json.loads(response.headers["x-papirus-sign"])["certified"] is True
     verified = client.post(
         "/api/verify", files={"file": ("signed.pdf", response.content, "application/pdf")})
     body = verified.json()
@@ -753,7 +753,7 @@ def test_verify_endpoint_messages(client):
 def test_trust_store_endpoints(client, ca):
     assert client.get("/api/settings/trust").json()["certificates"] == []
     added = client.post("/api/settings/trust", files={"file": ("root.crt", pem(ca[1]))}).json()
-    assert [item["subject"] for item in added["added"]] == ["Pavrelio Test Root CA"]
+    assert [item["subject"] for item in added["added"]] == ["Papirus Test Root CA"]
     identifier = added["added"][0]["id"]
     assert added["certificates"][0]["self_signed"] is True and added["certificates"][0]["ca"]
     # the same certificate again (DER this time) is not duplicated
@@ -791,7 +791,7 @@ def test_trust_store_files_live_under_the_data_folder(ca, tmp_path):
 
 
 def test_new_dependencies_are_licensed_for_the_strict_gate():
-    from pavrelio import third_party
+    from papirus import third_party
 
     inventory = third_party.build_inventory(["libtesseract-5.dll"], strict=True)
     by_name = {component["name"].lower(): component for component in inventory["components"]}
@@ -826,7 +826,7 @@ def test_signature_ui_text_exists_in_both_languages():
     import re
     from pathlib import Path
 
-    static = Path(__file__).parents[1] / "src" / "pavrelio" / "static"
+    static = Path(__file__).parents[1] / "src" / "papirus" / "static"
     source = (static / "sign-i18n.js").read_text(encoding="utf-8")
     turkish, english = source.split("Object.assign(MESSAGES.en")
     keys_tr = set(re.findall(r'^\s+"([\w.]+)":', turkish, re.M))

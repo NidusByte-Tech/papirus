@@ -8,10 +8,10 @@ import pytest
 from fastapi.testclient import TestClient
 from forms_helpers import TEXT_RECT, dark_pixels, finish, make_form, mean_difference, render
 
-from pavrelio import forms_service as forms
-from pavrelio import i18n
-from pavrelio.app import app
-from pavrelio.errors import PdfToolError
+from papirus import forms_service as forms
+from papirus import i18n
+from papirus.app import app
+from papirus.errors import PdfToolError
 
 TURKISH = "Şükrü Çağlar ığ İÖ"
 
@@ -282,7 +282,7 @@ def test_fill_endpoint_names_and_report(client):
     response = post_fill(client, make_form(), {"ad": TURKISH})
     assert response.status_code == 200
     assert response.headers["content-disposition"].count("dolduruldu") >= 1
-    report = json.loads(response.headers["x-pavrelio-forms"])
+    report = json.loads(response.headers["x-papirus-forms"])
     assert report["filled"] == 1 and report["missing_required"] == []
     en = post_fill(client, make_form(), {"ad": "x"}, lang="en")
     assert "filled" in en.headers["content-disposition"]

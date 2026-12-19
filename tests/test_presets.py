@@ -7,9 +7,9 @@ import pytest
 import test_batch
 from test_batch import make_pdf, result_zip, run
 
-from pavrelio import batch_service, presets_service
-from pavrelio.batch_service import OPERATIONS
-from pavrelio.errors import PdfToolError
+from papirus import batch_service, presets_service
+from papirus.batch_service import OPERATIONS
+from papirus.errors import PdfToolError
 
 client = test_batch.client  # the same fixture (TestClient + leftover-temp-file check)
 
@@ -100,7 +100,7 @@ def _broken(change):
 @pytest.mark.parametrize(
     ("change", "problem"),
     [
-        (lambda d: d.update(format="x"), "pavrelio-presets"),
+        (lambda d: d.update(format="x"), "papirus-presets"),
         (lambda d: d["presets"].append(copy.deepcopy(d["presets"][0])), "duplicate id"),
         (lambda d: d["presets"][0].update(id="Bad Id"), "invalid"),
         (lambda d: d["presets"][0]["name"].pop("en"), "languages"),

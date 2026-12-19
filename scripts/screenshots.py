@@ -1,6 +1,6 @@
 """Take the README screenshots.
 
-Starts Pavrelio's server, drives a headless Edge / Chrome over the DevTools protocol and writes
+Starts Papirus's server, drives a headless Edge / Chrome over the DevTools protocol and writes
 PNG files to docs/screenshots. Everything stays on this computer.
 
     python scripts/screenshots.py [--browser PATH] [--out docs/screenshots]
@@ -214,8 +214,8 @@ async def scenes(page: Page, base: str, pdf: bytes, out: Path) -> None:
         await page.run(f"""
             localStorage.setItem('pav-lang', 'en');
             localStorage.setItem('pav-theme', '{theme}');
-            localStorage.setItem('pavrelio.rail', '{1 if rail else 0}');
-            localStorage.setItem('pavrelio.recent', {json.dumps(recent)});""")
+            localStorage.setItem('papirus.rail', '{1 if rail else 0}');
+            localStorage.setItem('papirus.recent', {json.dumps(recent)});""")
         await page.open(base, theme)
         await page.run(load)
 
@@ -253,8 +253,8 @@ async def capture(browser: str, out: Path) -> None:
     app_port, debug_port = free_port(), free_port()
     base = f"http://127.0.0.1:{app_port}/"
     server = subprocess.Popen(
-        [sys.executable, "-m", "pavrelio", "--no-browser", "--port", str(app_port)], cwd=ROOT)
-    profile = tempfile.mkdtemp(prefix="pavrelio-shots-")
+        [sys.executable, "-m", "papirus", "--no-browser", "--port", str(app_port)], cwd=ROOT)
+    profile = tempfile.mkdtemp(prefix="papirus-shots-")
     edge = subprocess.Popen(
         [browser, "--headless=new", f"--remote-debugging-port={debug_port}",
          f"--user-data-dir={profile}", "--hide-scrollbars", "--no-first-run",

@@ -16,14 +16,14 @@ from pypdf import PdfReader, PdfWriter
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
-from pavrelio import app as app_module
-from pavrelio import spool
-from pavrelio.app import app, documents, results
-from pavrelio.errors import PdfToolError
-from pavrelio.pdf_service import compress_pdf, merge_pdfs, split_pdf
-from pavrelio.spool import Blob, SpoolWriter
-from pavrelio.store import MemoryStore
-from pavrelio.tools_service import images_to_pdf, pdf_to_images
+from papirus import app as app_module
+from papirus import spool
+from papirus.app import app, documents, results
+from papirus.errors import PdfToolError
+from papirus.pdf_service import compress_pdf, merge_pdfs, split_pdf
+from papirus.spool import Blob, SpoolWriter
+from papirus.store import MemoryStore
+from papirus.tools_service import images_to_pdf, pdf_to_images
 
 
 def make_pdf(pages: int = 2, offset: int = 0) -> bytes:
@@ -120,7 +120,7 @@ def test_memory_blob_path_is_materialised_and_removed(tiny_spool):
 def test_spool_file_names_are_random_and_private(tiny_spool):
     first, second = spool.new_path(), spool.new_path()
     assert first.name != second.name and len(first.stem) == 32
-    assert first.parent.name.startswith(f"pavrelio-{os.getpid()}-")
+    assert first.parent.name.startswith(f"papirus-{os.getpid()}-")
     if os.name == "posix":
         assert (first.parent.stat().st_mode & 0o777) == 0o700
         assert (first.stat().st_mode & 0o777) == 0o600
@@ -300,7 +300,7 @@ def test_desktop_result_stays_on_disk_until_it_is_saved(client, tmp_path):
 
 def test_desktop_save_dialog_copies_disk_results(client, tmp_path):
     pytest.importorskip("webview")
-    from pavrelio.desktop import DesktopApi
+    from papirus.desktop import DesktopApi
 
     class Window:
         def create_file_dialog(self, *_args, **_kwargs):
@@ -402,13 +402,13 @@ def make_run_folder(base: Path, name: str, marker: bool = True) -> Path:
 
 
 def test_stale_cleanup_only_touches_our_folders(tmp_path):
-    dead = make_run_folder(tmp_path, "pavrelio-4000001-abcd1234")
-    live_recent = make_run_folder(tmp_path, "pavrelio-4000002-abcd1234")
-    live_old = make_run_folder(tmp_path, "pavrelio-4000003-abcd1234")
-    no_marker = make_run_folder(tmp_path, "pavrelio-4000004-abcd1234", marker=False)
-    odd_name = make_run_folder(tmp_path, "pavrelio-backup")
+    dead = make_run_folder(tmp_path, "papirus-4000001-abcd1234")
+    live_recent = make_run_folder(tmp_path, "papirus-4000002-abcd1234")
+    live_old = make_run_folder(tmp_path, "papirus-4000003-abcd1234")
+    no_marker = make_run_folder(tmp_path, "papirus-4000004-abcd1234", marker=False)
+    odd_name = make_run_folder(tmp_path, "papirus-backup")
     other_app = make_run_folder(tmp_path, "someone-else-4000001-abcd1234")
-    plain_file = tmp_path / "pavrelio-4000005-abcd1234"
+    plain_file = tmp_path / "papirus-4000005-abcd1234"
     plain_file.write_bytes(b"not a folder")
 
     now = time.time()
@@ -421,7 +421,7 @@ def test_stale_cleanup_only_touches_our_folders(tmp_path):
     )
 
     assert sorted(path.name for path in removed) == [
-        "pavrelio-4000001-abcd1234", "pavrelio-4000003-abcd1234",
+        "papirus-4000001-abcd1234", "papirus-4000003-abcd1234",
     ]
     assert not dead.exists() and not live_old.exists()
     assert live_recent.exists() and (live_recent / "leftover.bin").exists()
@@ -441,7 +441,7 @@ def test_stale_cleanup_ignores_missing_base(tmp_path):
 
 def test_folder_is_removed_when_the_process_exits(tmp_path):
     code = (
-        "from pavrelio import spool\n"
+        "from papirus import spool\n"
         "path = spool.new_path()\n"
         "path.write_bytes(b'data')\n"
         "print(spool.spool_dir())\n"
@@ -450,14 +450,14 @@ def test_folder_is_removed_when_the_process_exits(tmp_path):
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     folder = Path(out.stdout.strip())
-    assert folder.name.startswith("pavrelio-")
+    assert folder.name.startswith("papirus-")
     assert not folder.exists()
 
 
 def test_crashed_run_is_cleaned_at_next_start():
     code = (
         "import os\n"
-        "from pavrelio import spool\n"
+        "from papirus import spool\n"
         "spool.new_path().write_bytes(b'data')\n"
         "print(spool.spool_dir(), flush=True)\n"
         "os._exit(0)\n"  # skips atexit, like a crash

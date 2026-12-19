@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 from pypdf import PdfReader
 from reportlab.pdfgen import canvas
 
-from pavrelio import ghostscript, spool
-from pavrelio.app import app, results
+from papirus import ghostscript, spool
+from papirus.app import app, results
 
 pytestmark = pytest.mark.skipif(
     ghostscript.find_ghostscript() is None, reason="Ghostscript 9.55+ is not installed"
@@ -58,7 +58,7 @@ def test_real_conversion_passes_the_self_check(client, level, part):
     assert response.status_code == 200, response.text
     import json
 
-    report = json.loads(response.headers["x-pavrelio-pdfa"])
+    report = json.loads(response.headers["x-papirus-pdfa"])
     assert report["part"] == part and report["conformance"] == "B"
     assert report["output_intent"] is True and report["encrypted"] is False
     assert report["unembedded_fonts"] == 0  # Helvetica was embedded

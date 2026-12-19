@@ -11,13 +11,13 @@ from pypdf import PdfReader, PdfWriter
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
-from pavrelio import i18n
-from pavrelio.app import app, results
-from pavrelio.errors import PdfToolError
-from pavrelio.extract_service import extract_content, extract_images, extract_tables, extract_text
-from pavrelio.fonts import unicode_font
-from pavrelio.repair_service import repair_pdf
-from pavrelio.security_service import encrypt_pdf
+from papirus import i18n
+from papirus.app import app, results
+from papirus.errors import PdfToolError
+from papirus.extract_service import extract_content, extract_images, extract_tables, extract_text
+from papirus.fonts import unicode_font
+from papirus.repair_service import repair_pdf
+from papirus.security_service import encrypt_pdf
 
 needs_unicode_font = pytest.mark.skipif(
     unicode_font() == "Helvetica", reason="no Unicode TrueType font on this system"
@@ -193,14 +193,14 @@ def test_repair_endpoint(client):
     assert response.headers["content-type"] == "application/pdf"
     assert "Rapor-Unlu-repaired.pdf" in response.headers["content-disposition"]
     assert_clean(response.content, 3)
-    raw = response.headers["x-pavrelio-repair"]
+    raw = response.headers["x-papirus-repair"]
     raw.encode("ascii")  # ASCII-safe
     report = json.loads(raw)
     assert report["pages"] == 3 and report["recovered"] is True and report["warnings"]
 
     tr = client.post("/api/repair", files=upload(blank_pdf(1), "Rapor.pdf"))
     assert "Rapor-onarildi.pdf" in tr.headers["content-disposition"]
-    assert json.loads(tr.headers["x-pavrelio-repair"])["recovered"] is False
+    assert json.loads(tr.headers["x-papirus-repair"])["recovered"] is False
 
 
 def test_repair_endpoint_errors(client):
@@ -475,7 +475,7 @@ def test_extract_endpoint_rejects_bad_input(client):
 
 
 def test_memory_bound_modes_report_their_size_limit(client, monkeypatch):
-    from pavrelio import app as app_module
+    from papirus import app as app_module
 
     monkeypatch.setattr(app_module, "MEMORY_BOUND_LIMIT", 1024 * 1024)
     big = blank_pdf(2) + b"%" + b"0" * (2 * 1024 * 1024)

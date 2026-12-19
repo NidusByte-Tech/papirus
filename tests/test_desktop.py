@@ -2,8 +2,8 @@ import pytest
 
 pytest.importorskip("webview")
 
-from pavrelio.app import results  # noqa: E402
-from pavrelio.desktop import DesktopApi  # noqa: E402
+from papirus.app import results  # noqa: E402
+from papirus.desktop import DesktopApi  # noqa: E402
 
 
 class FakeWindow:
@@ -59,10 +59,10 @@ def test_open_external_only_allows_project_links(monkeypatch):
     monkeypatch.setattr(webbrowser, "open", lambda url: opened.append(url) or True)
     api = DesktopApi()
     assert api.open_external("https://buymeacoffee.com/berksemerci") is True
-    assert api.open_external("https://github.com/berksemerci/pavrelio/releases/latest") is True
+    assert api.open_external("https://github.com/berksemerci/papirus/releases/latest") is True
     assert api.open_external("https://evil.example/") is False
     assert api.open_external("file:///etc/passwd") is False
     assert opened == [
         "https://buymeacoffee.com/berksemerci",
-        "https://github.com/berksemerci/pavrelio/releases/latest",
+        "https://github.com/berksemerci/papirus/releases/latest",
     ]

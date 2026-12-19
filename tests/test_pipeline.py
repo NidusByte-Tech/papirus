@@ -8,10 +8,10 @@ import test_batch
 from pypdf import PdfReader
 from test_batch import make_pdf, result_zip, run, start, three
 
-from pavrelio import batch_service, i18n, spool
-from pavrelio.batch_service import OPERATIONS, Operation, Produced
-from pavrelio.errors import PdfToolError
-from pavrelio.spool import Blob
+from papirus import batch_service, i18n, spool
+from papirus.batch_service import OPERATIONS, Operation, Produced
+from papirus.errors import PdfToolError
+from papirus.spool import Blob
 
 client = test_batch.client  # the same fixture (TestClient + leftover-temp-file check)
 

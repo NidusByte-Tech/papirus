@@ -9,9 +9,9 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from pavrelio import compress_service, workers
-from pavrelio.app import app, results
-from pavrelio.compress_service import (
+from papirus import compress_service, workers
+from papirus.app import app, results
+from papirus.compress_service import (
     CompressOptions,
     compress_pdf,
     compress_pdf_report,
@@ -19,7 +19,7 @@ from pavrelio.compress_service import (
     merge_duplicate_streams,
     parse_dpi,
 )
-from pavrelio.errors import PdfToolError
+from papirus.errors import PdfToolError
 
 
 def noise(size: int, seed: int = 60) -> Image.Image:
@@ -419,11 +419,11 @@ def test_parallel_matches_serial_with_advanced_options(monkeypatch):
     document = build([(noise(500, 40 + n), 20 * n, 20 * n, 150, 150) for n in range(4)], pages=2)
     options = CompressOptions(quality=55, dpi=96, grayscale=True, strip_metadata=True,
                               strip_extras=True)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "1")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "1")
     expected, expected_report = compress_pdf_report(document, "balanced", options)
     assert expected_report["images"]["downsampled"] == 4  # the second page's copies are merged
     monkeypatch.setattr(workers, "MIN_PARALLEL_ITEMS", 1)
-    monkeypatch.setenv("PAVRELIO_WORKERS", "2")
+    monkeypatch.setenv("PAPIRUS_WORKERS", "2")
     try:
         actual, actual_report = compress_pdf_report(document, "balanced", options)
     finally:
@@ -462,11 +462,11 @@ def post(client, data=None, document=None, headers=None):
 def test_endpoint_level_only_reports_a_breakdown(client):
     response = post(client, {"level": "strong"})
     assert response.status_code == 200
-    report = json.loads(response.headers["x-pavrelio-compress"])
+    report = json.loads(response.headers["x-papirus-compress"])
     assert report["advanced"] is False and report["images"]["recompressed"] == 1
     assert int(response.headers["x-saved-percent"]) > 0
     assert "Rapor-sikistirilmis.pdf" in response.headers["content-disposition"]
-    response.headers["x-pavrelio-compress"].encode("ascii")
+    response.headers["x-papirus-compress"].encode("ascii")
 
 
 def test_endpoint_advanced_fields(client):
@@ -475,12 +475,12 @@ def test_endpoint_advanced_fields(client):
         "lossless": "false", "strip_metadata": "true", "strip_extras": "true",
     })
     assert response.status_code == 200
-    report = json.loads(response.headers["x-pavrelio-compress"])
+    report = json.loads(response.headers["x-papirus-compress"])
     assert report["advanced"] is True and report["images"]["downsampled"] == 1
     assert image_sizes(response.content) == [(134, 134)]
     assert images_of(response.content)[0]["color"] == "/DeviceGray"
     lossless = post(client, {"lossless": "true"})
-    assert json.loads(lossless.headers["x-pavrelio-compress"])["lossless"] is True
+    assert json.loads(lossless.headers["x-papirus-compress"])["lossless"] is True
     assert image_sizes(lossless.content) == [(1000, 1000)]
 
 
@@ -490,7 +490,7 @@ def test_endpoint_original_dpi_and_never_bigger(client):
     once = compress_pdf(build([]), "light")
     unchanged = post(client, {"level": "light"}, document=once)
     assert unchanged.headers["x-saved-percent"] == "0"
-    assert json.loads(unchanged.headers["x-pavrelio-compress"])["unchanged"] is True
+    assert json.loads(unchanged.headers["x-papirus-compress"])["unchanged"] is True
     assert int(unchanged.headers["x-output-size"]) <= int(unchanged.headers["x-original-size"])
 
 

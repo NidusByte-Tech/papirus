@@ -1,9 +1,9 @@
-"""Write NOTICE: the licences of the Rust crates linked into the pavrelio_native module.
+"""Write NOTICE: the licences of the Rust crates linked into the papirus_native module.
 
 Only crates that end up in the binary are listed (``cargo tree -e normal,no-proc-macro``:
 proc-macro crates and their dependencies run at build time only). Dual-licensed
 ``MIT OR Apache-2.0`` crates are used under MIT. The file ships in the wheel's ``.dist-info``
-(``license-files``), where Pavrelio's licence inventory picks it up. ``--check`` fails when
+(``license-files``), where Papirus's licence inventory picks it up. ``--check`` fails when
 NOTICE is out of date (run in CI).
 
     python native/notice.py [--check]
@@ -35,7 +35,7 @@ def linked_crates() -> set[tuple[str, str]]:
     crates = set()
     for line in tree.splitlines():
         parts = line.split()
-        if len(parts) >= 2 and "(proc-macro)" not in line and parts[0] != "pavrelio-native":
+        if len(parts) >= 2 and "(proc-macro)" not in line and parts[0] != "papirus-native":
             crates.add((parts[0], parts[1].lstrip("v")))
     return crates
 
@@ -44,7 +44,7 @@ def render() -> str:
     metadata = json.loads(cargo("metadata", "--format-version", "1"))
     wanted = linked_crates()
     sections = [
-        "Third-party Rust crates linked into pavrelio_native\n"
+        "Third-party Rust crates linked into papirus_native\n"
         "====================================================\n"
     ]
     for package in sorted(metadata["packages"], key=lambda item: item["name"]):

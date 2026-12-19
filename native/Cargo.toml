@@ -1,13 +1,13 @@
 [package]
-name = "pavrelio-native"
+name = "papirus-native"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "Optional Rust accelerators for Pavrelio"
+description = "Optional Rust accelerators for Papirus"
 publish = false
 
 [lib]
-name = "pavrelio_native"
+name = "papirus_native"
 crate-type = ["cdylib"]
 
 [dependencies]

@@ -1,7 +1,7 @@
-//! Optional Rust accelerators for Pavrelio (#41).
+//! Optional Rust accelerators for Papirus (#41).
 //!
 //! The Python package works without this module: every function here has a Python fallback in
-//! `pavrelio/native.py`, so a source install without a Rust toolchain still runs.
+//! `papirus/native.py`, so a source install without a Rust toolchain still runs.
 
 use std::time::{Duration, Instant};
 
@@ -47,7 +47,7 @@ fn opcode(op: &DiffOp) -> Opcode {
 }
 
 #[pymodule]
-fn pavrelio_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+fn papirus_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(diff_opcodes, m)?)?;
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     Ok(())

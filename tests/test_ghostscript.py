@@ -14,10 +14,10 @@ import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 
-from pavrelio import ghostscript, i18n, settings, spool
-from pavrelio.app import app, results
-from pavrelio.errors import PdfToolError
-from pavrelio.spool import Blob
+from papirus import ghostscript, i18n, settings, spool
+from papirus.app import app, results
+from papirus.errors import PdfToolError
+from papirus.spool import Blob
 
 SCRIPT = r'''
 import json, os, sys, time
@@ -114,7 +114,7 @@ def fake(tmp_path, monkeypatch):
     (tmp_path / "data").mkdir()
     monkeypatch.setattr(ghostscript, "_auto_candidates", lambda: [])
     monkeypatch.setattr(ghostscript, "ALLOWED_NAMES", ghostscript.ALLOWED_NAMES | {launcher.name})
-    monkeypatch.setenv("PAVRELIO_GHOSTSCRIPT", str(launcher))
+    monkeypatch.setenv("PAPIRUS_GHOSTSCRIPT", str(launcher))
     monkeypatch.setenv("FAKE_GS_LOG", str(tmp_path / "calls.jsonl"))
     for key in ENV_KEYS:
         monkeypatch.delenv(key, raising=False)
@@ -129,7 +129,7 @@ def nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "data_dir", lambda: tmp_path / "data")
     (tmp_path / "data").mkdir()
     monkeypatch.setattr(ghostscript, "_auto_candidates", lambda: [])
-    monkeypatch.delenv("PAVRELIO_GHOSTSCRIPT", raising=False)
+    monkeypatch.delenv("PAPIRUS_GHOSTSCRIPT", raising=False)
     ghostscript.find_ghostscript(refresh=True)
     yield
     ghostscript.find_ghostscript(refresh=True)
@@ -164,7 +164,7 @@ def test_detection_order_and_version_requirement(tmp_path, monkeypatch, nothing)
     monkeypatch.setattr(ghostscript, "_auto_candidates", lambda: [str(third)])
     found = ghostscript.find_ghostscript(refresh=True)
     assert (found.source, found.path, found.version) == ("auto", str(third), "10.04.0")
-    monkeypatch.setenv("PAVRELIO_GHOSTSCRIPT", str(second))
+    monkeypatch.setenv("PAPIRUS_GHOSTSCRIPT", str(second))
     assert ghostscript.find_ghostscript(refresh=True).source == "env"
     settings.set_value("ghostscript_path", str(first))
     assert ghostscript.find_ghostscript(refresh=True).source == "settings"
@@ -209,7 +209,7 @@ def test_status_endpoint_and_cache(client, fake, monkeypatch):
         "available": True, "version": "10.04.0", "path": str(fake), "source": "env",
         "too_old": None, "min_version": "9.55",
     }
-    monkeypatch.delenv("PAVRELIO_GHOSTSCRIPT")
+    monkeypatch.delenv("PAPIRUS_GHOSTSCRIPT")
     assert client.get("/api/pdfa/status").json()["available"] is True  # cached
     refreshed = client.get("/api/pdfa/status?refresh=true").json()
     assert refreshed["available"] is False and refreshed["path"] is None
@@ -218,7 +218,7 @@ def test_status_endpoint_and_cache(client, fake, monkeypatch):
 # ───────────── Settings ─────────────
 
 def test_settings_save_clear_and_validation(client, fake, tmp_path, monkeypatch):
-    monkeypatch.delenv("PAVRELIO_GHOSTSCRIPT")
+    monkeypatch.delenv("PAPIRUS_GHOSTSCRIPT")
     ghostscript.find_ghostscript(refresh=True)
     saved = client.post("/api/settings/ghostscript", data={"path": str(fake)})
     assert saved.status_code == 200
@@ -268,7 +268,7 @@ def test_conversion_argv_definition_and_report(client, fake):
     response = post(client)
     assert response.status_code == 200, response.text
     assert response.headers["content-disposition"].count("Rapor-pdfa.pdf") >= 1
-    report = json.loads(response.headers["x-pavrelio-pdfa"])
+    report = json.loads(response.headers["x-papirus-pdfa"])
     assert report["label"] == "PDF/A-2b" and report["part"] == 2 and report["conformance"] == "B"
     assert report["output_intent"] is True and report["javascript"] == 0
     assert report["gs_version"] == "10.04.0" and report["pages"] == 2
@@ -297,7 +297,7 @@ def test_levels_and_invalid_level(client, fake):
     for level, part in (("1b", 1), ("3b", 3)):
         response = post(client, level=level)
         assert response.status_code == 200
-        assert json.loads(response.headers["x-pavrelio-pdfa"])["part"] == part
+        assert json.loads(response.headers["x-papirus-pdfa"])["part"] == part
     assert "-dPDFA=3" in calls()[-1]["args"]
     bad = post(client, level="4z")
     assert bad.status_code == 422 and bad.json()["detail"] == "Geçersiz PDF/A düzeyi seçildi."

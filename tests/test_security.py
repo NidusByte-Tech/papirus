@@ -5,13 +5,13 @@ from fastapi.testclient import TestClient
 from pypdf import PdfReader, PdfWriter
 from pypdf.constants import UserAccessPermissions as Access
 
-from pavrelio import i18n
-from pavrelio.app import app, results
-from pavrelio.conversion_service import pdf_to_docx, pdf_to_xlsx
-from pavrelio.errors import PdfToolError
-from pavrelio.pdf_service import compress_pdf, merge_pdfs, page_count
-from pavrelio.security_service import decrypt_pdf, encrypt_pdf
-from pavrelio.tools_service import read_metadata
+from papirus import i18n
+from papirus.app import app, results
+from papirus.conversion_service import pdf_to_docx, pdf_to_xlsx
+from papirus.errors import PdfToolError
+from papirus.pdf_service import compress_pdf, merge_pdfs, page_count
+from papirus.security_service import decrypt_pdf, encrypt_pdf
+from papirus.tools_service import read_metadata
 
 ENCRYPTED = "Bu PDF parola korumalı. Önce parolayı kaldırın."
 
