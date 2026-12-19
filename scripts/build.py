@@ -171,6 +171,19 @@ def bundle_macos_libraries(exe: Path, lib_dir: Path) -> None:
         run("codesign", "--force", "-s", "-", binary)  # re-sign after rewriting (arm64)
 
 
+def check_macos_static(exe: Path) -> None:
+    """A vcpkg engine must load nothing but macOS system libraries."""
+    output = subprocess.run(["otool", "-L", str(exe)], capture_output=True, text=True,
+                            check=True).stdout
+    foreign = [
+        line.strip() for line in output.splitlines()[1:]
+        if line.strip() and not line.strip().startswith(("/usr/lib/", "/System/"))
+    ]
+    if foreign:
+        raise SystemExit("Tesseract links non-system libraries:\n" + "\n".join(foreign))
+    run("codesign", "--force", "-s", "-", exe)
+
+
 def prepare_tesseract() -> None:
     target = BUILD / "tesseract"
     shutil.rmtree(target, ignore_errors=True)
@@ -195,7 +208,9 @@ def prepare_tesseract() -> None:
     else:
         lib_dir = target / "lib"
         lib_dir.mkdir()
-        if sys.platform == "darwin":
+        if sys.platform == "darwin" and vcpkg_dir:
+            check_macos_static(program)  # vcpkg links every library statically
+        elif sys.platform == "darwin":
             macos_library_sources(exe)
             bundle_macos_libraries(program, lib_dir)
         else:

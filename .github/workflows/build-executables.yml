@@ -115,8 +115,10 @@ jobs:
             libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libnss3 \
             libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2 xvfb
 
+      # Apple Silicon: Homebrew bottles install in a few minutes. Intel macOS has no bottles
+      # (Tier 3), so building from source took ~90 minutes; it uses vcpkg and a cache instead.
       - name: Install Tesseract OCR (macOS)
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && runner.arch == 'ARM64'
         env:
           # Use the runner's formulae as they are: no update, no upgrade of what is installed.
           # Intel macOS is a Homebrew Tier 3 platform, so upgrades build from source (slow).
@@ -138,15 +140,15 @@ jobs:
       # libarchive features, so the package contains no GPL/LGPL libraries and no
       # third-party source archive has to be published.
       - name: Cache vcpkg binaries
-        if: runner.os != 'macOS'
+        if: runner.os != 'macOS' || runner.arch == 'X64'
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/vcpkg-cache
-          key: vcpkg-${{ runner.os }}-${{ hashFiles('packaging/vcpkg/**') }}-tesseract-core-v1
-          restore-keys: vcpkg-${{ runner.os }}-
+          key: vcpkg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packaging/vcpkg/**') }}-tesseract-core-v1
+          restore-keys: vcpkg-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Build Tesseract OCR with vcpkg
-        if: runner.os != 'macOS'
+        if: runner.os != 'macOS' || runner.arch == 'X64'
         shell: bash
         env:
           VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}/vcpkg-cache
@@ -154,8 +156,15 @@ jobs:
           mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
           if [ "$RUNNER_OS" = "Windows" ]; then
             triplet=pav-x64-windows; exe=tesseract.exe
+          elif [ "$RUNNER_OS" = "macOS" ]; then
+            triplet=pav-x64-osx; exe=tesseract
           else
             triplet=pav-x64-linux; exe=tesseract
+          fi
+          if [ -z "$VCPKG_INSTALLATION_ROOT" ] || [ ! -x "$VCPKG_INSTALLATION_ROOT/vcpkg" ]; then
+            git clone --depth 1 https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
+            "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+            VCPKG_INSTALLATION_ROOT="$RUNNER_TEMP/vcpkg"
           fi
           "$VCPKG_INSTALLATION_ROOT/vcpkg" install "tesseract[core]" \
             --triplet "$triplet" \
@@ -234,7 +243,9 @@ jobs:
       - name: Smoke test (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew uninstall --ignore-dependencies tesseract  # prove the app uses its own copy
+          # Prove the app uses its own copy (Intel has no Homebrew Tesseract at all).
+          if brew list tesseract > /dev/null 2>&1; then brew uninstall --ignore-dependencies tesseract; fi
+          ! command -v tesseract
           PAPIRUS_WORKERS=2 "dist/Papirus.app/Contents/MacOS/Papirus" --no-browser --port 8765 &
           sleep 8
           curl --fail http://127.0.0.1:8765/api/health
