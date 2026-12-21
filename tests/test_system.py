@@ -166,12 +166,17 @@ RELEASE = {
 }
 
 
-def test_asset_for_this_platform_is_picked():
+def test_asset_for_this_platform_is_picked(monkeypatch):
     package, sums = updates.pick_assets(RELEASE, "-windows-x64-setup.exe")
     assert package["name"].endswith("setup.exe") and sums["name"] == "SHA256SUMS.txt"
     assert updates.pick_assets(RELEASE, None)[0] is None
     assert updates.asset_suffix("windows") == "-windows-x64-setup.exe"
     assert updates.asset_suffix("macos").endswith(".dmg")
+    # Release file names come from scripts/build.py: macos-arm64 / macos-x86_64.
+    monkeypatch.setattr(updates.platform, "machine", lambda: "x86_64")
+    assert updates.asset_suffix("macos") == "-macos-x86_64.dmg"
+    monkeypatch.setattr(updates.platform, "machine", lambda: "arm64")
+    assert updates.asset_suffix("macos") == "-macos-arm64.dmg"
     assert updates.asset_suffix("appimage").endswith(".AppImage")
     assert updates.asset_suffix("none") is None
 

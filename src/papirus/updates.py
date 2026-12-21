@@ -93,7 +93,7 @@ def asset_suffix(mode: str | None = None) -> str | None:
     if mode == "windows":
         return "-windows-x64-setup.exe"
     if mode == "macos":
-        return f"-macos-{'arm64' if machine in {'arm64', 'aarch64'} else 'x64'}.dmg"
+        return f"-macos-{'arm64' if machine in {'arm64', 'aarch64'} else 'x86_64'}.dmg"
     if mode == "appimage":
         return f"-linux-{'aarch64' if machine in {'arm64', 'aarch64'} else 'x86_64'}.AppImage"
     return None
