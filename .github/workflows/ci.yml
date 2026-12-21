@@ -1,0 +1,92 @@
+name: CI
+
+# Code quality and automated tests: every push to main, every pull request, and as the
+# first stage of release.yml.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # "ci-" prefix: when release.yml calls this workflow, github.workflow is "Release".
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  lint:
+    name: Code quality
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - name: Install
+        run: uv sync --extra dev
+      - name: Ruff
+        run: uv run ruff check src tests scripts
+      - name: JavaScript syntax
+        # Every script the UI loads, including the per-tool files (sign.js, forms.js, ...).
+        run: for f in src/papirus/static/*.js; do node --check "$f"; done
+      - name: Rust licence notice is up to date
+        run: uv run python native/notice.py --check
+
+  test:
+    name: Test (${{ matrix.os }})
+    needs: lint
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - name: Install Tesseract OCR (enables the OCR tests)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-tur
+      - name: Install LibreOffice (enables the real Office -> PDF tests)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          # The full packages, as Ubuntu desktop users have them: the -nogui Impress build of
+          # LibreOffice 7.3 (jammy) aborts on every presentation conversion.
+          sudo apt-get install -y --no-install-recommends fonts-dejavu-core \
+            libreoffice-core libreoffice-writer libreoffice-calc libreoffice-impress
+          soffice --version
+      - name: Install Ghostscript (enables the real PDF/A tests)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ghostscript
+          gs --version
+      - name: Make sure Chrome is installed (enables the real HTML -> PDF tests)
+        if: runner.os == 'Linux'
+        # The GitHub ubuntu images already carry Google Chrome; install the official .deb only
+        # when an image does not (the chromium-browser package of 22.04 is a snap stub).
+        run: |
+          if ! command -v google-chrome >/dev/null; then
+            wget -q -O /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+            sudo apt-get update
+            sudo apt-get install -y /tmp/chrome.deb
+          fi
+          google-chrome --version
+      - name: Install
+        # --extra native builds the Rust module (native/) with the runner's Rust toolchain.
+        run: uv sync --extra dev --extra native
+      - name: Test
+        run: uv run pytest
+      - name: Test the pure-Python fallbacks (no Rust module)
+        env:
+          PAPIRUS_NATIVE: "0"
+        run: uv run pytest tests/test_native.py tests/test_compare.py

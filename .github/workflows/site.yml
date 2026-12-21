@@ -3,10 +3,10 @@ name: Rebuild website
 # Rebuilds nidusbyte.com (Cloudflare Pages) as soon as a release is out, so the
 # site's version and download links update immediately.
 on:
-  # Releases created by the build workflow use GITHUB_TOKEN, which does not fire
+  # Releases created by release.yml use GITHUB_TOKEN, which does not fire
   # `release` events for other workflows; workflow_run does fire.
   workflow_run:
-    workflows: ['Build & release desktop apps']
+    workflows: ['Release']
     types: [completed]
   # Releases published by hand.
   release:

@@ -18,7 +18,7 @@
 
   <p>
     <a href="https://github.com/NidusByte-Tech/papirus/releases/latest"><img src="https://img.shields.io/github/v/release/NidusByte-Tech/papirus?style=flat-square&amp;color=23A692&amp;include_prereleases" alt="Latest release" /></a>
-    <a href="https://github.com/NidusByte-Tech/papirus/actions/workflows/build-executables.yml"><img src="https://github.com/NidusByte-Tech/papirus/actions/workflows/build-executables.yml/badge.svg" alt="Build status" /></a>
+    <a href="https://github.com/NidusByte-Tech/papirus/actions/workflows/ci.yml"><img src="https://github.com/NidusByte-Tech/papirus/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-182C39?style=flat-square" alt="Windows, macOS, Linux" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-182C39?style=flat-square" alt="GPL-3.0 License" /></a>
     <a href="https://buymeacoffee.com/berksemerci"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-support-ffdd00?style=flat-square&amp;logo=buymeacoffee&amp;logoColor=black" alt="Buy me a coffee" /></a>
@@ -279,10 +279,17 @@ the third-party license notices; in CI the build fails on any unlicensed or copy
 
 ## 🚀 Releasing
 
-`.github/workflows/build-executables.yml` runs the tests on three operating systems for every push
-and pull request, then builds and smoke-tests the Windows x64, macOS Apple Silicon, macOS Intel and
-Linux x86_64 packages. The smoke tests remove the system Tesseract to prove each package uses its
-own OCR engine. Pushing a `v*` tag publishes all packages and `SHA256SUMS.txt` as a GitHub Release:
+The GitHub Actions workflows are split by job:
+
+| Workflow | Runs on | What it does |
+|---|---|---|
+| [`ci.yml`](.github/workflows/ci.yml) | every push to `main`, every pull request | Code quality (Ruff, JavaScript syntax, Rust licence notice) and the tests on Windows, macOS and Linux |
+| [`build.yml`](.github/workflows/build.yml) | by hand (*Actions → Build → Run workflow*) | Builds and smoke-tests the Windows x64, macOS Apple Silicon, macOS Intel and Linux x86_64 packages (all or one platform) and keeps them as workflow artifacts |
+| [`release.yml`](.github/workflows/release.yml) | a pushed `v*` tag | Runs `ci.yml`, then `build.yml` with signing, then publishes all packages and `SHA256SUMS.txt` as a GitHub Release |
+| [`site.yml`](.github/workflows/site.yml) | after a release | Rebuilds nidusbyte.com |
+
+The smoke tests remove the system Tesseract to prove each package uses its own OCR engine.
+To publish a release:
 
 ```bash
 # bump __version__ in src/papirus/__init__.py first
@@ -294,7 +301,7 @@ git push origin v1.2.0
 
 Unsigned packages work, but Windows SmartScreen and macOS Gatekeeper show a warning on first launch.
 Signing is already wired up: as soon as you add the certificates under **Settings → Secrets and
-variables → Actions**, the workflow signs the packages automatically. Without secrets, macOS packages
+variables → Actions**, `release.yml` signs the packages automatically (manual builds sign only when *sign* is ticked). Without secrets, macOS packages
 are ad-hoc signed and Windows packages are unsigned.
 
 **Windows (Authenticode)** — requires a code-signing certificate (OV/EV):
@@ -415,7 +422,9 @@ curl -X POST http://127.0.0.1:8000/api/merge \
 
 ```text
 papirus/
-├── .github/workflows/build-executables.yml  # Tests, 4 platform builds, releases
+├── .github/workflows/ci.yml                 # Lint and tests on every push / pull request
+├── .github/workflows/build.yml              # Manual platform builds (reused by release.yml)
+├── .github/workflows/release.yml            # v* tag: tests, signed builds, GitHub release
 ├── assets/                                  # Brand kit: logos, app icons, banners, fonts (see assets/README.md)
 ├── docs/
 │   ├── FEATURES.md                          # Every tool in detail

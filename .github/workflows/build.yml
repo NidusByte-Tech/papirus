@@ -1,102 +1,66 @@
-name: Build & release desktop apps
+name: Build
 
+# Platform builds: started by hand (Actions → Build → Run workflow), and by release.yml.
+# Each package is smoke-tested and uploaded as a workflow artifact; nothing is published.
 on:
   workflow_dispatch:
-  pull_request:
-  push:
-    branches:
-      - main
-    tags:
-      - "v*"
+    inputs:
+      platforms:
+        description: Platform to build
+        type: choice
+        default: all
+        options: [all, windows, macos-arm64, macos-x86_64, linux]
+      sign:
+        description: Sign the packages (needs the signing secrets)
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      platforms:
+        type: string
+        default: all
+      sign:
+        type: boolean
+        default: false
+      retention-days:
+        type: number
+        default: 14
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  test:
-    name: Test (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-22.04, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  plan:
+    name: Choose platforms
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true
-          python-version: "3.12"
-      - name: Install Tesseract OCR (enables the OCR tests)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-tur
-      - name: Install LibreOffice (enables the real Office -> PDF tests)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          # The full packages, as Ubuntu desktop users have them: the -nogui Impress build of
-          # LibreOffice 7.3 (jammy) aborts on every presentation conversion.
-          sudo apt-get install -y --no-install-recommends fonts-dejavu-core \
-            libreoffice-core libreoffice-writer libreoffice-calc libreoffice-impress
-          soffice --version
-      - name: Install Ghostscript (enables the real PDF/A tests)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ghostscript
-          gs --version
-      - name: Make sure Chrome is installed (enables the real HTML -> PDF tests)
-        if: runner.os == 'Linux'
-        # The GitHub ubuntu images already carry Google Chrome; install the official .deb only
-        # when an image does not (the chromium-browser package of 22.04 is a snap stub).
-        run: |
-          if ! command -v google-chrome >/dev/null; then
-            wget -q -O /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
-            sudo apt-get update
-            sudo apt-get install -y /tmp/chrome.deb
-          fi
-          google-chrome --version
-      - name: Install
-        # --extra native builds the Rust module (native/) with the runner's Rust toolchain.
-        run: uv sync --extra dev --extra native
-      - name: Lint
-        run: uv run ruff check src tests scripts
-      - name: Test
-        run: uv run pytest
-      - name: Test the pure-Python fallbacks (no Rust module)
+      - id: matrix
         env:
-          PAPIRUS_NATIVE: "0"
-        run: uv run pytest tests/test_native.py tests/test_compare.py
-      - name: Rust licence notice is up to date
-        if: runner.os == 'Linux'
-        run: uv run python native/notice.py --check
-      - name: JavaScript syntax
-        if: runner.os == 'Linux'
-        # Every script the UI loads, including the per-tool files (sign.js, forms.js, ...).
-        run: for f in src/papirus/static/*.js; do node --check "$f"; done
+          PLATFORMS: ${{ inputs.platforms || 'all' }}
+        run: |
+          all='[
+            {"id": "windows", "os": "windows-latest", "label": "Windows x64"},
+            {"id": "macos-arm64", "os": "macos-latest", "label": "macOS Apple Silicon"},
+            {"id": "macos-x86_64", "os": "macos-15-intel", "label": "macOS Intel"},
+            {"id": "linux", "os": "ubuntu-22.04", "label": "Linux x86_64"}
+          ]'
+          selected=$(jq -c --arg p "$PLATFORMS" '[.[] | select($p == "all" or .id == $p)]' <<< "$all")
+          test "$selected" != "[]" || { echo "unknown platform: $PLATFORMS"; exit 1; }
+          echo "matrix={\"include\":$selected}" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build ${{ matrix.label }}
-    needs: test
+    needs: plan
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            label: Windows x64
-          - os: macos-latest
-            label: macOS Apple Silicon
-          - os: macos-15-intel
-            label: macOS Intel
-          - os: ubuntu-22.04
-            label: Linux x86_64
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     env:
-      HAS_MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE != '' }}
-      HAS_WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
+      # Packages are signed only when asked (release.yml) and the certificates exist.
+      HAS_MACOS_CERTIFICATE: ${{ inputs.sign && secrets.MACOS_CERTIFICATE != '' }}
+      HAS_WINDOWS_CERTIFICATE: ${{ inputs.sign && secrets.WINDOWS_CERTIFICATE != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -212,12 +176,13 @@ jobs:
           rm certificate.p12
 
       - name: Build app and installer
+        # Empty values = unsigned (macOS: ad-hoc signed) packages; see scripts/build.py.
         env:
-          MACOS_CODESIGN_IDENTITY: ${{ secrets.MACOS_CODESIGN_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          MACOS_CODESIGN_IDENTITY: ${{ env.HAS_MACOS_CERTIFICATE == 'true' && secrets.MACOS_CODESIGN_IDENTITY || '' }}
+          APPLE_ID: ${{ env.HAS_MACOS_CERTIFICATE == 'true' && secrets.APPLE_ID || '' }}
+          APPLE_TEAM_ID: ${{ env.HAS_MACOS_CERTIFICATE == 'true' && secrets.APPLE_TEAM_ID || '' }}
+          APPLE_APP_PASSWORD: ${{ env.HAS_MACOS_CERTIFICATE == 'true' && secrets.APPLE_APP_PASSWORD || '' }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ env.HAS_WINDOWS_CERTIFICATE == 'true' && secrets.WINDOWS_CERTIFICATE_PASSWORD || '' }}
         run: uv run python scripts/build.py
 
       - name: Smoke test (Windows)
@@ -281,7 +246,7 @@ jobs:
         with:
           name: papirus-${{ runner.os }}-${{ runner.arch }}
           if-no-files-found: error
-          retention-days: 14
+          retention-days: ${{ inputs.retention-days || 14 }}
           path: |
             dist/*.exe
             dist/*.zip
@@ -289,48 +254,3 @@ jobs:
             dist/*.AppImage
             dist/*.tar.gz
             dist/*THIRD_PARTY_NOTICES.txt
-
-  release:
-    name: Publish GitHub release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: release-assets
-          merge-multiple: true
-
-      - name: Checksums
-        working-directory: release-assets
-        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
-
-      # LGPL-3.0 (Qt on Linux): mirror the exact Qt and Qt for Python source code once per
-      # Qt version in a separate release that the Linux notices link to.
-      - name: Mirror Qt source code for the Linux package
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          version=$(grep -m1 -oP '^- Qt 6 \(including Qt WebEngine / Chromium\) \K[0-9.]+' release-assets/*linux*THIRD_PARTY_NOTICES.txt)
-          test -n "$version"
-          tag="qt-source-$version"
-          if gh release view "$tag" > /dev/null 2>&1; then
-            echo "$tag already published"; exit 0
-          fi
-          major_minor=$(echo "$version" | cut -d. -f1-2)
-          mkdir qt-source && cd qt-source
-          curl -fL --retry 3 -O "https://download.qt.io/official_releases/qt/$major_minor/$version/single/qt-everywhere-src-$version.tar.xz"
-          curl -fL --retry 3 -O "https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-$version-src/pyside-setup-everywhere-src-$version.tar.xz"
-          sha256sum * > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-          gh release create "$tag" ./* --prerelease --latest=false \
-            --title "Qt $version source code (LGPL-3.0, used by the Linux package)" \
-            --notes "Unmodified corresponding source code of Qt $version and Qt for Python (PySide6) $version, which the Papirus Linux package uses under the GNU LGPL-3.0. Downloaded from download.qt.io. This is not an app release."
-
-      - uses: softprops/action-gh-release@v2
-        with:
-          generate_release_notes: true
-          files: release-assets/*
