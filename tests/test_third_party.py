@@ -58,8 +58,8 @@ def test_notices_text_has_index_and_appendix(tmp_path):
 def test_licenses_endpoint_lists_components_without_texts():
     with TestClient(app) as client:
         body = client.get("/api/licenses").json()
-    assert body["app"]["license"] == "MIT"
-    assert "MIT License" in body["app_license"]
+    assert body["app"]["license"] == "GPL-3.0-only"
+    assert "GNU GENERAL PUBLIC LICENSE" in body["app_license"]
     assert any(component["name"] == "Python" for component in body["components"])
     assert "standard_texts" not in body
     for component in body["components"]:
@@ -96,6 +96,14 @@ def test_copyleft_gate_platform_rules():
     assert third_party.copyleft_violations([qt, stdcpp], "linux") == []
     assert third_party.copyleft_violations([qt], "win32") != []
     assert third_party.copyleft_violations([nettle], "linux") != []
+
+
+def test_copyleft_gate_allows_papirus_own_native_module():
+    gpl = {"title": "LICENSE", "text": third_party.standard_text("GPL-3.0-only")}
+    own = third_party.Component("papirus-native", "GPL-3.0-only", texts=[gpl])
+    other = third_party.Component("someone-else", "GPL-3.0-only", texts=[gpl])
+    assert third_party.copyleft_violations([own], "win32") == []
+    assert third_party.copyleft_violations([other], "win32") != []
 
 
 def test_vcpkg_components_read_copyright_and_spdx(tmp_path):
