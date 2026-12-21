@@ -14,6 +14,8 @@ manager and tells the user what it is doing:
 
 Packages come from the package manager's own catalogue; apart from the Ghostscript installer on
 Windows, Papirus downloads nothing itself.
+Nothing is installed without the user's consent: the desktop app asks once (or the user turns
+"install automatically" on in Settings), and the browser mode never installs anything.
 One installation runs at a time, in a background thread; the page polls :func:`status`.
 A program counts as installed only when the tool's own detection finds it afterwards.
 """
@@ -56,6 +58,8 @@ class Dependency:
     dnf: tuple[str, ...]
     # Windows without a winget package: (GitHub repository, installer asset name pattern).
     github_installer: tuple[str, str] | None = None
+    # The program's own download page, offered when it cannot be installed automatically.
+    url: str = ""
 
 
 def _office(refresh: bool) -> bool:
@@ -78,14 +82,18 @@ def _tesseract(refresh: bool) -> bool:
 
 DEPENDENCIES: tuple[Dependency, ...] = (
     Dependency("libreoffice", "LibreOffice", _office, "TheDocumentFoundation.LibreOffice",
-               ("--cask", "libreoffice"), ("libreoffice",), ("libreoffice",)),
+               ("--cask", "libreoffice"), ("libreoffice",), ("libreoffice",),
+               url="https://www.libreoffice.org/download/download-libreoffice/"),
     Dependency("ghostscript", "Ghostscript", _ghostscript, "",
                ("ghostscript",), ("ghostscript",), ("ghostscript",),
-               ("ArtifexSoftware/ghostpdl-downloads", r"gs\d+w64\.exe")),
+               ("ArtifexSoftware/ghostpdl-downloads", r"gs\d+w64\.exe"),
+               url="https://ghostscript.com/releases/gsdnld.html"),
     Dependency("browser", "Chromium", _browser, "Microsoft.Edge",
-               ("--cask", "google-chrome"), ("chromium", "chromium-browser"), ("chromium",)),
+               ("--cask", "google-chrome"), ("chromium", "chromium-browser"), ("chromium",),
+               url="https://www.google.com/chrome/"),
     Dependency("tesseract", "Tesseract OCR", _tesseract, "UB-Mannheim.TesseractOCR",
-               ("tesseract",), ("tesseract-ocr",), ("tesseract",)),
+               ("tesseract",), ("tesseract-ocr",), ("tesseract",),
+               url="https://tesseract-ocr.github.io/tessdoc/Installation.html"),
 )
 BY_ID = {dependency.id: dependency for dependency in DEPENDENCIES}
 
@@ -289,6 +297,7 @@ def _row(dependency: Dependency) -> dict[str, object]:
         "available": state in {"ready", "installed"},
         "state": state,
         "error": current.get("error") if state == "failed" else None,
+        "url": dependency.url,
     }
 
 
@@ -323,8 +332,11 @@ def _install_all(queue: list[Dependency], manager: str | None) -> None:
                     break
         if dependency.detect(True):
             _set(dependency.id, "installed")
+            log.info("%s installed with %s", dependency.name, manager)
         else:
             _set(dependency.id, "failed", error or "not-detected")
+            log.warning("%s was not installed with %s: %s", dependency.name, manager,
+                        error or "not-detected")
 
 
 def start(ids: list[str] | None = None) -> dict[str, object]:

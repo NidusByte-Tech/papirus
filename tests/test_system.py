@@ -53,7 +53,7 @@ def fake_deps(monkeypatch):
     items = tuple(
         dependencies.Dependency(
             item.id, item.name, lambda refresh, key=item.id: present[key], item.winget,
-            item.brew, item.apt, item.dnf, item.github_installer,
+            item.brew, item.apt, item.dnf, item.github_installer, item.url,
         )
         for item in dependencies.DEPENDENCIES
     )
@@ -80,6 +80,19 @@ def fake_deps(monkeypatch):
     monkeypatch.setattr(dependencies, "_run", run)
     monkeypatch.setattr(dependencies, "_install_from_github", from_github)
     return present, ran
+
+
+@pytest.fixture
+def desktop_mode():
+    app.state.desktop = True
+    yield
+    app.state.desktop = False
+
+
+@pytest.fixture
+def browser_mode():
+    app.state.desktop = False
+    yield
 
 
 def wait_for_worker():
@@ -140,14 +153,66 @@ def test_commands_never_use_a_shell():
     assert dependencies.commands(item, "unknown") == []
 
 
-def test_dependencies_api(fake_deps):
+def test_dependencies_api(fake_deps, desktop_mode):
     with TestClient(app) as client:
         body = client.get("/api/dependencies").json()
-        assert len(body["items"]) == 4
+        assert len(body["items"]) == 4 and body["can_install"] is True
+        # Every program has its own download page as the fallback.
+        assert all(item["url"].startswith("https://") for item in body["items"])
         started = client.post("/api/dependencies/install", data={"ids": "ghostscript"})
         assert started.status_code == 202
     wait_for_worker()
     assert fake_deps[0]["ghostscript"] is True
+
+
+def test_programs_are_never_installed_from_the_browser_mode(fake_deps, browser_mode):
+    with TestClient(app) as client:
+        assert client.get("/api/dependencies").json()["can_install"] is False
+        response = client.post("/api/dependencies/install", data={"ids": "ghostscript"})
+        assert response.status_code == 422
+    assert fake_deps[1] == [] and dependencies._worker is None
+
+
+def test_no_package_manager_means_no_automatic_installation(fake_deps, desktop_mode, monkeypatch):
+    monkeypatch.setattr(dependencies, "installer", lambda: None)
+    with TestClient(app) as client:
+        assert client.get("/api/dependencies").json()["can_install"] is False
+
+
+# ───────────── Diagnostics ─────────────
+
+def test_diagnostics_report_and_log(fake_deps, tmp_path, monkeypatch):
+    import logging
+
+    from papirus import diagnostics
+
+    monkeypatch.setattr(diagnostics, "data_dir", lambda: tmp_path)
+    logger = logging.getLogger("papirus")
+    before = list(logger.handlers)
+    try:
+        diagnostics.setup_logging()
+        diagnostics.setup_logging()  # a second call adds no second handler
+        assert len(logger.handlers) == len(before) + 1
+        logging.getLogger("papirus.dependencies").warning("Ghostscript was not installed")
+        with TestClient(app) as client:
+            text = client.get("/api/diagnostics").json()["text"]
+    finally:
+        for handler in logger.handlers[:]:
+            if handler not in before:
+                logger.removeHandler(handler)
+                handler.close()
+    assert text.startswith("Papirus ") and "Package manager: winget" in text
+    assert "Ghostscript: missing" in text and "Ghostscript was not installed" in text
+    assert diagnostics.log_file().is_file()
+
+
+def test_diagnostics_hide_the_home_folder(monkeypatch):
+    from pathlib import Path
+
+    from papirus import diagnostics
+
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: Path("C:/Users/someone")))
+    assert diagnostics._private(f"x {Path('C:/Users/someone')}/a.log") == "x ~/a.log"
 
 
 # ───────────── Updates ─────────────

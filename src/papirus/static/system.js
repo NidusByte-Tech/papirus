@@ -1,8 +1,10 @@
 "use strict";
 
 /* System features outside the tools:
-   - automatic installation of the external programs some tools need (dependencies.py), with a
-     notification while it runs and a status list under Settings → External programs;
+   - installation of the external programs some tools need (dependencies.py): asked once, then
+     automatic if the user agrees; a notification while it runs, a status list and the switch
+     under Settings → External programs, and the program's download page as the fallback;
+   - About → Copy diagnostic info (diagnostics.py);
    - the update section of About: check, confirm, download, verify and install (updates.py).
    Plugs into app.js through `toolExtensions` and uses its helpers: api, t, el, $, desktopApi, ... */
 
@@ -20,10 +22,35 @@ function depsRemember(ids) {
   try { localStorage.setItem("papirus.deps.attempts", JSON.stringify(attempts)); } catch { /* ignore */ }
 }
 
+// "on": install missing programs at start-up; "off": never on its own; unset: ask once.
+function depsAuto() {
+  try { return localStorage.getItem("papirus.deps.auto"); } catch { return null; }
+}
+
+function depsSetAuto(value) {
+  try { localStorage.setItem("papirus.deps.auto", value); } catch { /* ignore */ }
+  $("#deps-auto").checked = value === "on";
+}
+
+// Not installable from here: no package manager, the browser mode, or a failed attempt.
+function depsManual(item) {
+  return !item.available && (item.state === "failed" || (item.state === "missing" && !deps.info?.can_install));
+}
+
 function depsStateText(item) {
   if (item.state === "failed") return t(`deps.error.${item.error || "install-failed"}`);
   if (item.state === "missing" && !deps.info?.installer) return t("deps.error.no-installer");
+  if (item.state === "missing" && !deps.info?.can_install) return t("deps.error.desktop-only");
   return t(`deps.state.${item.state}`);
+}
+
+// The program's own download page, for when it cannot be installed from here.
+function depsLink(item) {
+  const link = el("a", "deps-link", t("deps.downloadPage"));
+  link.href = item.url;
+  link.target = "_blank";
+  link.rel = "noopener";
+  return link;
 }
 
 function depsRow(item) {
@@ -33,6 +60,7 @@ function depsRow(item) {
   const state = el("span", "deps-badge", depsStateText(item));
   if (item.state === "installing" || item.state === "pending") state.prepend(el("span", "spinner small"));
   row.append(text, state);
+  if (depsManual(item) && item.url) row.append(depsLink(item));
   return row;
 }
 
@@ -41,18 +69,20 @@ function depsRender() {
   const items = info?.items || [];
   const list = $("#deps-list");
   list.replaceChildren(...(items.length ? items.map(depsRow) : [el("li", "muted", t("deps.loading"))]));
-  const failed = items.some((item) => item.state === "failed" || (item.state === "missing" && info.installer));
-  $("#deps-retry").hidden = !failed || Boolean(info?.running) || !info?.installer;
+  const failed = items.some((item) => item.state === "failed" || item.state === "missing");
+  $("#deps-retry").hidden = !failed || Boolean(info?.running) || !info?.can_install;
+  $("#deps-auto-row").hidden = !info?.can_install;
   // Tool notices: what is happening with the program this tool needs.
   document.querySelectorAll("[data-dep-state]").forEach((node) => {
     const item = items.find((entry) => entry.id === node.dataset.depState);
     node.textContent = item && !item.available ? depsStateText(item) : "";
-    node.classList.toggle("is-failed", item?.state === "failed" || (item?.state === "missing" && !info?.installer));
+    node.classList.toggle("is-failed", Boolean(item && depsManual(item)));
     node.hidden = !node.textContent;
+    if (item && depsManual(item) && item.url) node.append(" ", depsLink(item));
   });
   document.querySelectorAll("[data-dep-install]").forEach((button) => {
     const item = items.find((entry) => entry.id === button.dataset.depInstall);
-    button.hidden = !item || item.available || !info?.installer || ["pending", "installing"].includes(item.state);
+    button.hidden = !item || item.available || !info?.can_install || ["pending", "installing"].includes(item.state);
     button.disabled = Boolean(info?.running);
   });
   depsRenderToast();
@@ -131,16 +161,79 @@ document.querySelectorAll("[data-dep-install]").forEach((button) => {
   button.addEventListener("click", () => depsInstall([button.dataset.depInstall]));
 });
 
-// At start-up: install what is missing (each program at most once a day automatically).
+function depsDue() {
+  const attempts = depsAttempts();
+  return (deps.info?.items || [])
+    .filter((item) => item.state === "missing" && Date.now() - (attempts[item.id] || 0) > DEPS_RETRY_MS);
+}
+
+// At start-up (desktop app only): nothing is installed before the user has agreed once.
+// After that, what is missing is installed, each program at most once a day automatically.
 async function depsAutoInstall() {
   await depsLoad();
-  if (!deps.info?.installer || deps.info.running) return;
-  const attempts = depsAttempts();
-  const due = deps.info.items
-    .filter((item) => item.state === "missing" && Date.now() - (attempts[item.id] || 0) > DEPS_RETRY_MS)
-    .map((item) => item.id);
-  if (due.length) depsInstall(due);
+  if (!deps.info?.can_install || deps.info.running) return;
+  const due = depsDue();
+  if (!due.length) return;
+  const choice = depsAuto();
+  if (choice === "on") depsInstall(due.map((item) => item.id));
+  else if (choice === null) depsAsk(due);
 }
+
+function depsAsk(items) {
+  $("#deps-consent-body").textContent = t("deps.consent.body", {
+    programs: items.map((item) => item.name).join(", "),
+    installer: t(`deps.installer.${deps.info.installer}`),
+  });
+  $("#deps-consent").hidden = false;
+}
+
+$("#deps-consent-yes").addEventListener("click", () => {
+  $("#deps-consent").hidden = true;
+  depsSetAuto("on");
+  depsInstall(depsDue().map((item) => item.id));
+});
+$("#deps-consent-no").addEventListener("click", () => {
+  $("#deps-consent").hidden = true;
+  depsSetAuto("off");
+});
+$("#deps-auto").checked = depsAuto() === "on";
+$("#deps-auto").addEventListener("change", (event) => {
+  depsSetAuto(event.target.checked ? "on" : "off");
+  $("#deps-consent").hidden = true;
+  if (event.target.checked && deps.info?.can_install && !deps.info.running) {
+    const due = depsDue().map((item) => item.id);
+    if (due.length) depsInstall(due);
+  }
+});
+
+/* ───────────── Diagnostics (About) ───────────── */
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch { /* older web views: fall back to a hidden field */ }
+  const field = el("textarea");
+  field.value = text;
+  field.setAttribute("readonly", "");
+  field.style.cssText = "position:fixed;opacity:0;pointer-events:none";
+  document.body.append(field);
+  field.select();
+  let copied = false;
+  try { copied = document.execCommand("copy"); } catch { /* not supported */ }
+  field.remove();
+  return copied;
+}
+
+$("#diagnostics-copy").addEventListener("click", async () => {
+  const status = $("#diagnostics-status");
+  let copied = false;
+  try {
+    const response = await api("/api/diagnostics");
+    if (response.ok) copied = await copyText((await response.json()).text);
+  } catch { /* reported below */ }
+  status.textContent = t(copied ? "diagnostics.copied" : "diagnostics.failed");
+  status.classList.toggle("is-failed", !copied);
+});
 
 /* ───────────── Updates (About) ───────────── */
 const upd = { info: null, status: null, job: null, timer: 0, confirming: false };
@@ -284,7 +377,7 @@ $("#update-banner").addEventListener("click", () => {
 });
 
 toolExtensions.system = {
-  language: () => { depsRender(); renderUpdate(); },
+  language: () => { depsRender(); renderUpdate(); $("#diagnostics-status").textContent = ""; },
   settings: () => depsLoad(),
 };
 

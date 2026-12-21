@@ -89,8 +89,8 @@
 
 **Desktop experience**
 
-- Its own minimal window frame on Windows: opens centred at a fixed size, Snap layouts and
-  maximize (the taskbar stays visible), built on the operating system's web engine (Windows: WebView2, macOS: WebKit, Linux: Qt WebEngine)
+- A fixed-size window that opens centred; on Windows its own minimal frame with Snap layouts and
+  maximize (the taskbar stays visible). Built on the operating system's web engine (Windows: WebView2, macOS: WebKit, Linux: Qt WebEngine)
 - **Home screen** with a drop area, favourite tools and your recent operations; a **Recent** page
   lists the last 30 (names and tools only, stored on this computer)
 - **Command search** (`Ctrl/⌘ + K`) for every tool and for commands such as theme or settings
@@ -105,11 +105,13 @@
 - "Open with" support: `papirus file.pdf` or the Linux desktop entry loads files straight away
 - **Settings window** (`Ctrl/⌘ + ,`): theme, interface language and the status of the external
   programs in one place
-- **Missing programs install themselves:** LibreOffice (Office → PDF), Ghostscript (PDF/A), a
+- **Missing programs, installed for you:** LibreOffice (Office → PDF), Ghostscript (PDF/A), a
   Chromium-based browser (HTML → PDF) and Tesseract (OCR, when running from source) are installed
-  automatically with the system's package manager (winget, Homebrew, apt/dnf) and a notification
-  shows the progress. No paths to set; a failed install can be retried from Settings or the tool
-- **About window:** version, license, platform, developer (NidusByte) and updates in one place
+  with the system's package manager (winget, Homebrew, apt/dnf) **after you agree once**; a
+  notification shows the progress. No paths to set; a failed install can be retried from Settings
+  or the tool, and each program's own download page is one click away as a fallback
+- **About window:** version, license, platform, developer (NidusByte), updates and
+  **Copy diagnostic info** for bug reports (a local log; nothing is sent)
 - **Turkish, English and German interface**; error messages and output file names follow the selected language.
   More languages come as **language packs** (Settings → Language packs): import a `.json` pack, or
   download the translation template, translate it and import it. Texts a pack lacks are shown in English
@@ -167,11 +169,14 @@ Every release includes a `SHA256SUMS.txt` file.
 ### External programs
 
 Office → PDF, PDF/A and HTML → PDF use LibreOffice, Ghostscript and a Chromium-based browser that
-Papirus does not ship. When one is missing, the app installs it on first start with the system's
-package manager (Windows: winget, macOS: Homebrew, Linux: apt/dnf through `pkexec`) and shows a
-notification; the operating system may ask for permission. Ghostscript on Windows comes from
-Artifex's official installer, verified against its published SHA-256. A failed install is retried
-at most once a day; you can retry at any time under **Settings → External programs**.
+Papirus does not ship. When one is missing, the desktop app asks once whether it may install
+missing programs; if you agree, it installs them with the system's package manager (Windows:
+winget, macOS: Homebrew, Linux: apt/dnf through `pkexec`) and shows a notification; the operating
+system may ask for permission. Ghostscript on Windows comes from Artifex's official installer,
+verified against its published SHA-256. A failed install is retried at most once a day. Under
+**Settings → External programs** you can switch automatic installation on or off, retry, or open
+a program's download page (for example on a Mac without Homebrew). Nothing is installed when
+Papirus runs in a browser (`--browser`).
 
 ### Windows
 
@@ -409,8 +414,9 @@ such as `de`) to get error messages and file names in that language (Turkish is 
 | `GET` | `/api/update-check` | — | Compares with the latest GitHub release (`can_install` when this copy can update itself) |
 | `POST` | `/api/update/install` | — | Desktop app only: download, verify and install the latest release (202) |
 | `GET` | `/api/update/status` | — | Update job: `state` (`idle`/`downloading`/`verifying`/`installing`/`failed`), `progress`, `error` |
-| `GET` | `/api/dependencies` | — | External programs: `installer` (winget/brew/apt/dnf or none), `running`, per program `state` and `error` |
-| `POST` | `/api/dependencies/install` | `ids` (optional; default: every missing one) | Install missing external programs in the background (202) |
+| `GET` | `/api/dependencies` | — | External programs: `installer` (winget/brew/apt/dnf or none), `can_install` (desktop app with a package manager), `running`, per program `state`, `error` and download `url` |
+| `POST` | `/api/dependencies/install` | `ids` (optional; default: every missing one) | Desktop app only: install missing external programs in the background (202) |
+| `GET` | `/api/diagnostics` | — | `text`: version, system, program status and the end of the local log |
 
 ```bash
 papirus --no-browser --port 8000 &
@@ -478,7 +484,8 @@ papirus/
 │   ├── ocr.py                               # Searchable PDFs with Tesseract
 │   ├── ocr_languages.py                     # Pinned catalog + verified opt-in OCR language downloads
 │   ├── ghostscript.py                       # PDF/A through the user's own Ghostscript
-│   ├── dependencies.py                      # Automatic installation of LibreOffice, Ghostscript, browser, Tesseract
+│   ├── dependencies.py                      # Consent-based installation of LibreOffice, Ghostscript, browser, Tesseract
+│   ├── diagnostics.py                       # Local log file and the diagnostic report
 │   ├── browser.py                           # Finding an installed Edge / Chrome / Chromium
 │   ├── html_service.py                      # Local HTML / ZIP -> PDF with that browser, network blocked
 │   ├── preview.py                           # Page thumbnails (PDFium)

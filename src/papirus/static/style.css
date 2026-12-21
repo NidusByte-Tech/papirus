@@ -1386,3 +1386,14 @@ label.setting-row { cursor: pointer; }
 .deps-toast.is-failed .deps-toast-head > .i { color: var(--danger); }
 .deps-toast-head strong { flex: 1; font-size: 13.5px; font-weight: 680; }
 .deps-toast p { margin: 0; color: var(--text-2); font-size: 12.5px; line-height: 1.5; }
+
+/* External programs: download-page fallback, consent prompt; About: diagnostics */
+.deps-row { flex-wrap: wrap; }
+.deps-link { flex-basis: 100%; color: var(--accent-text); font-size: 12.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.dep-state .deps-link { margin-left: 4px; }
+.deps-consent { z-index: 901; }
+.deps-consent p { margin: 0; font-size: 13px; line-height: 1.45; }
+.deps-consent small { color: var(--text-3); font-size: 12px; }
+.deps-consent-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
+.about-links .ghost-button { height: 32px; font-size: 13px; }
+.diagnostics-note { display: block; margin-top: 8px; color: var(--text-3); font-size: 12px; line-height: 1.45; }

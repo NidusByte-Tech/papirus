@@ -46,7 +46,7 @@ writes some data to disk temporarily:
 
 The *Office → PDF* tool does not convert documents itself: it starts the **LibreOffice you have
 installed on your own computer**, in its headless mode. Papirus does not include LibreOffice; if
-it is missing, the app installs it with your system's package manager (see
+it is missing, the app can install it, with your consent, with your system's package manager (see
 [Automatic installation of external programs](#automatic-installation-of-external-programs)).
 
 - Your documents are handed to LibreOffice through temporary files in the private folder
@@ -60,7 +60,7 @@ it is missing, the app installs it with your system's package manager (see
 
 The *HTML → PDF* tool does not render pages itself: it starts the **Edge, Chrome or Chromium you
 have installed**, headless, on your own computer. Papirus does not include a browser; if none is
-found, the app installs one with your system's package manager (see
+found, the app can install one, with your consent, with your system's package manager (see
 [Automatic installation of external programs](#automatic-installation-of-external-programs)).
 
 - Your pages (or the unpacked ZIP) are handed to the browser through temporary files in the
@@ -86,7 +86,7 @@ found, the app installs one with your system's package manager (see
 
 The *Convert to PDF/A* tool does not convert documents itself: it starts the **Ghostscript you
 installed on your own computer**. Papirus does not include Ghostscript (it is licensed under the
-AGPL); if it is missing, the app installs it with your system's package manager (see
+AGPL); if it is missing, the app can install it, with your consent, with your system's package manager (see
 [Automatic installation of external programs](#automatic-installation-of-external-programs)).
 
 - Your documents are handed to Ghostscript through temporary files in the private folder
@@ -137,11 +137,22 @@ No language is ever downloaded automatically.
 ## Automatic installation of external programs
 
 LibreOffice (Office → PDF), Ghostscript (PDF/A), a Chromium-based browser (HTML → PDF) and
-Tesseract (OCR) are separate programs. When one is missing, Papirus installs it with the operating
+Tesseract (OCR) are separate programs. When one is missing, the desktop app **asks once** whether
+it may install missing programs. Only if you agree does Papirus install them with the operating
 system's package manager — `winget` on Windows, Homebrew on macOS, `apt-get`/`dnf` through
-`pkexec` on Linux — and shows a notification while it runs. Windows or your desktop may ask for
-administrator permission. The status of each program is shown under *Settings → External
-programs*, where a failed installation can be retried.
+`pkexec` on Linux — showing a notification while it runs. Windows or your desktop may ask for
+administrator permission. Your choice is the switch *Install missing programs automatically* under
+*Settings → External programs*, which also shows each program's status, a retry button and, when a
+program cannot be installed automatically, a link to its own download page. Nothing is ever
+installed when Papirus runs in a browser instead of its desktop window.
+
+### Diagnostic log
+
+Papirus keeps a small log on this computer (`logs/papirus.log` in its data folder, at most about
+1 MB): start-up, installations of external programs and updates. It contains no document names or
+contents and is never sent anywhere. *About → Copy diagnostic info* copies the version, system,
+program status and the end of this log to your clipboard, so you can paste it into a bug report
+if you choose to.
 
 ## Network access
 
@@ -152,7 +163,7 @@ optional signature timestamp is described under [Digital signatures](#digital-si
 |---|---|---|---|
 | Update check to `api.github.com` | On start-up (at most every 6 hours) while *Check for updates automatically* is enabled under About → Updates, and whenever you press *Check now* there | A standard HTTPS request with the app version in the `User-Agent` header. No documents, file names or personal data. | Show a notice when a newer version is released |
 | Update download from `github.com` | Only after you press *Install update* in About and confirm | HTTPS `GET`s for this platform's release package and its `SHA256SUMS.txt`. No documents, file names or personal data. | Install the new version (the package is verified against the checksum before it is started) |
-| Package manager (winget, Homebrew, apt/dnf) | On start-up when LibreOffice, Ghostscript, a Chromium-based browser or Tesseract is missing (at most once a day per program), or when you press *Install now* | The package manager downloads the program from its own catalogue under its own privacy terms. Papirus sends nothing itself. | Install the external programs some tools need |
+| Package manager (winget, Homebrew, apt/dnf) | Only after you agreed: on start-up when LibreOffice, Ghostscript, a Chromium-based browser or Tesseract is missing (at most once a day per program), or when you press *Install now* | The package manager downloads the program from its own catalogue under its own privacy terms. Papirus sends nothing itself. | Install the external programs some tools need |
 | OCR language file from `raw.githubusercontent.com` | Only when you click *Download* for a language under Settings → OCR languages | An ordinary HTTPS `GET` for one `.traineddata` file with the app version in the `User-Agent` header. No documents, file names or personal data. | Install an extra OCR language (verified against a built-in SHA-256 checksum) |
 
 As with any website, GitHub receives your IP address when this request is made. GitHub's handling
@@ -205,13 +216,19 @@ Questions or concerns: open an issue at
   isteğinde olduğu gibi IP adresinizi görür. Güncelleme yalnızca siz Hakkında'da onayladıktan sonra
   `github.com`'dan indirilir, SHA-256 ile doğrulanır ve kurulur.
 - Eksik harici programlar (LibreOffice, Ghostscript, Chromium tabanlı tarayıcı, Tesseract) işletim
-  sisteminin paket yöneticisiyle (Windows: winget, macOS: Homebrew, Linux: apt/dnf) otomatik
-  kurulur ve bu sırada bildirim gösterilir; Papirus kendisi bir şey göndermez.
+  sisteminin paket yöneticisiyle (Windows: winget, macOS: Homebrew, Linux: apt/dnf) **yalnızca
+  onayınızla** kurulur: masaüstü uygulaması bir kez sorar, seçiminizi Ayarlar › Harici programlar
+  bölümünden değiştirebilirsiniz. Kurulum sırasında bildirim gösterilir; Papirus kendisi bir şey
+  göndermez. Tarayıcı modunda hiçbir şey kurulmaz.
+- Papirus bu bilgisayarda küçük bir tanılama kaydı tutar (veri klasöründe `logs/papirus.log`):
+  açılış, harici program kurulumları ve güncellemeler. Belge adı veya içeriği içermez ve hiçbir
+  yere gönderilmez; Hakkında › "Tanılama bilgisini kopyala" ile panoya alıp hata bildirimine
+  yapıştırabilirsiniz.
 - Office → PDF aracı, bilgisayarınızda **zaten kurulu olan LibreOffice**'i yerel olarak çalıştırır
-  (Papirus LibreOffice'i içermez; eksikse paket yöneticisiyle kurar); belgeler hiçbir yere yüklenmez
+  (Papirus LibreOffice'i içermez; eksikse onayınızla paket yöneticisiyle kurar); belgeler hiçbir yere yüklenmez
   ve LibreOffice her dönüştürmede, sonra silinen özel bir geçici profille açılır.
 - PDF/A aracı, bilgisayarınızda **zaten kurulu olan Ghostscript**'i yerel olarak, `-dSAFER` korumasıyla
-  çalıştırır (Papirus Ghostscript'i içermez; eksikse paket yöneticisiyle kurar); belgeler hiçbir
+  çalıştırır (Papirus Ghostscript'i içermez; eksikse onayınızla paket yöneticisiyle kurar); belgeler hiçbir
   yere yüklenmez.
 - HTML → PDF aracı, bilgisayarınızda **zaten kurulu olan Edge, Chrome veya Chromium**'u başsız
   (headless) modda ve her dönüştürmede silinen özel bir geçici profille çalıştırır (Papirus tarayıcı

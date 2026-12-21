@@ -205,3 +205,20 @@ def test_batch_step_errors_in_german(client):
     )
     assert response.status_code == 422
     assert response.json()["detail"] == "Schritt 2: Ungültiger Drehwinkel: 45"
+
+
+def test_german_pack_covers_every_interface_text():
+    """A text added to the interface must be added to the shipped German pack as well."""
+    import re
+    from pathlib import Path
+
+    static = Path(languages.__file__).parent / "static"
+    entry = re.compile(r'^\s*"([A-Za-z0-9_.\-]+)":\s*"(.+)",?\s*$', re.M)
+    keys = {
+        key
+        for path in static.glob("*i18n*.js")
+        for key, _text in entry.findall(path.read_text(encoding="utf-8"))
+    }
+    assert len(keys) > 1000
+    missing = sorted(keys - set(shipped_de()["ui"]))
+    assert missing == []

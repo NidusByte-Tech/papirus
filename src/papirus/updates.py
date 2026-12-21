@@ -19,6 +19,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import logging
 import os
 import platform
 import re
@@ -33,6 +34,8 @@ from pathlib import Path
 
 from . import __version__
 from .paths import data_dir
+
+log = logging.getLogger("papirus.updates")
 
 REPOSITORY = "NidusByte-Tech/papirus"
 LATEST_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
@@ -282,11 +285,14 @@ def _install(mode: str, assets: dict) -> None:
         if actual != expected:
             package.unlink(missing_ok=True)
             _set_job(state="failed", error="checksum")
+            log.warning("update %s failed its checksum", name)
             return
         _set_job(state="installing")
+        log.info("installing update %s (%s)", name, mode)
         _launch(mode, package)
-    except Exception:  # noqa: BLE001 - reported to the page as a failed update
+    except Exception as exc:  # noqa: BLE001 - reported to the page as a failed update
         _set_job(state="failed", error="download")
+        log.warning("update failed: %s", exc)
 
 
 def start_install() -> dict[str, object]:

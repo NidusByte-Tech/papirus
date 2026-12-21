@@ -228,6 +228,8 @@ _ERRORS: list[tuple[str, str]] = [
     (r"Geçersiz PDF/A düzeyi seçildi\.", "Invalid PDF/A level."),
     (r"Güncelleme yalnızca masaüstü uygulamasından kurulabilir\.",
      "Updates can only be installed from the desktop app."),
+    (r"Programlar yalnızca masaüstü uygulamasından kurulabilir\.",
+     "Programs can only be installed from the desktop app."),
     (r"PDF/A dönüşümü başarısız oldu\.", "The PDF/A conversion failed."),
     (r"PDF/A dönüşümü süre aşımına uğradı; işlem durduruldu\.",
      "The PDF/A conversion took too long and was stopped."),

@@ -178,6 +178,9 @@ def run_desktop(host: str, port: int, debug: bool = False) -> None:
         background_color="#f9f6ee",
         text_select=True,
         frameless=winframe.ENABLED,
+        # Fixed size everywhere. Windows: winframe removes the resize border itself (and keeps
+        # maximize / Snap); macOS and Linux: the system frame without resizing.
+        resizable=winframe.ENABLED,
         easy_drag=False,
     )
     api.bind(window)

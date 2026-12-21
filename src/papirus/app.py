@@ -23,6 +23,7 @@ from . import (
     bookmarks_service,
     browser,
     dependencies,
+    diagnostics,
     ghostscript,
     html_service,
     languages,
@@ -480,15 +481,31 @@ async def get_office_status(refresh: bool = False) -> dict[str, object]:
 @app.get("/api/dependencies")
 async def get_dependencies() -> Response:
     status = await run_in_threadpool(dependencies.status)
-    return JSONResponse(status, headers={"Cache-Control": "no-store"})
+    return JSONResponse(_dependency_status(status), headers={"Cache-Control": "no-store"})
+
+
+def _dependency_status(status: dict[str, object]) -> dict[str, object]:
+    # Programs are installed only from the desktop app, never by a page opened in a browser.
+    return {**status, "can_install": bool(app.state.desktop) and status["installer"] is not None}
 
 
 @app.post("/api/dependencies/install", status_code=202)
 async def install_dependencies(ids: str = Form("")) -> Response:
     """Install the missing programs (all, or the comma-separated ``ids``) in the background."""
+    if not app.state.desktop:
+        raise PdfToolError("Programlar yalnızca masaüstü uygulamasından kurulabilir.")
     wanted = [item.strip() for item in ids.split(",") if item.strip()] or None
     status = await run_in_threadpool(dependencies.start, wanted)
-    return JSONResponse(status, status_code=202, headers={"Cache-Control": "no-store"})
+    return JSONResponse(
+        _dependency_status(status), status_code=202, headers={"Cache-Control": "no-store"}
+    )
+
+
+@app.get("/api/diagnostics")
+async def get_diagnostics() -> Response:
+    """Plain-text report for bug reports (About → Copy diagnostic info). Stays on this computer."""
+    text = await run_in_threadpool(diagnostics.report, bool(app.state.desktop))
+    return JSONResponse({"text": text}, headers={"Cache-Control": "no-store"})
 
 
 # ───────────── OCR language packs (opt-in downloads, see ocr_languages.py) ─────────────

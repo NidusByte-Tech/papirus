@@ -1245,6 +1245,10 @@
               <button type="button" id="deps-retry" class="ghost-button" hidden><svg class="i"><use href="#i-rotate" /></svg><span data-i18n="deps.retry"></span></button>
             </div>
           </div>
+          <label class="setting-row" for="deps-auto" id="deps-auto-row" hidden>
+            <div><strong data-i18n="deps.auto"></strong><small data-i18n="deps.autoHelp"></small></div>
+            <input id="deps-auto" class="switch" type="checkbox" role="switch" />
+          </label>
         </section>
         <section class="settings-group" id="settings-ocrlang-group" aria-labelledby="settings-ocrlang">
           <h3 id="settings-ocrlang" data-i18n="ocrlang.title"></h3>
@@ -1332,7 +1336,9 @@
           <div class="about-links">
             <a href="https://github.com/NidusByte-Tech" target="_blank" rel="noopener"><svg class="i"><use href="#i-open" /></svg><span data-i18n="about.developerGithub"></span></a>
             <a href="https://github.com/NidusByte-Tech/papirus/issues" target="_blank" rel="noopener"><svg class="i"><use href="#i-info" /></svg><span data-i18n="about.developerContact"></span></a>
+            <button type="button" id="diagnostics-copy" class="ghost-button"><svg class="i"><use href="#i-copy" /></svg><span data-i18n="diagnostics.copy"></span></button>
           </div>
+          <small class="diagnostics-note"><span data-i18n="diagnostics.help"></span> <span id="diagnostics-status" class="dep-state" aria-live="polite"></span></small>
         </section>
         <section class="about-section">
           <h3 data-i18n="about.privacyTitle"></h3>
@@ -1350,6 +1356,19 @@
         </section>
       </div>
     </dialog>
+
+    <div id="deps-consent" class="deps-toast deps-consent" role="alertdialog" aria-labelledby="deps-consent-title" aria-describedby="deps-consent-body" hidden>
+      <div class="deps-toast-head">
+        <svg class="i"><use href="#i-download" /></svg>
+        <strong id="deps-consent-title" data-i18n="deps.consent.title"></strong>
+      </div>
+      <p id="deps-consent-body"></p>
+      <small data-i18n="deps.consent.note"></small>
+      <div class="deps-consent-actions">
+        <button type="button" id="deps-consent-no" class="ghost-button" data-i18n="deps.consent.no"></button>
+        <button type="button" id="deps-consent-yes" class="primary-button compact" data-i18n="deps.consent.yes"></button>
+      </div>
+    </div>
 
     <div id="deps-toast" class="deps-toast" role="status" aria-live="polite" hidden>
       <div class="deps-toast-head">

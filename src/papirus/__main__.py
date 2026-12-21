@@ -92,6 +92,9 @@ def _run_server(port: int, open_browser: bool) -> None:
 def main() -> None:
     _ensure_std_streams()
     args = _parser().parse_args()
+    from papirus.diagnostics import setup_logging
+
+    setup_logging()
     port = _available_port(args.port)
     if args.files:
         from pathlib import Path
