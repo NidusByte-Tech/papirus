@@ -17,10 +17,10 @@
   </p>
 
   <p>
-    <a href="https://github.com/berksemerci/papirus/releases/latest"><img src="https://img.shields.io/github/v/release/berksemerci/papirus?style=flat-square&amp;color=23A692&amp;include_prereleases" alt="Latest release" /></a>
-    <a href="https://github.com/berksemerci/papirus/actions/workflows/build-executables.yml"><img src="https://github.com/berksemerci/papirus/actions/workflows/build-executables.yml/badge.svg" alt="Build status" /></a>
+    <a href="https://github.com/NidusByte-Tech/papirus/releases/latest"><img src="https://img.shields.io/github/v/release/NidusByte-Tech/papirus?style=flat-square&amp;color=23A692&amp;include_prereleases" alt="Latest release" /></a>
+    <a href="https://github.com/NidusByte-Tech/papirus/actions/workflows/build-executables.yml"><img src="https://github.com/NidusByte-Tech/papirus/actions/workflows/build-executables.yml/badge.svg" alt="Build status" /></a>
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-182C39?style=flat-square" alt="Windows, macOS, Linux" />
-    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-182C39?style=flat-square" alt="MIT License" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-182C39?style=flat-square" alt="GPL-3.0 License" /></a>
     <a href="https://buymeacoffee.com/berksemerci"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-support-ffdd00?style=flat-square&amp;logo=buymeacoffee&amp;logoColor=black" alt="Buy me a coffee" /></a>
   </p>
 
@@ -44,7 +44,7 @@
 
 | | |
 |---|---|
-| **Freedom** | Free forever, MIT-licensed, no accounts and no paywalled features. |
+| **Freedom** | Free forever, GPL-3.0-licensed, no accounts and no paywalled features. |
 | **Privacy** | Every file is processed on your own machine. Nothing is uploaded, nothing is tracked. |
 | **Simplicity** | One window, one tool at a time, sensible defaults. |
 | **Independence** | Works offline on Windows, macOS and Linux, with every engine bundled. |
@@ -141,7 +141,7 @@
 
 ## 📦 Download and install
 
-Ready-to-use packages are on the [GitHub Releases](https://github.com/berksemerci/papirus/releases/latest)
+Ready-to-use packages are on the [GitHub Releases](https://github.com/NidusByte-Tech/papirus/releases/latest)
 page. Python is not required.
 
 | Platform | File | Notes |
@@ -200,7 +200,7 @@ AppImages need FUSE 2 (Ubuntu 22.04+: `sudo apt install libfuse2`). Without FUSE
 Requirements: Python **3.12+**; the recommended package manager is [`uv`](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/berksemerci/papirus.git
+git clone https://github.com/NidusByte-Tech/papirus.git
 cd papirus
 uv sync --extra dev
 uv run papirus
@@ -558,4 +558,4 @@ The same link is in the app under **About → Buy me a coffee**.
 
 ## 📄 License
 
-[MIT](LICENSE). Linux packages include Qt for Python (PySide6), licensed under the LGPL.
+[GNU General Public License v3.0](LICENSE). Linux packages include Qt for Python (PySide6), licensed under the LGPL.

@@ -53,7 +53,7 @@ classifiers = [
   "Environment :: Win32 (MS Windows)",
   "Environment :: X11 Applications :: Qt",
   "Intended Audience :: End Users/Desktop",
-  "License :: OSI Approved :: MIT License",
+  "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
   "Natural Language :: English",
   "Natural Language :: Turkish",
   "Operating System :: MacOS",
@@ -64,9 +64,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/berksemerci/papirus"
-Issues = "https://github.com/berksemerci/papirus/issues"
-Releases = "https://github.com/berksemerci/papirus/releases"
+Homepage = "https://github.com/NidusByte-Tech/papirus"
+Issues = "https://github.com/NidusByte-Tech/papirus/issues"
+Releases = "https://github.com/NidusByte-Tech/papirus/releases"
 
 [project.optional-dependencies]
 dev = [

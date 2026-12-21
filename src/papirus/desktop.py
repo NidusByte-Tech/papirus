@@ -20,7 +20,7 @@ WINDOW_SIZE = (1120, 720)
 MIN_SIZE = (900, 600)
 EXTERNAL_URL_PREFIXES = (
     "https://buymeacoffee.com/berksemerci",
-    "https://github.com/berksemerci/papirus",
+    "https://github.com/NidusByte-Tech/papirus",
 )
 
 _FILE_TYPES = {
@@ -133,9 +133,6 @@ class DesktopApi:
     def window_move(self) -> None:
         winframe.start_move(self._window)
 
-    def window_resize(self, edge: str) -> None:
-        winframe.start_resize(self._window, edge)
-
 
 def start_server(host: str, port: int) -> uvicorn.Server:
     config = uvicorn.Config(
@@ -185,7 +182,8 @@ def run_desktop(host: str, port: int, debug: bool = False) -> None:
     )
     api.bind(window)
     if winframe.ENABLED:
-        window.events.shown += lambda: winframe.prepare(window, *WINDOW_SIZE)
+        # Runs on the UI thread before the window first appears: it opens already centred.
+        window.events.before_show += lambda: winframe.prepare(window, *WINDOW_SIZE)
     # Windows and macOS take the icon from the .exe / .app bundle; only GTK/Qt need a file.
     icon = resource_path("static", "app-icon.png")
     use_icon = sys.platform.startswith("linux") and icon.exists()

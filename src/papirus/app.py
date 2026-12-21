@@ -22,6 +22,7 @@ from . import (
     bookmarks_detect,
     bookmarks_service,
     browser,
+    dependencies,
     ghostscript,
     html_service,
     languages,
@@ -34,6 +35,7 @@ from . import (
     signature_image,
     spool,
     trust_store,
+    updates,
     verify_service,
     workers,
 )
@@ -72,7 +74,6 @@ from .tools_service import (
     stamp_pdf,
     write_metadata,
 )
-from .updates import check_for_update
 
 MAX_FILE_SIZE = 2 * 1024 * 1024 * 1024  # per uploaded file; large ones are spooled to disk
 MEMORY_BOUND_LIMIT = 256 * 1024 * 1024  # tools that still work on the whole file in RAM
@@ -445,7 +446,21 @@ async def health() -> dict[str, object]:
 
 @app.get("/api/update-check")
 async def update_check(force: bool = False) -> dict[str, object]:
-    return await run_in_threadpool(check_for_update, force)
+    return await run_in_threadpool(updates.check_for_update, force)
+
+
+@app.post("/api/update/install", status_code=202)
+async def update_install() -> Response:
+    """Download, verify and start the update the user confirmed in About (desktop app only)."""
+    if not app.state.desktop:
+        raise PdfToolError("Güncelleme yalnızca masaüstü uygulamasından kurulabilir.")
+    status = await run_in_threadpool(updates.start_install)
+    return JSONResponse(status, status_code=202, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/update/status")
+async def update_status() -> Response:
+    return JSONResponse(updates.job_status(), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/ocr/status")
@@ -460,18 +475,20 @@ async def get_office_status(refresh: bool = False) -> dict[str, object]:
     return await run_in_threadpool(office.office_status, refresh)
 
 
-@app.get("/api/settings/office")
-async def get_office_settings() -> dict[str, object]:
-    status = await run_in_threadpool(office.office_status)
-    return {**status, "configured_path": office.configured_path()}
+# ───────────── External programs: automatic installation (see dependencies.py) ─────────────
+
+@app.get("/api/dependencies")
+async def get_dependencies() -> Response:
+    status = await run_in_threadpool(dependencies.status)
+    return JSONResponse(status, headers={"Cache-Control": "no-store"})
 
 
-@app.post("/api/settings/office")
-async def set_office_settings(path: str = Form("")) -> dict[str, object]:
-    """Save the user's soffice path (empty = clear, auto-detect). Nothing is saved unless the
-    file is a working LibreOffice."""
-    status = await run_in_threadpool(office.set_office_path, path)
-    return {**status, "configured_path": office.configured_path()}
+@app.post("/api/dependencies/install", status_code=202)
+async def install_dependencies(ids: str = Form("")) -> Response:
+    """Install the missing programs (all, or the comma-separated ``ids``) in the background."""
+    wanted = [item.strip() for item in ids.split(",") if item.strip()] or None
+    status = await run_in_threadpool(dependencies.start, wanted)
+    return JSONResponse(status, status_code=202, headers={"Cache-Control": "no-store"})
 
 
 # ───────────── OCR language packs (opt-in downloads, see ocr_languages.py) ─────────────
@@ -516,20 +533,6 @@ async def remove_ocr_language(code: str) -> Response:
 @app.get("/api/html/status")
 async def get_html_status(refresh: bool = False) -> dict[str, object]:
     return await run_in_threadpool(browser.browser_status, refresh)
-
-
-@app.get("/api/settings/browser")
-async def get_browser_settings() -> dict[str, object]:
-    status = await run_in_threadpool(browser.browser_status)
-    return {**status, "configured_path": browser.configured_path()}
-
-
-@app.post("/api/settings/browser")
-async def set_browser_settings(path: str = Form("")) -> dict[str, object]:
-    """Save the user's browser path (empty = clear, auto-detect). Nothing is saved unless the
-    file is a working Chromium-based browser (version 112 or newer)."""
-    status = await run_in_threadpool(browser.set_browser_path, path)
-    return {**status, "configured_path": browser.configured_path()}
 
 
 @app.post("/api/convert/html")
@@ -586,20 +589,6 @@ async def convert_html(
 @app.get("/api/pdfa/status")
 async def get_pdfa_status(refresh: bool = False) -> dict[str, object]:
     return await run_in_threadpool(ghostscript.ghostscript_status, refresh)
-
-
-@app.get("/api/settings/ghostscript")
-async def get_ghostscript_settings() -> dict[str, object]:
-    status = await run_in_threadpool(ghostscript.ghostscript_status)
-    return {**status, "configured_path": ghostscript.configured_path()}
-
-
-@app.post("/api/settings/ghostscript")
-async def set_ghostscript_settings(path: str = Form("")) -> dict[str, object]:
-    """Save the user's Ghostscript path (empty = clear, auto-detect). Nothing is saved unless the
-    file is a working Ghostscript 9.55 or newer."""
-    status = await run_in_threadpool(ghostscript.set_ghostscript_path, path)
-    return {**status, "configured_path": ghostscript.configured_path()}
 
 
 @app.post("/api/pdfa")

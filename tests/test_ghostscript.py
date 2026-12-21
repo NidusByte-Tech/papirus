@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 
-from papirus import ghostscript, i18n, settings, spool
+from papirus import ghostscript, i18n, spool
 from papirus.app import app, results
 from papirus.errors import PdfToolError
 from papirus.spool import Blob
@@ -110,10 +110,7 @@ ENV_KEYS = ("FAKE_GS_MODE", "FAKE_GS_VERSION", "FAKE_GS_PIDFILE", "GS_OPTIONS")
 @pytest.fixture
 def fake(tmp_path, monkeypatch):
     launcher = make_fake(tmp_path / "bin")
-    monkeypatch.setattr(settings, "data_dir", lambda: tmp_path / "data")
-    (tmp_path / "data").mkdir()
     monkeypatch.setattr(ghostscript, "_auto_candidates", lambda: [])
-    monkeypatch.setattr(ghostscript, "ALLOWED_NAMES", ghostscript.ALLOWED_NAMES | {launcher.name})
     monkeypatch.setenv("PAPIRUS_GHOSTSCRIPT", str(launcher))
     monkeypatch.setenv("FAKE_GS_LOG", str(tmp_path / "calls.jsonl"))
     for key in ENV_KEYS:
@@ -126,8 +123,6 @@ def fake(tmp_path, monkeypatch):
 
 @pytest.fixture
 def nothing(tmp_path, monkeypatch):
-    monkeypatch.setattr(settings, "data_dir", lambda: tmp_path / "data")
-    (tmp_path / "data").mkdir()
     monkeypatch.setattr(ghostscript, "_auto_candidates", lambda: [])
     monkeypatch.delenv("PAPIRUS_GHOSTSCRIPT", raising=False)
     ghostscript.find_ghostscript(refresh=True)
@@ -160,16 +155,11 @@ def post(client, data=None, level="2b", lang="tr", name="Rapor.pdf"):
 
 def test_detection_order_and_version_requirement(tmp_path, monkeypatch, nothing):
     first, second, third = (make_fake(tmp_path / n) for n in ("a", "b", "c"))
-    monkeypatch.setattr(ghostscript, "ALLOWED_NAMES", ghostscript.ALLOWED_NAMES | {first.name})
     monkeypatch.setattr(ghostscript, "_auto_candidates", lambda: [str(third)])
     found = ghostscript.find_ghostscript(refresh=True)
     assert (found.source, found.path, found.version) == ("auto", str(third), "10.04.0")
     monkeypatch.setenv("PAPIRUS_GHOSTSCRIPT", str(second))
     assert ghostscript.find_ghostscript(refresh=True).source == "env"
-    settings.set_value("ghostscript_path", str(first))
-    assert ghostscript.find_ghostscript(refresh=True).source == "settings"
-    settings.set_value("ghostscript_path", str(tmp_path / "gone" / first.name))
-    assert ghostscript.find_ghostscript(refresh=True).source == "env"  # falls through
 
     monkeypatch.setenv("FAKE_GS_VERSION", "9.50")  # every candidate too old
     assert ghostscript.find_ghostscript(refresh=True) is None
@@ -213,53 +203,6 @@ def test_status_endpoint_and_cache(client, fake, monkeypatch):
     assert client.get("/api/pdfa/status").json()["available"] is True  # cached
     refreshed = client.get("/api/pdfa/status?refresh=true").json()
     assert refreshed["available"] is False and refreshed["path"] is None
-
-
-# ───────────── Settings ─────────────
-
-def test_settings_save_clear_and_validation(client, fake, tmp_path, monkeypatch):
-    monkeypatch.delenv("PAPIRUS_GHOSTSCRIPT")
-    ghostscript.find_ghostscript(refresh=True)
-    saved = client.post("/api/settings/ghostscript", data={"path": str(fake)})
-    assert saved.status_code == 200
-    body = saved.json()
-    assert body["available"] and body["source"] == "settings"
-    assert body["configured_path"] == str(fake)
-    saved_file = tmp_path / "data" / "settings.json"
-    assert json.loads(saved_file.read_text("utf-8")) == {"ghostscript_path": str(fake)}
-    assert client.get("/api/settings/ghostscript").json()["configured_path"] == str(fake)
-    cleared = client.post("/api/settings/ghostscript", data={"path": ""}).json()
-    assert cleared["available"] is False and cleared["configured_path"] is None
-
-    notes = tmp_path / "notes.txt"
-    notes.write_text("x")
-    not_found = "Belirtilen dosya bulunamadı. Tam dosya yolunu yazın."
-    cases = {
-        str(tmp_path / "missing" / fake.name): not_found,
-        "relative/gs": not_found,
-        str(notes): "Bu dosya Ghostscript programı (gs) gibi görünmüyor.",
-    }
-    for value, message in cases.items():
-        response = client.post("/api/settings/ghostscript", data={"path": value})
-        assert (response.status_code, response.json()["detail"]) == (422, message)
-    monkeypatch.setenv("FAKE_GS_VERSION", "garbage")
-    response = client.post("/api/settings/ghostscript", data={"path": str(fake)})
-    assert response.json()["detail"] == (
-        "Bu dosya çalıştırılamadı veya Ghostscript sürümü doğrulanamadı."
-    )
-    monkeypatch.setenv("FAKE_GS_VERSION", "9.27")
-    response = client.post(
-        "/api/settings/ghostscript", data={"path": str(fake)}, headers={"X-Lang": "en"}
-    )
-    assert response.json()["detail"] == "Ghostscript 9.27 is too old; PDF/A needs at least 9.55."
-    assert json.loads(saved_file.read_text("utf-8")) == {}  # nothing was saved
-
-
-def test_settings_accept_only_known_program_names(tmp_path):
-    for name in ("gs", "gs.exe", "gswin64c.exe", "gswin32c.exe"):
-        assert name in ghostscript.ALLOWED_NAMES
-    assert "gswin64.exe" not in ghostscript.ALLOWED_NAMES  # the GUI twin
-    assert "gs.sh" not in ghostscript.ALLOWED_NAMES
 
 
 # ───────────── Conversion ─────────────
@@ -464,8 +407,7 @@ def test_batch_operation_needs_ghostscript(client, nothing):
 
 def test_every_message_is_translated():
     for message in (
-        ghostscript.MISSING_MESSAGE, ghostscript.BAD_PATH_MESSAGE,
-        ghostscript.NOT_RUNNABLE_MESSAGE, ghostscript.INVALID_LEVEL, ghostscript.FAILED_MESSAGE,
+        ghostscript.MISSING_MESSAGE, ghostscript.INVALID_LEVEL, ghostscript.FAILED_MESSAGE,
         ghostscript.TIMEOUT_MESSAGE, ghostscript.SELF_CHECK_MESSAGE,
         ghostscript.too_old_message("9.50"),
     ):
@@ -477,14 +419,13 @@ def test_output_name_suffix():
     assert i18n.suffix("pdfa", "tr") == "pdfa" and i18n.suffix("pdfa", "en") == "pdfa"
 
 
-def test_csrf_guard_covers_the_pdfa_and_settings_endpoints(client, fake):
+def test_csrf_guard_covers_the_pdfa_and_install_endpoints(client, fake):
     headers = {"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"}
     assert client.post(
         "/api/pdfa", files={"file": ("a.pdf", pdf_bytes(), "application/pdf")}, headers=headers
     ).status_code == 403
-    assert client.post(
-        "/api/settings/ghostscript", data={"path": ""}, headers=headers
-    ).status_code == 403
+    assert client.post("/api/dependencies/install", headers=headers).status_code == 403
+    assert client.post("/api/update/install", headers=headers).status_code == 403
     assert not Path(os.environ["FAKE_GS_LOG"]).exists()
 
 

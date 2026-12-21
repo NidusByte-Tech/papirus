@@ -3,12 +3,7 @@
 /* HTML -> PDF through an installed Chromium-based browser (Edge, Chrome, Chromium). Plugs into
    app.js through `toolExtensions` (see sign.js) and uses its helpers: api, t, el, $, openSettings, ... */
 
-const htmlpdf = { info: null, entryKey: "", settingError: null };
-const HTML_INSTALL = {
-  win: "winget install Microsoft.Edge",
-  mac: "brew install --cask google-chrome",
-  linux: "sudo apt install chromium\nflatpak install flathub org.chromium.Chromium",
-};
+const htmlpdf = { info: null, entryKey: "" };
 
 function htmlActive() {
   return currentTool === "htmlpdf" || (currentTool === "batch" && batchState.op === "html");
@@ -41,14 +36,10 @@ function htmlRender() {
   $("#html-status p").textContent = available ? htmlFoundText() : "";
   $("#html-missing").hidden = available;
   $("#html-options").hidden = !available;
-  $("#html-install").textContent = HTML_INSTALL[platformKey()];
-  $("#html-install").style.whiteSpace = "pre";
-  htmlRenderSetting();
   updateSubmitState();
 }
 
 $("#html-recheck").addEventListener("click", () => htmlLoadStatus(true));
-$("#html-open-settings").addEventListener("click", () => openSettings("#settings-external-group"));
 
 /* The options a request carries (single tool and batch use the same field names). */
 function htmlOptions() {
@@ -101,58 +92,5 @@ toolExtensions.htmlpdf = {
     }
   },
   render: () => { if (htmlActive()) htmlRender(); },
-  language: () => htmlRenderSetting(),
-  settings: () => htmlLoadSetting(),
 };
 toolExtensions["batch:html"] = { options: htmlOptions };
-
-/* ───────────── Settings: browser path ───────────── */
-function htmlRenderSetting() {
-  const status = $("#browser-setting-status");
-  if (!status) return;
-  const info = htmlpdf.info;
-  status.classList.toggle("ok", Boolean(info?.available) && !htmlpdf.settingError);
-  status.classList.toggle("warn", Boolean(htmlpdf.settingError) || info?.available === false);
-  if (htmlpdf.settingError) status.textContent = htmlpdf.settingError;
-  else if (!info) status.textContent = t("html.checking");
-  else if (!info.available) status.textContent = t("html.notFound");
-  else status.textContent = `${htmlFoundText()}${info.source ? ` · ${t(`html.source.${info.source}`)}` : ""}`;
-  const input = $("#browser-path");
-  if (document.activeElement !== input && info && "configured_path" in info) input.value = info.configured_path || "";
-}
-
-async function htmlLoadSetting() {
-  try { htmlpdf.info = await (await api("/api/settings/browser")).json(); } catch { /* keep what we have */ }
-  htmlpdf.settingError = null;
-  htmlRender();
-}
-
-async function htmlSavePath(path) {
-  const buttons = [$("#browser-save"), $("#browser-auto")];
-  buttons.forEach((button) => { button.disabled = true; });
-  const data = new FormData();
-  data.append("path", path);
-  try {
-    const response = await api("/api/settings/browser", { method: "POST", body: data });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : t("error.generic"));
-    htmlpdf.info = body;
-    htmlpdf.settingError = null;
-    $("#browser-path").value = body.configured_path || "";
-  } catch (error) {
-    htmlpdf.settingError = error.message; // nothing was saved
-  }
-  buttons.forEach((button) => { button.disabled = false; });
-  htmlRender();
-}
-$("#browser-save").addEventListener("click", () => htmlSavePath($("#browser-path").value.trim()));
-$("#browser-auto").addEventListener("click", () => {
-  $("#browser-path").value = "";
-  htmlSavePath("");
-});
-$("#browser-path").addEventListener("keydown", (event) => {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    htmlSavePath($("#browser-path").value.trim());
-  }
-});

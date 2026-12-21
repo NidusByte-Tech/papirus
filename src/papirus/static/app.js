@@ -2707,12 +2707,6 @@ document.querySelectorAll("[data-toggle-password]").forEach((button) => {
 updateProtectStatus();
 
 /* ───────────── OCR ───────────── */
-const OCR_INSTALL = {
-  win: "winget install UB-Mannheim.TesseractOCR",
-  mac: "brew install tesseract tesseract-lang",
-  linux: "sudo apt install tesseract-ocr tesseract-ocr-tur",
-};
-
 async function loadOcrStatus(refresh = false) {
   if (ocrInfo && !refresh) return renderOcrStatus();
   $("#ocr-status").hidden = false;
@@ -2732,8 +2726,6 @@ function renderOcrStatus() {
   $("#ocr-status p").textContent = available ? t("ocr.ready", { version: ocrInfo.version }) : "";
   $("#ocr-missing").hidden = available;
   $("#ocr-options").hidden = !available;
-  const platform = isMac ? "mac" : /Win/.test(navigator.platform || navigator.userAgent) ? "win" : "linux";
-  $("#ocr-install").textContent = OCR_INSTALL[platform];
   const codes = new Set(ocrInfo.languages.map((language) => language.code));
   state.ocrLanguages = new Set([...state.ocrLanguages].filter((code) => codes.has(code)));
   if (!state.ocrLanguages.size && codes.size) state.ocrLanguages.add(codes.has("eng") ? "eng" : [...codes][0]);
@@ -2759,16 +2751,6 @@ function renderOcrStatus() {
 $("#ocr-recheck").addEventListener("click", () => loadOcrStatus(true));
 
 /* ───────────── Office → PDF (LibreOffice) ───────────── */
-const OFFICE_INSTALL = {
-  win: "winget install TheDocumentFoundation.LibreOffice",
-  mac: "brew install --cask libreoffice",
-  linux: "sudo apt install libreoffice\nflatpak install flathub org.libreoffice.LibreOffice",
-};
-
-function platformKey() {
-  return isMac ? "mac" : /Win/.test(navigator.platform || navigator.userAgent) ? "win" : "linux";
-}
-
 async function loadOfficeStatus(refresh = false) {
   if (officeInfo && !refresh) return renderOfficeStatus();
   $("#office-status").hidden = false;
@@ -2794,67 +2776,9 @@ function renderOfficeStatus() {
   $("#office-status p").textContent = available ? officeFoundText() : "";
   $("#office-missing").hidden = available;
   $("#office-options").hidden = !available;
-  $("#office-install").textContent = OFFICE_INSTALL[platformKey()];
-  $("#office-install").style.whiteSpace = "pre";
-  renderOfficeSetting();
   updateSubmitState();
 }
 $("#office-recheck").addEventListener("click", () => loadOfficeStatus(true));
-$("#office-open-settings").addEventListener("click", () => openSettings("#settings-external-group"));
-
-// The Settings dialog row: where LibreOffice was found and the path the user chose.
-let officeSettingError = null;
-
-function renderOfficeSetting() {
-  const status = $("#office-setting-status");
-  status.classList.toggle("ok", Boolean(officeInfo?.available) && !officeSettingError);
-  status.classList.toggle("warn", Boolean(officeSettingError) || officeInfo?.available === false);
-  if (officeSettingError) status.textContent = officeSettingError;
-  else if (!officeInfo) status.textContent = t("office.checking");
-  else if (!officeInfo.available) status.textContent = t("office.notFound");
-  else status.textContent = `${officeFoundText()}${officeInfo.source ? ` · ${t(`office.source.${officeInfo.source}`)}` : ""}`;
-  const input = $("#office-path");
-  if (document.activeElement !== input && officeInfo && "configured_path" in officeInfo) input.value = officeInfo.configured_path || "";
-}
-
-async function loadOfficeSetting() {
-  try {
-    officeInfo = await (await api("/api/settings/office")).json();
-  } catch { /* keep what we have */ }
-  officeSettingError = null;
-  renderOfficeStatus();
-}
-
-async function saveOfficePath(path) {
-  const buttons = [$("#office-save"), $("#office-auto")];
-  buttons.forEach((button) => { button.disabled = true; });
-  const data = new FormData();
-  data.append("path", path);
-  try {
-    const response = await api("/api/settings/office", { method: "POST", body: data });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : t("error.generic"));
-    officeInfo = body;
-    officeSettingError = null;
-    $("#office-path").value = body.configured_path || "";
-  } catch (error) {
-    officeSettingError = error.message; // nothing was saved
-  }
-  buttons.forEach((button) => { button.disabled = false; });
-  renderOfficeStatus();
-}
-$("#office-save").addEventListener("click", () => saveOfficePath($("#office-path").value.trim()));
-$("#office-auto").addEventListener("click", () => {
-  $("#office-path").value = "";
-  saveOfficePath("");
-});
-$("#office-path").addEventListener("keydown", (event) => {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    saveOfficePath($("#office-path").value.trim());
-  }
-});
-
 /* ───────────── Summary & submit ───────────── */
 function updateSummary() {
   if (!state.files.length) {
@@ -3288,7 +3212,6 @@ function applyLanguage() {
   });
   applyToolText();
   if (appVersion) $("#app-version").textContent = t("app.version", { version: appVersion });
-  if (updateInfo?.update_available) $("#update-text").textContent = t("updates.available", { version: updateInfo.latest });
   if (messageKey) showMessage(messageKey.key, messageKey.params);
   if (lastResult) showResult(lastResult);
   setRail(document.documentElement.classList.contains("rail"));
@@ -3300,7 +3223,6 @@ function applyLanguage() {
     $("#about-version").textContent = appVersion ? t("about.version", { version: appVersion }) : "";
     renderLicenses();
   }
-  if (settingsDialog.open) renderUpdateStatus();
   if (currentTool === "metadata") fillMetadataForm();
   renderOcrStatus();
   renderOfficeStatus();
@@ -3309,66 +3231,16 @@ function applyLanguage() {
 }
 // Language buttons (Türkçe, English and installed packs): click handling lives in langpacks.js.
 
-/* ───────────── Updates ───────────── */
+/* ───────────── Version (updates: see system.js) ───────────── */
 let appVersion = null;
-let updateInfo = null;
-const updateToggle = $("#update-toggle");
-try { updateToggle.checked = localStorage.getItem("pav-updates") !== "off"; } catch { /* default on */ }
-updateToggle.addEventListener("change", () => {
-  try { localStorage.setItem("pav-updates", updateToggle.checked ? "on" : "off"); } catch { /* ignore */ }
-  if (updateToggle.checked) checkForUpdates();
-  else $("#update-banner").hidden = true;
-});
-
-async function checkForUpdates(force = false) {
-  try {
-    updateInfo = await (await api(`/api/update-check${force ? "?force=true" : ""}`)).json();
-  } catch {
-    updateInfo = { update_available: false, error: "network" };
-    return updateInfo;
-  }
-  if (!updateInfo.update_available) return updateInfo;
-  const banner = $("#update-banner");
-  banner.href = updateInfo.url;
-  $("#update-text").textContent = t("updates.available", { version: updateInfo.latest });
-  banner.hidden = false;
-  return updateInfo;
-}
 
 /* ───────────── Settings ───────────── */
 const settingsDialog = $("#settings");
-let updateStatus = null; // { key, params } of the last manual check, re-translated on language change
-
-function renderUpdateStatus() {
-  const node = $("#update-status");
-  node.textContent = updateStatus ? t(updateStatus.key, updateStatus.params) : t("updates.manualHelp");
-  node.classList.toggle("ok", updateStatus?.key === "updates.upToDate");
-  node.classList.toggle("warn", updateStatus?.key === "updates.failed");
-}
-
-$("#update-check-now").addEventListener("click", async () => {
-  const button = $("#update-check-now");
-  button.disabled = true;
-  updateStatus = { key: "updates.checking" };
-  renderUpdateStatus();
-  const info = await checkForUpdates(true);
-  if (info.error) updateStatus = { key: "updates.failed" };
-  else if (info.update_available) updateStatus = { key: "updates.available", params: { version: info.latest } };
-  else updateStatus = { key: "updates.upToDate", params: { version: appVersion || "" } };
-  renderUpdateStatus();
-  button.disabled = false;
-});
-
 function openSettings(sectionSelector) {
   if (aboutDialog.open) aboutDialog.close();
-  renderUpdateStatus();
   settingsDialog.showModal();
-  loadOfficeSetting();
   Object.values(toolExtensions).forEach((extension) => extension.settings?.());
-  if (typeof sectionSelector === "string") {
-    $(sectionSelector)?.scrollIntoView({ block: "start" });
-    $("#office-path").focus({ preventScroll: true });
-  }
+  if (typeof sectionSelector === "string") $(sectionSelector)?.scrollIntoView({ block: "start" });
 }
 $("#settings-open").addEventListener("click", () => openSettings());
 $("#settings-close").addEventListener("click", () => settingsDialog.close());
@@ -3390,7 +3262,7 @@ async function openAbout() {
       $("#licenses-text").replaceChildren(el("span", "muted", t("error.generic")));
       return;
     }
-    $("#app-license").textContent = licenseData.app_license || "MIT License";
+    $("#app-license").textContent = licenseData.app_license || "GNU General Public License v3.0";
   }
   renderLicenses();
 }
@@ -3455,8 +3327,8 @@ document.addEventListener("click", (event) => {
 
 /* ───────────── Window frame ───────────── */
 // On Windows the desktop window has no system frame: this title bar moves it and its buttons
-// minimize, maximize and close it. Moving and edge resizing run the system's own loop, so
-// Snap and Win+arrow keys keep working (see winframe.py).
+// minimize, maximize and close it. Moving runs the system's own loop, so Snap and Win+arrow keys
+// keep working; the window has a fixed size and no resize handles (see winframe.py).
 // The language can change while the window is maximized: the label follows the state, not the HTML.
 function labelMaximizeButton() {
   const key = document.documentElement.classList.contains("window-maximized") ? "window.restore" : "window.maximize";
@@ -3478,7 +3350,6 @@ async function setupWindowFrame() {
   };
   root.classList.add("custom-frame");
   $("#titlebar-controls").hidden = false;
-  $("#window-edges").hidden = false;
   showState(frame.maximized);
 
   $("#window-minimize").addEventListener("click", () => desktop.window_minimize());
@@ -3492,12 +3363,6 @@ async function setupWindowFrame() {
       return;
     }
     desktop.window_move();
-  });
-  $("#window-edges").addEventListener("mousedown", (event) => {
-    const edge = event.target.dataset.edge;
-    if (event.button !== 0 || !edge) return;
-    event.preventDefault();
-    desktop.window_resize(edge);
   });
   // Snap, Win+arrow keys and the taskbar change the state without our buttons.
   let pending = 0;
@@ -3946,5 +3811,4 @@ api("/api/health")
     $("#foot-version").textContent = appVersion;
   })
   .catch(() => {});
-if (updateToggle.checked) checkForUpdates();
 loadStartupFiles();

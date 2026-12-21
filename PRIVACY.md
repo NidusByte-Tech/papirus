@@ -45,8 +45,9 @@ writes some data to disk temporarily:
 ## Office → PDF and LibreOffice
 
 The *Office → PDF* tool does not convert documents itself: it starts the **LibreOffice you have
-already installed**, on your own computer, in its headless mode. Papirus does not include,
-download or install LibreOffice.
+installed on your own computer**, in its headless mode. Papirus does not include LibreOffice; if
+it is missing, the app installs it with your system's package manager (see
+[Automatic installation of external programs](#automatic-installation-of-external-programs)).
 
 - Your documents are handed to LibreOffice through temporary files in the private folder
   described above; nothing is uploaded anywhere, and in this mode LibreOffice does not run
@@ -54,14 +55,13 @@ download or install LibreOffice.
 - It runs with a **private, temporary profile** that Papirus creates for each conversion in that
   folder and deletes afterwards, so your own LibreOffice settings and recent-document lists are
   neither read nor changed.
-- If you choose a LibreOffice location under *Settings → External programs*, that path is saved
-  in `settings.json` in the data folder below. It is only ever used to start that program.
 
 ## HTML → PDF and your browser
 
 The *HTML → PDF* tool does not render pages itself: it starts the **Edge, Chrome or Chromium you
-have already installed**, headless, on your own computer. Papirus does not include, download or
-install a browser.
+have installed**, headless, on your own computer. Papirus does not include a browser; if none is
+found, the app installs one with your system's package manager (see
+[Automatic installation of external programs](#automatic-installation-of-external-programs)).
 
 - Your pages (or the unpacked ZIP) are handed to the browser through temporary files in the
   private folder described above; **nothing is uploaded anywhere**, and the files are deleted
@@ -81,20 +81,17 @@ install a browser.
   nothing outside that folder, closed as soon as the conversion ends), so a page can only use the
   files inside the HTML or ZIP you gave it and cannot pull other files from your computer into
   the PDF.
-- If you choose a browser location under *Settings → External programs*, that path is saved in
-  `settings.json` in the data folder below. It is only ever used to start that program.
 
 ## PDF/A and Ghostscript
 
 The *Convert to PDF/A* tool does not convert documents itself: it starts the **Ghostscript you
-have already installed** on your own computer. Papirus does not include, download or install
-Ghostscript (it is licensed under the AGPL).
+installed on your own computer**. Papirus does not include Ghostscript (it is licensed under the
+AGPL); if it is missing, the app installs it with your system's package manager (see
+[Automatic installation of external programs](#automatic-installation-of-external-programs)).
 
 - Your documents are handed to Ghostscript through temporary files in the private folder
   described above; **nothing is uploaded anywhere**. Ghostscript is started with its `-dSAFER`
   sandbox, one run at a time, and the files are deleted when the conversion ends.
-- If you choose a Ghostscript location under *Settings → External programs*, that path is saved
-  in `settings.json` in the data folder below. It is only ever used to start that program.
 
 ## OCR language packs (optional download)
 
@@ -137,13 +134,25 @@ No language is ever downloaded automatically.
 - No analytics, tracking, advertising or telemetry.
 - No crash reports or usage statistics are sent anywhere.
 
+## Automatic installation of external programs
+
+LibreOffice (Office → PDF), Ghostscript (PDF/A), a Chromium-based browser (HTML → PDF) and
+Tesseract (OCR) are separate programs. When one is missing, Papirus installs it with the operating
+system's package manager — `winget` on Windows, Homebrew on macOS, `apt-get`/`dnf` through
+`pkexec` on Linux — and shows a notification while it runs. Windows or your desktop may ask for
+administrator permission. The status of each program is shown under *Settings → External
+programs*, where a failed installation can be retried.
+
 ## Network access
 
-The app makes **one** kind of request on its own, and you can turn it off (the only others are the optional signature timestamp, which you must enter and enable yourself — see [Digital signatures](#digital-signatures) — and the optional OCR language download that starts only when you click it — see [OCR language packs](#ocr-language-packs-optional-download)):The app makes **one** kind of request on its own, and you can turn it off (the only other one is the optional signature timestamp, which you must enter and enable yourself: see [Digital signatures](#digital-signatures)):
+The app makes the requests below. None of them sends documents, file names or personal data. The
+optional signature timestamp is described under [Digital signatures](#digital-signatures).
 
 | Request | When | What is sent | Purpose |
 |---|---|---|---|
-| Update check to `api.github.com` | On start-up (at most every 6 hours) while *Check for updates automatically* is enabled under Settings → Updates, and whenever you press *Check now* there | A standard HTTPS request with the app version in the `User-Agent` header. No documents, file names or personal data. | Show a notice when a newer version is released |
+| Update check to `api.github.com` | On start-up (at most every 6 hours) while *Check for updates automatically* is enabled under About → Updates, and whenever you press *Check now* there | A standard HTTPS request with the app version in the `User-Agent` header. No documents, file names or personal data. | Show a notice when a newer version is released |
+| Update download from `github.com` | Only after you press *Install update* in About and confirm | HTTPS `GET`s for this platform's release package and its `SHA256SUMS.txt`. No documents, file names or personal data. | Install the new version (the package is verified against the checksum before it is started) |
+| Package manager (winget, Homebrew, apt/dnf) | On start-up when LibreOffice, Ghostscript, a Chromium-based browser or Tesseract is missing (at most once a day per program), or when you press *Install now* | The package manager downloads the program from its own catalogue under its own privacy terms. Papirus sends nothing itself. | Install the external programs some tools need |
 | OCR language file from `raw.githubusercontent.com` | Only when you click *Download* for a language under Settings → OCR languages | An ordinary HTTPS `GET` for one `.traineddata` file with the app version in the `User-Agent` header. No documents, file names or personal data. | Install an extra OCR language (verified against a built-in SHA-256 checksum) |
 
 As with any website, GitHub receives your IP address when this request is made. GitHub's handling
@@ -156,7 +165,7 @@ link — open in your web browser and are subject to the privacy policies of tho
 ## Data stored on your computer
 
 The app stores a few preferences locally (theme, language, the *Check for updates* setting,
-the optional LibreOffice, Ghostscript and browser paths in `settings.json`, OCR language files you chose to download in `tessdata`, and webview storage) in your user profile:
+OCR language files you chose to download in `tessdata`, and webview storage) in your user profile:
 
 - Windows: `%LOCALAPPDATA%\Papirus`
 - macOS: `~/Library/Application Support/Papirus`
@@ -172,12 +181,12 @@ The app collects no personal data from anyone, including children.
 ## Changes
 
 Changes to this policy are published in this file in the
-[project repository](https://github.com/berksemerci/papirus) together with a new app release.
+[project repository](https://github.com/NidusByte-Tech/papirus) together with a new app release.
 
 ## Contact
 
 Questions or concerns: open an issue at
-<https://github.com/berksemerci/papirus/issues>.
+<https://github.com/NidusByte-Tech/papirus/issues>.
 
 ---
 
@@ -191,22 +200,24 @@ Questions or concerns: open an issue at
   görsel dönüşümü sırasında oluşan geçici sayfa görüntüleri de aynı şekilde silinir. Bunun dışında
   yalnızca sizin kaydettiğiniz sonuçlar diske yazılır.
 - Hesap, analiz, reklam, takip veya telemetri yoktur.
-- Tek ağ isteği, kenar çubuğundan kapatılabilen güncelleme denetimidir: `api.github.com`'dan
-  yalnızca son sürüm numarası okunur; belge, dosya adı veya kişisel veri gönderilmez. Bu sırada
-  GitHub, her web isteğinde olduğu gibi IP adresinizi görür.
+- Güncelleme denetimi (Hakkında bölümünden kapatılabilir): `api.github.com`'dan yalnızca son sürüm
+  numarası okunur; belge, dosya adı veya kişisel veri gönderilmez. Bu sırada GitHub, her web
+  isteğinde olduğu gibi IP adresinizi görür. Güncelleme yalnızca siz Hakkında'da onayladıktan sonra
+  `github.com`'dan indirilir, SHA-256 ile doğrulanır ve kurulur.
+- Eksik harici programlar (LibreOffice, Ghostscript, Chromium tabanlı tarayıcı, Tesseract) işletim
+  sisteminin paket yöneticisiyle (Windows: winget, macOS: Homebrew, Linux: apt/dnf) otomatik
+  kurulur ve bu sırada bildirim gösterilir; Papirus kendisi bir şey göndermez.
 - Office → PDF aracı, bilgisayarınızda **zaten kurulu olan LibreOffice**'i yerel olarak çalıştırır
-  (Papirus LibreOffice'i içermez, indirmez); belgeler hiçbir yere yüklenmez ve LibreOffice her
-  dönüştürmede, sonra silinen özel bir geçici profille açılır. Ayarlar'da seçtiğiniz LibreOffice yolu
-  yalnızca bilgisayarınızdaki `settings.json` dosyasında saklanır.
+  (Papirus LibreOffice'i içermez; eksikse paket yöneticisiyle kurar); belgeler hiçbir yere yüklenmez
+  ve LibreOffice her dönüştürmede, sonra silinen özel bir geçici profille açılır.
 - PDF/A aracı, bilgisayarınızda **zaten kurulu olan Ghostscript**'i yerel olarak, `-dSAFER` korumasıyla
-  çalıştırır (Papirus Ghostscript'i içermez, indirmez); belgeler hiçbir yere yüklenmez. Seçtiğiniz
-  Ghostscript yolu yalnızca bilgisayarınızdaki `settings.json` dosyasında saklanır.
+  çalıştırır (Papirus Ghostscript'i içermez; eksikse paket yöneticisiyle kurar); belgeler hiçbir
+  yere yüklenmez.
 - HTML → PDF aracı, bilgisayarınızda **zaten kurulu olan Edge, Chrome veya Chromium**'u başsız
   (headless) modda ve her dönüştürmede silinen özel bir geçici profille çalıştırır (Papirus tarayıcı
   içermez, indirmez); sayfalar hiçbir yere yüklenmez. **Ağ kapalıdır**: tarayıcı ölü bir yerel
   proxy'ye yönlendirilir, hiçbir ad çözülmez ve yalnızca yerel kaynaklara izin veren bir içerik
-  güvenlik ilkesi eklenir; uzak görseller, yazı tipleri ve betikler yüklenmez. Seçtiğiniz tarayıcı
-  yolu yalnızca bilgisayarınızdaki `settings.json` dosyasında saklanır.
+  güvenlik ilkesi eklenir; uzak görseller, yazı tipleri ve betikler yüklenmez.
 - OCR dilleri (isteğe bağlı): Türkçe ve İngilizce uygulamayla gelir. Ayarlar'da bir dilin yanındaki
   **İndir**'e tıklarsanız, yalnızca o dil dosyası için `raw.githubusercontent.com` üzerindeki resmi
   `tesseract-ocr/tessdata_fast` deposundan tek bir HTTPS `GET` isteği yapılır; belgeleriniz, dosya
@@ -215,4 +226,4 @@ Questions or concerns: open an issue at
   **Kaldır** ile silinir. Hiçbir dil kendiliğinden indirilmez.
 - Dijital imza aracı sertifika dosyanızı (.p12/.pfx) ve parolanızı yalnızca bilgisayarınızdaki yerel sunucuya gönderir; bellekte kullanılır, diske yazılmaz, kayda geçmez ve parola alanı istek gönderilir gönderilmez temizlenir. İmza doğrulama çevrimdışıdır. Yalnızca siz **RFC 3161 zaman damgası** seçeneğini açıp bir sunucu adresi girerseniz, bu araç o adrese imzanın özet değerini içeren tek bir istek gönderir (belgeniz değil); seçenek varsayılan olarak kapalıdır.
 - Tema, dil ve güncelleme tercihi yalnızca bilgisayarınızda saklanır (yukarıdaki klasörler).
-- Sorular için: <https://github.com/berksemerci/papirus/issues>
+- Sorular için: <https://github.com/NidusByte-Tech/papirus/issues>

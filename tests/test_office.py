@@ -15,7 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfReader, PdfWriter
 
-from papirus import i18n, office, settings, spool
+from papirus import i18n, office, spool
 from papirus.app import app, results
 from papirus.errors import PdfToolError
 from papirus.spool import Blob
@@ -110,10 +110,7 @@ def fake(tmp_path, monkeypatch):
     template = tmp_path / "template.pdf"
     template.write_bytes(pdf_bytes(2))
     log = tmp_path / "calls.jsonl"
-    monkeypatch.setattr(settings, "data_dir", lambda: tmp_path / "data")
-    (tmp_path / "data").mkdir()
     monkeypatch.setattr(office, "_auto_candidates", lambda: [])
-    monkeypatch.setattr(office, "ALLOWED_NAMES", office.ALLOWED_NAMES | {launcher.name.lower()})
     monkeypatch.setenv("PAPIRUS_SOFFICE", str(launcher))
     monkeypatch.setenv("FAKE_SOFFICE_PDF", str(template))
     monkeypatch.setenv("FAKE_SOFFICE_LOG", str(log))
@@ -128,8 +125,6 @@ def fake(tmp_path, monkeypatch):
 @pytest.fixture
 def nothing(tmp_path, monkeypatch):
     """No LibreOffice anywhere."""
-    monkeypatch.setattr(settings, "data_dir", lambda: tmp_path / "data")
-    (tmp_path / "data").mkdir()
     monkeypatch.setattr(office, "_auto_candidates", lambda: [])
     monkeypatch.delenv("PAPIRUS_SOFFICE", raising=False)
     office.find_soffice(refresh=True)
@@ -166,9 +161,8 @@ def doc(name="Rapor.docx", data=DOCX):
 
 # ───────────── Detection ─────────────
 
-def test_detection_order_settings_then_env_then_auto(tmp_path, monkeypatch, nothing):
+def test_detection_order_env_then_auto(tmp_path, monkeypatch, nothing):
     first, second, third = (make_fake(tmp_path / n) for n in ("a", "b", "c"))
-    monkeypatch.setattr(office, "ALLOWED_NAMES", office.ALLOWED_NAMES | {first.name.lower()})
     monkeypatch.setattr(office, "_auto_candidates", lambda: [str(third)])
     found = office.find_soffice(refresh=True)
     assert (found.source, found.path, found.version) == ("auto", str(third), "24.8.2.1")
@@ -177,13 +171,6 @@ def test_detection_order_settings_then_env_then_auto(tmp_path, monkeypatch, noth
     found = office.find_soffice(refresh=True)
     assert (found.source, found.path) == ("env", str(second))
 
-    settings.set_value("libreoffice_path", str(first))
-    found = office.find_soffice(refresh=True)
-    assert (found.source, found.path) == ("settings", str(first))
-
-    # A saved path that no longer works falls through to the next candidate.
-    settings.set_value("libreoffice_path", str(tmp_path / "gone" / first.name))
-    assert office.find_soffice(refresh=True).source == "env"
     monkeypatch.setenv("FAKE_SOFFICE_BADVERSION", "1")  # every candidate answers wrongly
     assert office.find_soffice(refresh=True) is None
 
@@ -215,90 +202,6 @@ def test_version_parsing():
     match = office.VERSION_RE.search("LibreOffice 7.6.4.1 60(Build:1)\n")
     assert match and match.group(1) == "7.6.4.1"
     assert office.VERSION_RE.search("Some Other Program 1.0") is None
-
-
-# ───────────── Settings ─────────────
-
-def settings_file(tmp_path: Path) -> Path:
-    return tmp_path / "data" / "settings.json"
-
-
-def test_settings_save_clear_and_persist(client, fake, tmp_path, monkeypatch):
-    monkeypatch.delenv("PAPIRUS_SOFFICE")
-    office.find_soffice(refresh=True)
-    assert client.get("/api/settings/office").json()["available"] is False
-
-    saved = client.post("/api/settings/office", data={"path": str(fake)})
-    assert saved.status_code == 200
-    body = saved.json()
-    assert body["available"] is True and body["source"] == "settings"
-    assert body["configured_path"] == str(fake)
-    assert json.loads(settings_file(tmp_path).read_text("utf-8")) == {
-        "libreoffice_path": str(fake)
-    }
-    assert [p.name for p in settings_file(tmp_path).parent.iterdir()] == ["settings.json"]
-    assert client.get("/api/settings/office").json()["configured_path"] == str(fake)
-
-    cleared = client.post("/api/settings/office", data={"path": ""}).json()
-    assert cleared["available"] is False and cleared["configured_path"] is None
-    assert json.loads(settings_file(tmp_path).read_text("utf-8")) == {}
-
-
-def test_settings_validation_saves_nothing(client, fake, tmp_path, monkeypatch):
-    monkeypatch.delenv("PAPIRUS_SOFFICE")
-    notes = tmp_path / "notes.txt"
-    notes.write_text("hello")
-    not_found = "Belirtilen dosya bulunamadı. Tam dosya yolunu yazın."
-    cases = {
-        str(tmp_path / "missing" / fake.name): not_found,
-        "relative/soffice": not_found,
-        str(notes): "Bu dosya LibreOffice programı (soffice) gibi görünmüyor.",
-    }
-    for value, message in cases.items():
-        response = client.post("/api/settings/office", data={"path": value})
-        assert response.status_code == 422
-        assert response.json()["detail"] == message
-    monkeypatch.setenv("FAKE_SOFFICE_BADVERSION", "1")
-    response = client.post("/api/settings/office", data={"path": str(fake)})
-    assert response.status_code == 422
-    assert response.json()["detail"] == (
-        "Bu dosya çalıştırılamadı veya LibreOffice sürümü doğrulanamadı."
-    )
-    assert not settings_file(tmp_path).exists()
-    english = client.post(
-        "/api/settings/office", data={"path": str(notes)}, headers={"X-Lang": "en"}
-    )
-    assert english.json()["detail"] == (
-        "This file does not look like the LibreOffice program (soffice)."
-    )
-
-
-def test_settings_accepts_known_names_only(tmp_path):
-    for good in ("soffice", "soffice.exe", "SOFFICE.EXE", "libreoffice", "libreoffice7.6",
-                 "org.libreoffice.LibreOffice", "soffice.bin"):
-        assert office._allowed_name(tmp_path / good), good
-    for bad in ("soffice.sh", "notepad.exe", "libreoffice-evil", "swriter", "soffice.cmd"):
-        assert not office._allowed_name(tmp_path / bad), bad
-
-
-def test_corrupt_settings_file_is_ignored_and_repaired(client, fake, tmp_path, monkeypatch):
-    monkeypatch.delenv("PAPIRUS_SOFFICE")
-    for junk in (b"{not json", b"\xff\xfe\x00", b"[1, 2]", b'{"libreoffice_path": 5}', b""):
-        settings_file(tmp_path).write_bytes(junk)
-        body = client.get("/api/settings/office").json()
-        assert body["configured_path"] is None
-    settings_file(tmp_path).write_bytes(b"{not json")
-    assert client.post("/api/settings/office", data={"path": str(fake)}).status_code == 200
-    assert json.loads(settings_file(tmp_path).read_text("utf-8"))["libreoffice_path"] == str(fake)
-
-
-def test_settings_ignore_unknown_keys(tmp_path, monkeypatch, nothing):
-    settings_file(tmp_path).write_text(
-        json.dumps({"libreoffice_path": "/x/soffice", "other": "x"}), encoding="utf-8"
-    )
-    assert settings.load() == {"libreoffice_path": "/x/soffice"}
-    with pytest.raises(KeyError):
-        settings.set_value("other", "x")
 
 
 # ───────────── Input checks ─────────────
@@ -589,8 +492,7 @@ def test_conversions_never_overlap(fake, monkeypatch):
 
 def test_every_office_message_is_translated():
     messages = [
-        office.MISSING_MESSAGE, office.BAD_PATH_MESSAGE, office.NOT_FOUND_MESSAGE,
-        office.NOT_RUNNABLE_MESSAGE, office.NOT_SAVED_MESSAGE,
+        office.MISSING_MESSAGE,
         "En az bir Office dosyası seçin.",
         "Tek seferde en fazla 30 Office dosyası dönüştürülebilir.",
         "a.docx desteklenen bir Office biçimi değil.",

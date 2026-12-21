@@ -29,8 +29,6 @@ function pdfaRender() {
   $("#pdfa-options").hidden = !available;
   $("#pdfa-missing-note").textContent = info.too_old ? t("pdfa.tooOld", { version: info.too_old, min: info.min_version }) : "";
   $("#pdfa-missing-note").hidden = !info.too_old;
-  const install = isMac ? "brew install ghostscript" : /Win/.test(navigator.platform || navigator.userAgent) ? "winget install ArtifexSoftware.GhostScript" : "sudo apt install ghostscript";
-  $("#pdfa-install").textContent = install;
   document.querySelectorAll("[data-pdfa-level]").forEach((button) => {
     const active = button.dataset.pdfaLevel === pdfa.level;
     button.classList.toggle("active", active);
@@ -46,7 +44,6 @@ document.querySelectorAll("[data-pdfa-level]").forEach((button) => {
   });
 });
 $("#pdfa-recheck").addEventListener("click", () => pdfaLoadStatus(true));
-$("#pdfa-open-settings").addEventListener("click", () => openSettings("#settings-external-group"));
 
 function pdfaDetail(response) {
   let report = null;
@@ -63,58 +60,9 @@ toolExtensions.pdfa = {
   build: (data) => data.append("level", pdfa.level),
   detail: pdfaDetail,
   render: () => { if (currentTool === "pdfa" || (currentTool === "batch" && batchState.op === "pdfa")) pdfaRender(); },
-  language: () => { pdfaRender(); gsRenderSetting(); olRender(); },
-  settings: () => { gsLoadSetting(); olLoad(); },
+  language: () => { pdfaRender(); olRender(); },
+  settings: () => olLoad(),
 };
-
-/* ───────────── Settings: Ghostscript path ───────────── */
-let gsInfo = null;
-let gsError = null;
-
-function gsRenderSetting() {
-  const status = $("#gs-setting-status");
-  if (!status) return;
-  status.classList.toggle("ok", Boolean(gsInfo?.available) && !gsError);
-  status.classList.toggle("warn", Boolean(gsError) || gsInfo?.available === false);
-  if (gsError) status.textContent = gsError;
-  else if (!gsInfo) status.textContent = t("pdfa.checking");
-  else if (gsInfo.too_old) status.textContent = t("pdfa.tooOld", { version: gsInfo.too_old, min: gsInfo.min_version });
-  else if (!gsInfo.available) status.textContent = t("gs.notFound");
-  else status.textContent = `${t("gs.found", { version: gsInfo.version, path: gsInfo.path })} · ${t(`gs.source.${gsInfo.source}`)}`;
-  const input = $("#gs-path");
-  if (document.activeElement !== input && gsInfo && "configured_path" in gsInfo) input.value = gsInfo.configured_path || "";
-}
-
-async function gsLoadSetting() {
-  try { gsInfo = await (await api("/api/settings/ghostscript")).json(); } catch { /* keep what we have */ }
-  gsError = null;
-  gsRenderSetting();
-}
-
-async function gsSave(path) {
-  const buttons = [$("#gs-save"), $("#gs-auto")];
-  buttons.forEach((button) => { button.disabled = true; });
-  const data = new FormData();
-  data.append("path", path);
-  try {
-    const response = await api("/api/settings/ghostscript", { method: "POST", body: data });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : t("error.generic"));
-    gsInfo = body;
-    gsError = null;
-    pdfa.info = null;
-    if (currentTool === "pdfa" || (currentTool === "batch" && batchState.op === "pdfa")) pdfaLoadStatus();
-  } catch (error) {
-    gsError = error.message; // nothing was saved
-  }
-  buttons.forEach((button) => { button.disabled = false; });
-  gsRenderSetting();
-}
-$("#gs-save").addEventListener("click", () => gsSave($("#gs-path").value.trim()));
-$("#gs-auto").addEventListener("click", () => { $("#gs-path").value = ""; gsSave(""); });
-$("#gs-path").addEventListener("keydown", (event) => {
-  if (event.key === "Enter") { event.preventDefault(); gsSave($("#gs-path").value.trim()); }
-});
 
 /* ───────────── Settings: OCR language packs ───────────── */
 let olInfo = null;

@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Papirus is released under the [MIT License](LICENSE). The installable packages also contain
+Papirus is released under the [GNU General Public License v3.0](LICENSE). The installable packages also contain
 third-party software, each distributed under its own license.
 
 ## Where to find the full license texts
@@ -85,7 +85,7 @@ The **Linux package** uses Qt 6 / Qt for Python under the **LGPL-3.0**. Qt is sh
 as separate shared libraries that you may replace with your own builds (extract the AppImage with
 `--appimage-extract`). The complete corresponding source code of the exact Qt and Qt for Python
 version is mirrored on this project's releases as `qt-source-<version>` (for example
-[qt-source-6.12.0](https://github.com/berksemerci/papirus/releases/tag/qt-source-6.12.0)),
+[qt-source-6.12.0](https://github.com/NidusByte-Tech/papirus/releases/tag/qt-source-6.12.0)),
 and the Linux package notices link to it.
 
 ## Earlier releases
@@ -94,7 +94,7 @@ The downloads of **1.1.0 and 1.1.1** (all platforms) and the **Linux** downloads
 withdrawn on 30 November 2026: they lacked complete license notices and contained GPL/LGPL
 libraries without their source code. Their release pages list those components. If you
 downloaded one of these packages and need the corresponding source code, open an issue at
-<https://github.com/berksemerci/papirus/issues> and it will be provided.
+<https://github.com/NidusByte-Tech/papirus/issues> and it will be provided.
 
 ## Trademarks
 

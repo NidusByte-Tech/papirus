@@ -147,7 +147,7 @@ if IS_WIN:
       StringStruct('FileDescription', '{APP_NAME}'),
       StringStruct('FileVersion', '{VERSION}'),
       StringStruct('InternalName', 'papirus'),
-      StringStruct('LegalCopyright', 'MIT License'),
+      StringStruct('LegalCopyright', 'GPL-3.0 · Papirus contributors'),
       StringStruct('OriginalFilename', '{EXE_NAME}.exe'),
       StringStruct('ProductName', '{APP_NAME}'),
       StringStruct('ProductVersion', '{VERSION}')])]),
@@ -203,7 +203,7 @@ if IS_MAC:
             # pikepdf wheels: macOS 14+ on Apple Silicon, 15+ on Intel.
             "LSMinimumSystemVersion": "14.0" if platform.machine() == "arm64" else "15.0",
             "NSHighResolutionCapable": True,
-            "NSHumanReadableCopyright": "MIT License · Papirus contributors",
+            "NSHumanReadableCopyright": "GPL-3.0 · Papirus contributors",
             "NSRequiresAquaSystemAppearance": False,
         },
     )

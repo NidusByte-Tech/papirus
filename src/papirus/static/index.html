@@ -107,10 +107,6 @@
         <button type="button" id="window-close" class="window-button window-close" data-i18n-title="window.close" data-i18n-aria="window.close"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5l9 9M9.5.5l-9 9" /></svg></button>
       </div>
     </header>
-    <div id="window-edges" class="window-edges" hidden aria-hidden="true">
-      <span data-edge="top"></span><span data-edge="bottom"></span><span data-edge="left"></span><span data-edge="right"></span>
-      <span data-edge="top-left"></span><span data-edge="top-right"></span><span data-edge="bottom-left"></span><span data-edge="bottom-right"></span>
-    </div>
 
     <div class="app">
       <aside class="sidebar">
@@ -168,15 +164,16 @@
         </div>
 
         <div class="sidebar-foot">
-          <a id="update-banner" class="update-banner" href="#" target="_blank" rel="noopener" hidden>
+          <button type="button" id="update-banner" class="update-banner" hidden>
             <svg class="i"><use href="#i-gift" /></svg>
-            <span><strong id="update-text"></strong><small data-i18n="updates.download">İndir</small></span>
-          </a>
+            <span><strong id="update-text"></strong><small data-i18n="updates.details">Ayrıntılar</small></span>
+          </button>
           <div class="foot-row">
             <button type="button" id="settings-open" class="nav-link settings-button" data-i18n-title="settings.openHint"><svg class="i"><use href="#i-sliders" /></svg><span data-i18n="settings.open">Ayarlar</span></button>
             <button type="button" id="rail-toggle" class="rail-toggle" data-i18n-title="nav.collapse" data-i18n-aria="nav.collapse" aria-pressed="false"><svg class="i"><use href="#i-rail" /></svg></button>
           </div>
-          <button type="button" id="about-open" class="foot-note" data-i18n-title="about.open"><span data-i18n="privacy.short">Çevrimdışı</span> · <span id="foot-version"></span></button>
+          <button type="button" id="about-open" class="nav-link settings-button" data-i18n-title="about.open"><svg class="i"><use href="#i-info" /></svg><span data-i18n="about.button">Hakkında</span></button>
+          <p class="foot-note"><span data-i18n="privacy.short">Çevrimdışı</span> · <span id="foot-version"></span></p>
         </div>
       </aside>
 
@@ -437,11 +434,10 @@
                   <svg class="i"><use href="#i-alert" /></svg>
                   <div class="notice-body">
                     <p><b data-i18n="office.missingTitle"></b> <span data-i18n="office.missingBody"></span></p>
-                    <code id="office-install"></code>
-                    <p class="muted"><a href="https://www.libreoffice.org/download/download/" target="_blank" rel="noopener" data-i18n="office.download"></a></p>
+                    <p class="dep-state" data-dep-state="libreoffice"></p>
                   </div>
                   <div class="notice-actions">
-                    <button type="button" id="office-open-settings" class="ghost-button" data-i18n="office.openSettings"></button>
+                    <button type="button" class="ghost-button" data-dep-install="libreoffice" data-i18n="deps.installNow"></button>
                     <button type="button" id="office-recheck" class="ghost-button" data-i18n="office.recheck"></button>
                   </div>
                 </div>
@@ -460,10 +456,10 @@
                   <svg class="i"><use href="#i-alert" /></svg>
                   <div class="notice-body">
                     <p><b data-i18n="html.missingTitle"></b> <span data-i18n="html.missingBody"></span></p>
-                    <code id="html-install"></code>
+                    <p class="dep-state" data-dep-state="browser"></p>
                   </div>
                   <div class="notice-actions">
-                    <button type="button" id="html-open-settings" class="ghost-button" data-i18n="html.openSettings"></button>
+                    <button type="button" class="ghost-button" data-dep-install="browser" data-i18n="deps.installNow"></button>
                     <button type="button" id="html-recheck" class="ghost-button" data-i18n="html.recheck"></button>
                   </div>
                 </div>
@@ -490,9 +486,12 @@
                   <svg class="i"><use href="#i-alert" /></svg>
                   <div class="notice-body">
                     <p><b data-i18n="ocr.missingTitle"></b> <span data-i18n="ocr.missingBody"></span></p>
-                    <code id="ocr-install"></code>
+                    <p class="dep-state" data-dep-state="tesseract"></p>
                   </div>
-                  <button type="button" id="ocr-recheck" class="ghost-button" data-i18n="ocr.recheck"></button>
+                  <div class="notice-actions">
+                    <button type="button" class="ghost-button" data-dep-install="tesseract" data-i18n="deps.installNow"></button>
+                    <button type="button" id="ocr-recheck" class="ghost-button" data-i18n="ocr.recheck"></button>
+                  </div>
                 </div>
                 <div id="ocr-options">
                   <div class="section-head"><div><h2 data-i18n="ocr.languages"></h2><p data-i18n="ocr.languagesHelp"></p></div></div>
@@ -512,11 +511,11 @@
                   <div class="notice-body">
                     <p><b data-i18n="pdfa.missingTitle"></b> <span data-i18n="pdfa.missingBody"></span></p>
                     <p id="pdfa-missing-note" hidden></p>
-                    <code id="pdfa-install"></code>
+                    <p class="dep-state" data-dep-state="ghostscript"></p>
                   </div>
                   <div class="notice-actions">
+                    <button type="button" class="ghost-button" data-dep-install="ghostscript" data-i18n="deps.installNow"></button>
                     <button type="button" id="pdfa-recheck" class="ghost-button" data-i18n="pdfa.recheck"></button>
-                    <button type="button" id="pdfa-open-settings" class="ghost-button" data-i18n="pdfa.openSettings"></button>
                   </div>
                 </div>
                 <div id="pdfa-options">
@@ -1237,43 +1236,13 @@
             <small id="langpack-status" aria-live="polite"></small>
           </div>
         </section>
-        <section class="settings-group" aria-labelledby="settings-updates">
-          <h3 id="settings-updates" data-i18n="settings.updates"></h3>
-          <label class="setting-row" for="update-toggle">
-            <div><strong data-i18n="updates.toggle"></strong><small data-i18n="updates.toggleHelp"></small></div>
-            <input id="update-toggle" class="switch" type="checkbox" role="switch" checked />
-          </label>
-          <div class="setting-row">
-            <div><strong data-i18n="updates.manual"></strong><small id="update-status" aria-live="polite" data-i18n="updates.manualHelp"></small></div>
-            <button type="button" id="update-check-now" class="ghost-button"><svg class="i"><use href="#i-rotate" /></svg><span data-i18n="updates.checkNow"></span></button>
-          </div>
-        </section>
         <section class="settings-group" id="settings-external-group" aria-labelledby="settings-external">
           <h3 id="settings-external" data-i18n="settings.external"></h3>
           <div class="setting-row stacked">
-            <div><strong>LibreOffice</strong><small id="office-setting-status" aria-live="polite"></small><small data-i18n="office.settingHelp"></small></div>
+            <div><small data-i18n="deps.help"></small></div>
+            <ul id="deps-list" class="deps-list" aria-live="polite"></ul>
             <div class="path-row">
-              <input id="office-path" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="office.pathPlaceholder" data-i18n-aria="office.pathLabel" />
-              <button type="button" id="office-save" class="ghost-button" data-i18n="office.save"></button>
-              <button type="button" id="office-auto" class="ghost-button" data-i18n="office.auto"></button>
-            </div>
-            <a class="setting-link" href="https://www.libreoffice.org/download/download/" target="_blank" rel="noopener"><svg class="i"><use href="#i-open" /></svg><span data-i18n="office.download"></span></a>
-          </div>
-          <div class="setting-row stacked">
-            <div><strong>Ghostscript</strong><small id="gs-setting-status" aria-live="polite"></small><small data-i18n="gs.help"></small></div>
-            <div class="path-row">
-              <input id="gs-path" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="gs.pathPlaceholder" data-i18n-aria="gs.pathLabel" />
-              <button type="button" id="gs-save" class="ghost-button" data-i18n="gs.save"></button>
-              <button type="button" id="gs-auto" class="ghost-button" data-i18n="gs.auto"></button>
-            </div>
-            <a class="setting-link" href="https://www.ghostscript.com/releases/gsdnld.html" target="_blank" rel="noopener"><svg class="i"><use href="#i-open" /></svg><span data-i18n="gs.download"></span></a>
-          </div>
-          <div class="setting-row stacked">
-            <div><strong data-i18n="html.settingName"></strong><small id="browser-setting-status" aria-live="polite"></small><small data-i18n="html.settingHelp"></small></div>
-            <div class="path-row">
-              <input id="browser-path" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="html.pathPlaceholder" data-i18n-aria="html.pathLabel" />
-              <button type="button" id="browser-save" class="ghost-button" data-i18n="html.save"></button>
-              <button type="button" id="browser-auto" class="ghost-button" data-i18n="html.auto"></button>
+              <button type="button" id="deps-retry" class="ghost-button" hidden><svg class="i"><use href="#i-rotate" /></svg><span data-i18n="deps.retry"></span></button>
             </div>
           </div>
         </section>
@@ -1305,19 +1274,66 @@
       <header class="about-head">
         <img class="mark-light" src="/static/brand-symbol.svg" alt="" width="44" height="44" /><img class="mark-dark" src="/static/brand-symbol-dark.svg" alt="" width="44" height="44" />
         <div>
-          <h2 id="about-title">Papirus</h2>
-          <p class="about-maker">by NidusByte</p>
+          <h2 id="about-title">Papirus <span class="maker-badge">by NidusByte</span></h2>
           <p id="about-version"></p>
         </div>
         <button type="button" class="icon-button" id="about-close" data-i18n-aria="about.close" data-i18n-title="about.close"><svg class="i"><use href="#i-x" /></svg></button>
       </header>
       <div class="about-body">
-        <p data-i18n="about.tagline"></p>
-        <div class="about-links">
-          <a href="https://github.com/berksemerci/papirus" target="_blank" rel="noopener"><svg class="i"><use href="#i-open" /></svg><span data-i18n="about.source"></span></a>
-          <a href="https://github.com/berksemerci/papirus/blob/main/PRIVACY.md" target="_blank" rel="noopener"><svg class="i"><use href="#i-shield" /></svg><span data-i18n="about.privacyLink"></span></a>
-          <a class="about-donate" href="https://buymeacoffee.com/berksemerci" target="_blank" rel="noopener" data-i18n-title="donate.hint"><svg class="i"><use href="#i-coffee" /></svg><span data-i18n="donate.cta"></span></a>
-        </div>
+        <section class="about-section" aria-labelledby="about-software">
+          <h3 id="about-software" data-i18n="about.softwareTitle"></h3>
+          <p data-i18n="about.tagline"></p>
+          <dl class="about-facts">
+            <div><dt data-i18n="about.factVersion"></dt><dd id="about-fact-version">—</dd></div>
+            <div><dt data-i18n="about.factLicense"></dt><dd>GPL-3.0</dd></div>
+            <div><dt data-i18n="about.factPublisher"></dt><dd>NidusByte</dd></div>
+            <div><dt data-i18n="about.factPlatform"></dt><dd id="about-fact-platform">—</dd></div>
+          </dl>
+          <div class="about-links">
+            <a href="https://github.com/NidusByte-Tech/papirus" target="_blank" rel="noopener"><svg class="i"><use href="#i-open" /></svg><span data-i18n="about.source"></span></a>
+            <a href="https://github.com/NidusByte-Tech/papirus/blob/main/PRIVACY.md" target="_blank" rel="noopener"><svg class="i"><use href="#i-shield" /></svg><span data-i18n="about.privacyLink"></span></a>
+            <a class="about-donate" href="https://buymeacoffee.com/berksemerci" target="_blank" rel="noopener" data-i18n-title="donate.hint"><svg class="i"><use href="#i-coffee" /></svg><span data-i18n="donate.cta"></span></a>
+          </div>
+        </section>
+        <section class="about-section about-update" id="about-update" aria-labelledby="about-update-title">
+          <h3 id="about-update-title" data-i18n="settings.updates"></h3>
+          <div class="update-card">
+            <div class="update-card-text">
+              <strong id="update-headline"></strong>
+              <small id="update-status" aria-live="polite"></small>
+              <progress id="update-progress" max="100" value="0" hidden></progress>
+            </div>
+            <div class="update-card-actions">
+              <button type="button" id="update-check-now" class="ghost-button"><svg class="i"><use href="#i-rotate" /></svg><span data-i18n="updates.checkNow"></span></button>
+              <button type="button" id="update-install" class="primary-button compact" hidden><svg class="i"><use href="#i-download" /></svg><span data-i18n="updates.install"></span></button>
+            </div>
+          </div>
+          <div id="update-confirm" class="update-confirm" role="alertdialog" aria-labelledby="update-confirm-text" hidden>
+            <p id="update-confirm-text"></p>
+            <div class="update-card-actions">
+              <button type="button" id="update-confirm-cancel" class="ghost-button" data-i18n="updates.cancel"></button>
+              <button type="button" id="update-confirm-ok" class="primary-button compact" data-i18n="updates.confirm"></button>
+            </div>
+          </div>
+          <label class="setting-row" for="update-toggle">
+            <div><strong data-i18n="updates.toggle"></strong><small data-i18n="updates.toggleHelp"></small></div>
+            <input id="update-toggle" class="switch" type="checkbox" role="switch" checked />
+          </label>
+        </section>
+        <section class="about-section" aria-labelledby="about-developer">
+          <h3 id="about-developer" data-i18n="about.developerTitle"></h3>
+          <div class="developer-card">
+            <img class="developer-logo mark-light" src="/static/nidusbyte-ink.png" alt="NidusByte" width="72" height="48" /><img class="developer-logo mark-dark" src="/static/nidusbyte-white.png" alt="NidusByte" width="72" height="48" />
+            <div>
+              <strong>NidusByte</strong>
+              <small data-i18n="about.developerBody"></small>
+            </div>
+          </div>
+          <div class="about-links">
+            <a href="https://github.com/NidusByte-Tech" target="_blank" rel="noopener"><svg class="i"><use href="#i-open" /></svg><span data-i18n="about.developerGithub"></span></a>
+            <a href="https://github.com/NidusByte-Tech/papirus/issues" target="_blank" rel="noopener"><svg class="i"><use href="#i-info" /></svg><span data-i18n="about.developerContact"></span></a>
+          </div>
+        </section>
         <section class="about-section">
           <h3 data-i18n="about.privacyTitle"></h3>
           <p data-i18n="about.privacyBody"></p>
@@ -1334,6 +1350,16 @@
         </section>
       </div>
     </dialog>
+
+    <div id="deps-toast" class="deps-toast" role="status" aria-live="polite" hidden>
+      <div class="deps-toast-head">
+        <svg class="i"><use href="#i-download" /></svg>
+        <strong id="deps-toast-title"></strong>
+        <button type="button" id="deps-toast-close" class="icon-button" data-i18n-aria="about.close" data-i18n-title="about.close"><svg class="i"><use href="#i-x" /></svg></button>
+      </div>
+      <p id="deps-toast-body"></p>
+      <ul id="deps-toast-list" class="deps-list compact"></ul>
+    </div>
 
     <dialog id="search-dialog" class="search-dialog" data-i18n-aria="search.open">
       <div class="search-field"><svg class="i" aria-hidden="true"><use href="#i-search" /></svg><input id="search-input" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="search.placeholder" role="combobox" aria-controls="search-results" aria-expanded="true" /></div>
@@ -1355,6 +1381,7 @@
     <script src="/static/contentedit-i18n.js" defer></script>
     <script src="/static/workflow-i18n.js" defer></script>
     <script src="/static/langpacks-i18n.js" defer></script>
+    <script src="/static/system-i18n.js" defer></script>
     <script src="/static/app.js" defer></script>
     <script src="/static/sign.js" defer></script>
     <script src="/static/forms.js" defer></script>
@@ -1370,5 +1397,6 @@
     <script src="/static/htmlpdf.js" defer></script>
     <script src="/static/workflow.js" defer></script>
     <script src="/static/langpacks.js" defer></script>
+    <script src="/static/system.js" defer></script>
   </body>
 </html>

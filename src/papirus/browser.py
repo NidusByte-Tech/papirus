@@ -1,11 +1,11 @@
 """Finding an already installed Chromium-based browser (Edge, Chrome, Chromium, Brave).
 
-Used only for HTML -> PDF (see ``html_service``). A browser is never bundled or downloaded:
-Papirus uses the one the user already has (or the one they point to in Settings), started
-headless with a private throw-away profile.
+Used only for HTML -> PDF (see ``html_service``). A browser is never bundled: Papirus uses the
+one the user already has, started headless with a private throw-away profile. When none is
+found, ``dependencies`` installs one with the system package manager.
 
 Finding it (first usable wins; a candidate must be a real Chromium of version 112 or newer):
-settings (``browser_path``) -> ``PAPIRUS_BROWSER`` -> platform defaults.
+``PAPIRUS_BROWSER`` -> platform defaults.
 """
 
 from __future__ import annotations
@@ -20,25 +20,14 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import settings, spool
-from .errors import PdfToolError
+from . import spool
 from .office import _run  # process-tree kill, output to a file, no shell
 
 log = logging.getLogger("papirus.browser")
 
-SETTING_KEY = "browser_path"
 MIN_MAJOR = 112  # --headless=new and --print-to-pdf with --no-pdf-header-footer
 PROBE_TIMEOUT = 20.0
 
-# File names a user may point Papirus at (compared in lower case).
-ALLOWED_NAMES = {
-    "chrome", "chrome.exe", "msedge", "msedge.exe", "chromium", "chromium.exe",
-    "chromium-browser", "google-chrome", "google-chrome-stable", "microsoft-edge",
-    "microsoft-edge-stable", "brave", "brave.exe", "brave-browser", "brave-browser-stable",
-    "google chrome", "microsoft edge", "brave browser",
-    "org.chromium.chromium", "com.google.chrome", "com.microsoft.edge",
-    "com.brave.browser",
-}
 VERSION_RE = re.compile(
     r"(?:Chromium|Google\s+Chrome|Chrome|Microsoft\s+Edge|Edge|Brave(?:\s+Browser)?)"
     r"[^\d\r\n]{0,40}?(\d+)\.(\d+(?:\.\d+)*)",
@@ -51,12 +40,6 @@ MISSING_MESSAGE = (
     "HTML dosyalarını PDF'e çevirmek için Chrome, Edge veya Chromium gibi bir tarayıcı gerekir "
     "ve bu bilgisayarda bulunamadı."
 )
-BAD_PATH_MESSAGE = "Bu dosya Chrome, Edge veya Chromium tarayıcısı gibi görünmüyor."
-NOT_FOUND_MESSAGE = "Belirtilen dosya bulunamadı. Tam dosya yolunu yazın."
-NOT_RUNNABLE_MESSAGE = (
-    "Bu dosya çalıştırılamadı veya desteklenen (112 ve üzeri) bir Chromium sürümü değil."
-)
-NOT_SAVED_MESSAGE = "Ayar kaydedilemedi."
 
 
 @dataclass(frozen=True)
@@ -64,7 +47,7 @@ class Browser:
     path: str
     version: str  # empty when it could not be determined
     major: int | None
-    source: str  # "settings" | "env" | "auto"
+    source: str  # "env" | "auto"
 
 
 # ───────────── Detection ─────────────
@@ -132,12 +115,6 @@ def _auto_candidates() -> list[str]:
 
 def _candidates() -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
-    try:
-        configured = settings.get(SETTING_KEY)
-    except OSError:
-        configured = None
-    if configured:
-        found.append((configured, "settings"))
     override = os.environ.get("PAPIRUS_BROWSER", "").strip()
     if override:
         found.append((override, "env"))
@@ -211,7 +188,7 @@ _found_lock = threading.Lock()
 
 
 def find_browser(refresh: bool = False) -> Browser | None:
-    """The browser to use, cached until ``refresh`` (or a settings change)."""
+    """The browser to use, cached until ``refresh``."""
     global _found
     with _found_lock:
         if refresh or _found is _UNSET:
@@ -234,35 +211,3 @@ def browser_status(refresh: bool = False) -> dict[str, object]:
         "path": found.path,
         "source": found.source,
     }
-
-
-def configured_path() -> str | None:
-    try:
-        return settings.get(SETTING_KEY)
-    except OSError:
-        return None
-
-
-def set_browser_path(value: str) -> dict[str, object]:
-    """Validate and save the user's browser path (empty clears it -> auto-detect); returns the
-    new status. Nothing is saved when validation fails."""
-    text = value.strip().strip('"').strip()
-    if len(text) > settings.MAX_VALUE_LENGTH or "\x00" in text:
-        raise PdfToolError(NOT_FOUND_MESSAGE)
-    if text:
-        path = Path(text)
-        if sys.platform == "darwin" and path.suffix == ".app" and path.is_dir():
-            executables = sorted((path / "Contents" / "MacOS").glob("*"))
-            path = executables[0] if executables else path
-        if not path.is_absolute() or not path.is_file():
-            raise PdfToolError(NOT_FOUND_MESSAGE)
-        if path.name.lower() not in ALLOWED_NAMES:
-            raise PdfToolError(BAD_PATH_MESSAGE)
-        if _probe(str(path)) is None:
-            raise PdfToolError(NOT_RUNNABLE_MESSAGE)
-        text = str(path)
-    try:
-        settings.set_value(SETTING_KEY, text or None)
-    except OSError as exc:
-        raise PdfToolError(NOT_SAVED_MESSAGE) from exc
-    return browser_status(refresh=True)

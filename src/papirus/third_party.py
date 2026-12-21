@@ -322,7 +322,7 @@ def platform_components(target: str = sys.platform) -> list[Component]:
 
 # One GitHub release per Qt version holds the mirrored Qt / PySide6 source archives
 # (created by the release workflow); every Linux package links to it.
-QT_SOURCE_RELEASE = "https://github.com/berksemerci/papirus/releases/tag/qt-source-{version}"
+QT_SOURCE_RELEASE = "https://github.com/NidusByte-Tech/papirus/releases/tag/qt-source-{version}"
 
 
 def qt_component() -> Component:
@@ -391,7 +391,8 @@ def native_library_components(
 # strict (release) build, so the Windows and macOS packages stay free of them and
 # no third-party source archive has to be published.
 COPYLEFT_ALLOWED = {
-    "all": [r"^PyInstaller bootloader", r"^GCC runtime libraries"],
+    # papirus-native is Papirus' own Rust module, under Papirus' own license (GPL-3.0).
+    "all": [r"^PyInstaller bootloader", r"^GCC runtime libraries", r"^papirus[-_]native$"],
     "linux": [r"^Qt 6 ", r"^PySide6", r"^shiboken6", r"^libstdc\+\+6", r"^libgcc-s1"],
 }
 # On Linux, system libraries are identified by their Ubuntu package; only these may ship.
@@ -627,7 +628,7 @@ def build_inventory(
         text["spdx"] for component in components for text in component["texts"] if "spdx" in text
     })
     return {
-        "app": {"name": "Papirus", "version": __version__, "license": "MIT"},
+        "app": {"name": "Papirus", "version": __version__, "license": "GPL-3.0-only"},
         "platform": sys.platform,
         "components": components,
         "standard_texts": {identifier: standard_text(identifier) for identifier in used},
@@ -661,8 +662,8 @@ def notices_text(inventory: dict) -> str:
         f"{app['name']} {app['version']} — third-party software notices ({inventory['platform']})",
         "=" * 78,
         "",
-        f"{app['name']} is licensed under the MIT License. It includes the following",
-        "third-party software, each under its own license as reproduced below.",
+        f"{app['name']} is licensed under the GNU General Public License v3.0. It includes the",
+        "following third-party software, each under its own license as reproduced below.",
         "",
         *copyleft_summary(inventory),
         "",

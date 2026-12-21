@@ -14,7 +14,7 @@
 #define AppName "Papirus"
 #define AppExe "Papirus.exe"
 #define AppPublisher "NidusByte"
-#define AppURL "https://github.com/berksemerci/papirus"
+#define AppURL "https://github.com/NidusByte-Tech/papirus"
 
 [Setup]
 AppId={{6C4B9E8A-2F1D-4C7B-9A57-3E0D5B1F7A21}
@@ -61,8 +61,21 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; In-app updates run the installer with /SILENT /RELAUNCH: start the new version afterwards.
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: RelaunchRequested
 
 [Code]
+// Papirus's own updater passes /RELAUNCH so that the updated app opens again after a silent install.
+function RelaunchRequested(): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/RELAUNCH') = 0 then
+      Result := True;
+end;
+
 // WebView2 ships with Windows 11 and current Windows 10. If it is missing,
 // point the user to Microsoft's installer instead of failing silently.
 function WebView2Installed(): Boolean;

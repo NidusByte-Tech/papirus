@@ -1,13 +1,14 @@
 """PDF -> PDF/A through an already installed Ghostscript.
 
-Ghostscript is AGPL-licensed, so Papirus never bundles or downloads it: it is used only when
-the user has it installed (or points Papirus at it in Settings). It is started as a separate
+Ghostscript is AGPL-licensed, so Papirus never bundles it: it uses the copy installed on the
+computer (``dependencies`` installs one with the system package manager when none is found,
+and tells the user). It is started as a separate
 program, one run at a time, always with ``-dSAFER``, with a fixed argument list (no shell), in a
 private per-run folder, and its whole process tree is killed when the time runs out. Nothing is
 uploaded anywhere. The run mirrors :mod:`papirus.office`.
 
 Finding it (first usable wins; a candidate must answer ``--version`` with 9.55 or newer):
-settings (``ghostscript_path``) -> ``PAPIRUS_GHOSTSCRIPT`` -> platform defaults.
+``PAPIRUS_GHOSTSCRIPT`` -> platform defaults.
 
 After the conversion a basic self-check with pikepdf confirms what Ghostscript promised (PDF/A
 identification in the XMP metadata, an sRGB output intent, no encryption, no JavaScript). That is
@@ -28,13 +29,12 @@ from pathlib import Path
 
 import pikepdf
 
-from . import engine, office, settings, spool
+from . import engine, office, spool
 from .errors import PdfToolError
 from .spool import Blob
 
 log = logging.getLogger("papirus.ghostscript")
 
-SETTING_KEY = "ghostscript_path"
 MIN_VERSION = (9, 55)  # older releases have known PDF/A and sandbox (-dSAFER) problems
 MIN_VERSION_TEXT = "9.55"
 
@@ -51,16 +51,11 @@ if getattr(sys, "frozen", False):  # PyInstaller one-folder layout
 LEVELS = {"1b": (1, "B", "PDF/A-1b"), "2b": (2, "B", "PDF/A-2b"), "3b": (3, "B", "PDF/A-3b")}
 DEFAULT_LEVEL = "2b"
 
-# File names a user may point Papirus at (lower case). The GUI twin gswin64.exe is not allowed:
-# it prints nothing to a pipe and may open windows.
-ALLOWED_NAMES = {"gs", "gs.exe", "gswin64c.exe", "gswin32c.exe", "gsc.exe", "gs.bin"}
 VERSION_RE = re.compile(r"^\s*(\d+)\.(\d+)(?:\.(\d+))?\s*$")
 
 MISSING_MESSAGE = (
     "PDF/A'ya dönüştürmek için Ghostscript gerekir ve bu bilgisayarda bulunamadı."
 )
-BAD_PATH_MESSAGE = "Bu dosya Ghostscript programı (gs) gibi görünmüyor."
-NOT_RUNNABLE_MESSAGE = "Bu dosya çalıştırılamadı veya Ghostscript sürümü doğrulanamadı."
 INVALID_LEVEL = "Geçersiz PDF/A düzeyi seçildi."
 FAILED_MESSAGE = "PDF/A dönüşümü başarısız oldu."
 TIMEOUT_MESSAGE = "PDF/A dönüşümü süre aşımına uğradı; işlem durduruldu."
@@ -75,7 +70,7 @@ def too_old_message(version: str) -> str:
 class Ghostscript:
     path: str
     version: str
-    source: str  # "settings" | "env" | "auto"
+    source: str  # "env" | "auto"
 
 
 # ───────────── Detection ─────────────
@@ -160,12 +155,6 @@ def _auto_candidates() -> list[str]:
 
 def _candidates() -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
-    try:
-        configured = settings.get(SETTING_KEY)
-    except OSError:
-        configured = None
-    if configured:
-        found.append((configured, "settings"))
     override = os.environ.get("PAPIRUS_GHOSTSCRIPT", "").strip()
     if override:
         found.append((override, "env"))
@@ -216,7 +205,7 @@ _found_lock = threading.Lock()
 
 
 def find_ghostscript(refresh: bool = False) -> Ghostscript | None:
-    """The Ghostscript to use, cached until ``refresh`` (or a settings change)."""
+    """The Ghostscript to use, cached until ``refresh``."""
     global _found, _old_version
     with _found_lock:
         if refresh or _found is _UNSET:
@@ -258,38 +247,6 @@ def ghostscript_status(refresh: bool = False) -> dict[str, object]:
         "available": True, "version": found.version, "path": found.path,
         "source": found.source, "too_old": None, "min_version": MIN_VERSION_TEXT,
     }
-
-
-def configured_path() -> str | None:
-    try:
-        return settings.get(SETTING_KEY)
-    except OSError:
-        return None
-
-
-def set_ghostscript_path(value: str) -> dict[str, object]:
-    """Validate and save the user's Ghostscript path (empty clears it -> auto-detect); returns
-    the new status. Nothing is saved when validation fails."""
-    text = value.strip().strip('"').strip()
-    if len(text) > settings.MAX_VALUE_LENGTH or "\x00" in text:
-        raise PdfToolError(office.NOT_FOUND_MESSAGE)
-    if text:
-        path = Path(text)
-        if not path.is_absolute() or not path.is_file():
-            raise PdfToolError(office.NOT_FOUND_MESSAGE)
-        if path.name.lower() not in ALLOWED_NAMES:
-            raise PdfToolError(BAD_PATH_MESSAGE)
-        version = _probe(str(path))
-        if version is None:
-            raise PdfToolError(NOT_RUNNABLE_MESSAGE)
-        if _too_old(version):
-            raise PdfToolError(too_old_message(version))
-        text = str(path)
-    try:
-        settings.set_value(SETTING_KEY, text or None)
-    except OSError as exc:
-        raise PdfToolError(office.NOT_SAVED_MESSAGE) from exc
-    return ghostscript_status(refresh=True)
 
 
 # ───────────── PDFA_def.ps ─────────────

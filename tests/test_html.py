@@ -16,7 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pypdf import PdfReader, PdfWriter
 
-from papirus import browser, html_service, i18n, office, settings, spool
+from papirus import browser, html_service, i18n, office, spool
 from papirus.app import app, batches, results
 from papirus.errors import PdfToolError
 from papirus.spool import Blob
@@ -114,10 +114,7 @@ def fake(tmp_path, monkeypatch):
     template = tmp_path / "template.pdf"
     template.write_bytes(pdf_bytes(2))
     log = tmp_path / "calls.jsonl"
-    monkeypatch.setattr(settings, "data_dir", lambda: tmp_path / "data")
-    (tmp_path / "data").mkdir()
     monkeypatch.setattr(browser, "_auto_candidates", lambda: [])
-    monkeypatch.setattr(browser, "ALLOWED_NAMES", browser.ALLOWED_NAMES | {launcher.name.lower()})
     monkeypatch.setenv("PAPIRUS_BROWSER", str(launcher))
     if sys.platform == "win32":
         # cmd.exe would read the "<" of "--proxy-bypass-list=<-loopback>" as a redirection; a
@@ -141,8 +138,6 @@ def fake(tmp_path, monkeypatch):
 @pytest.fixture
 def nothing(tmp_path, monkeypatch):
     """No browser anywhere."""
-    monkeypatch.setattr(settings, "data_dir", lambda: tmp_path / "data")
-    (tmp_path / "data").mkdir()
     monkeypatch.setattr(browser, "_auto_candidates", lambda: [])
     monkeypatch.delenv("PAPIRUS_BROWSER", raising=False)
     browser.find_browser(refresh=True)
@@ -194,9 +189,8 @@ def archive(name: str, members: dict[str, bytes | str]):
 
 # ───────────── Detection ─────────────
 
-def test_detection_order_settings_then_env_then_auto(tmp_path, monkeypatch, nothing):
+def test_detection_order_env_then_auto(tmp_path, monkeypatch, nothing):
     first, second, third = (make_fake(tmp_path / n) for n in ("a", "b", "c"))
-    monkeypatch.setattr(browser, "ALLOWED_NAMES", browser.ALLOWED_NAMES | {first.name.lower()})
     monkeypatch.setattr(browser, "_auto_candidates", lambda: [str(third)])
     found = browser.find_browser(refresh=True)
     assert (found.source, found.path, found.version, found.major) == (
@@ -205,12 +199,6 @@ def test_detection_order_settings_then_env_then_auto(tmp_path, monkeypatch, noth
     monkeypatch.setenv("PAPIRUS_BROWSER", str(second))
     found = browser.find_browser(refresh=True)
     assert (found.source, found.path) == ("env", str(second))
-    settings.set_value("browser_path", str(first))
-    found = browser.find_browser(refresh=True)
-    assert (found.source, found.path) == ("settings", str(first))
-    # A saved path that no longer works falls through to the next candidate.
-    settings.set_value("browser_path", str(tmp_path / "gone" / first.name))
-    assert browser.find_browser(refresh=True).source == "env"
     monkeypatch.setenv("FAKE_BROWSER_VERSION", "Some Other Program 1.0")
     assert browser.find_browser(refresh=True) is None
 
@@ -315,67 +303,6 @@ def test_status_endpoint(client, fake, monkeypatch):
     assert client.get("/api/html/status").json()["available"] is True  # cached
     refreshed = client.get("/api/html/status?refresh=true").json()
     assert refreshed == {"available": False, "version": None, "path": None, "source": None}
-
-
-# ───────────── Settings ─────────────
-
-def settings_file(tmp_path: Path) -> Path:
-    return tmp_path / "data" / "settings.json"
-
-
-def test_settings_save_clear_and_persist(client, fake, tmp_path, monkeypatch):
-    monkeypatch.delenv("PAPIRUS_BROWSER")
-    browser.find_browser(refresh=True)
-    assert client.get("/api/settings/browser").json()["available"] is False
-    saved = client.post("/api/settings/browser", data={"path": str(fake)})
-    assert saved.status_code == 200
-    body = saved.json()
-    assert body["available"] is True and body["source"] == "settings"
-    assert body["configured_path"] == str(fake)
-    assert json.loads(settings_file(tmp_path).read_text("utf-8")) == {"browser_path": str(fake)}
-    assert client.get("/api/settings/browser").json()["configured_path"] == str(fake)
-    cleared = client.post("/api/settings/browser", data={"path": ""}).json()
-    assert cleared["available"] is False and cleared["configured_path"] is None
-    assert json.loads(settings_file(tmp_path).read_text("utf-8")) == {}
-
-
-def test_settings_validation_saves_nothing(client, fake, tmp_path, monkeypatch):
-    monkeypatch.delenv("PAPIRUS_BROWSER")
-    notes = tmp_path / "notes.txt"
-    notes.write_text("hello")
-    not_found = "Belirtilen dosya bulunamadı. Tam dosya yolunu yazın."
-    cases = {
-        str(tmp_path / "missing" / fake.name): not_found,
-        "relative/chrome": not_found,
-        str(notes): "Bu dosya Chrome, Edge veya Chromium tarayıcısı gibi görünmüyor.",
-    }
-    for value, message in cases.items():
-        response = client.post("/api/settings/browser", data={"path": value})
-        assert response.status_code == 422
-        assert response.json()["detail"] == message
-    monkeypatch.setenv("FAKE_BROWSER_VERSION", "Google Chrome 100.0.1")
-    old = client.post("/api/settings/browser", data={"path": str(fake)})
-    assert old.status_code == 422
-    assert old.json()["detail"] == (
-        "Bu dosya çalıştırılamadı veya desteklenen (112 ve üzeri) bir Chromium sürümü değil."
-    )
-    english = client.post(
-        "/api/settings/browser", data={"path": str(notes)}, headers={"X-Lang": "en"}
-    )
-    assert english.json()["detail"] == (
-        "This file does not look like a Chrome, Edge or Chromium browser."
-    )
-    assert not settings_file(tmp_path).exists() or json.loads(
-        settings_file(tmp_path).read_text("utf-8")
-    ) == {}
-
-
-def test_settings_accepts_known_names_only(tmp_path):
-    for name in ("chrome.exe", "msedge.exe", "chromium", "google-chrome-stable",
-                 "microsoft-edge", "Google Chrome", "Microsoft Edge"):
-        assert name.lower() in browser.ALLOWED_NAMES
-    assert "firefox" not in browser.ALLOWED_NAMES
-    assert "cmd.exe" not in browser.ALLOWED_NAMES
 
 
 # ───────────── Conversion ─────────────
@@ -929,8 +856,7 @@ def test_batch_without_a_browser_is_refused(client, nothing):
 
 def test_every_html_message_is_translated():
     messages = [
-        browser.MISSING_MESSAGE, browser.BAD_PATH_MESSAGE, browser.NOT_FOUND_MESSAGE,
-        browser.NOT_RUNNABLE_MESSAGE, browser.NOT_SAVED_MESSAGE,
+        browser.MISSING_MESSAGE,
         html_service.NO_FILES, html_service.INVALID_OPTIONS,
         "Tek seferde en fazla 30 HTML girdisi dönüştürülebilir.",
         "a.pdf desteklenen bir HTML girdisi değil (HTML veya ZIP olmalı).",

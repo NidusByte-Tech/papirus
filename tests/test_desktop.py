@@ -59,10 +59,10 @@ def test_open_external_only_allows_project_links(monkeypatch):
     monkeypatch.setattr(webbrowser, "open", lambda url: opened.append(url) or True)
     api = DesktopApi()
     assert api.open_external("https://buymeacoffee.com/berksemerci") is True
-    assert api.open_external("https://github.com/berksemerci/papirus/releases/latest") is True
+    assert api.open_external("https://github.com/NidusByte-Tech/papirus/releases/latest") is True
     assert api.open_external("https://evil.example/") is False
     assert api.open_external("file:///etc/passwd") is False
     assert opened == [
         "https://buymeacoffee.com/berksemerci",
-        "https://github.com/berksemerci/papirus/releases/latest",
+        "https://github.com/NidusByte-Tech/papirus/releases/latest",
     ]

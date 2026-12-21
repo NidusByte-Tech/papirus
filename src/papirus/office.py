@@ -1,14 +1,15 @@
 """Word / Excel / PowerPoint -> PDF through an already installed LibreOffice.
 
-LibreOffice is never bundled or downloaded: it is used only when the user has it installed
-(or points Papirus at it in Settings). It runs headless, one process at a time, with a
+LibreOffice is never bundled: Papirus uses the copy installed on the computer
+(``dependencies`` installs one with the system package manager when none is found, and tells
+the user). It runs headless, one process at a time, with a
 private per-run profile inside Papirus's spool folder, so it never collides with the user's
 own LibreOffice window and never touches their profile. Document macros stay off (headless
 LibreOffice does not run them and no macro-related option is passed); macro-enabled formats
 are refused up front anyway.
 
 Finding it (first usable wins; a candidate must answer ``--version``):
-settings (``libreoffice_path``) -> ``PAPIRUS_SOFFICE`` -> platform defaults.
+``PAPIRUS_SOFFICE`` -> platform defaults.
 """
 
 from __future__ import annotations
@@ -28,14 +29,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from . import engine, settings, spool
+from . import engine, spool
 from .errors import PdfToolError
 from .pdf_service import merge_pdfs
 from .spool import Blob
 
 log = logging.getLogger("papirus.office")
 
-SETTING_KEY = "libreoffice_path"
 MAX_OFFICE_FILES = 30
 MAX_OFFICE_SIZE = 256 * 1024 * 1024  # LibreOffice loads whole documents into memory
 
@@ -64,28 +64,18 @@ _MAGIC = {
 _BINARY_HEADS = (OLE2, ZIP, b"%PDF", b"\x89PNG", b"\xff\xd8\xff", b"GIF8")
 _UTF16_BOMS = (b"\xff\xfe", b"\xfe\xff")
 
-# File names a user may point Papirus at (compared in lower case).
-ALLOWED_NAMES = {
-    "soffice", "soffice.exe", "soffice.com", "soffice.bin", "libreoffice",
-    "org.libreoffice.libreoffice",
-}
-_VERSIONED_NAME = re.compile(r"libreoffice\d+(\.\d+)*")
 VERSION_RE = re.compile(r"LibreOffice\s+(\d+(?:\.\d+)+)")
 
 MISSING_MESSAGE = (
     "Office dosyalarını PDF'e çevirmek için LibreOffice gerekir ve bu bilgisayarda bulunamadı."
 )
-BAD_PATH_MESSAGE = "Bu dosya LibreOffice programı (soffice) gibi görünmüyor."
-NOT_FOUND_MESSAGE = "Belirtilen dosya bulunamadı. Tam dosya yolunu yazın."
-NOT_RUNNABLE_MESSAGE = "Bu dosya çalıştırılamadı veya LibreOffice sürümü doğrulanamadı."
-NOT_SAVED_MESSAGE = "Ayar kaydedilemedi."
 
 
 @dataclass(frozen=True)
 class Soffice:
     path: str
     version: str  # empty when the program works but does not print its version (Windows GUI exe)
-    source: str  # "settings" | "env" | "auto"
+    source: str  # "env" | "auto"
 
 
 # ───────────── Running LibreOffice ─────────────
@@ -215,12 +205,6 @@ def _auto_candidates() -> list[str]:
 
 def _candidates() -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
-    try:
-        configured = settings.get(SETTING_KEY)
-    except OSError:
-        configured = None
-    if configured:
-        found.append((configured, "settings"))
     override = os.environ.get("PAPIRUS_SOFFICE", "").strip()
     if override:
         found.append((override, "env"))
@@ -265,7 +249,7 @@ _found_lock = threading.Lock()
 
 
 def find_soffice(refresh: bool = False) -> Soffice | None:
-    """The LibreOffice to use, cached until ``refresh`` (or a settings change)."""
+    """The LibreOffice to use, cached until ``refresh``."""
     global _found
     with _found_lock:
         if refresh or _found is _UNSET:
@@ -288,42 +272,6 @@ def office_status(refresh: bool = False) -> dict[str, object]:
         "path": found.path,
         "source": found.source,
     }
-
-
-def configured_path() -> str | None:
-    try:
-        return settings.get(SETTING_KEY)
-    except OSError:
-        return None
-
-
-def _allowed_name(path: Path) -> bool:
-    name = path.name.lower()
-    return name in ALLOWED_NAMES or bool(_VERSIONED_NAME.fullmatch(name))
-
-
-def set_office_path(value: str) -> dict[str, object]:
-    """Validate and save the user's soffice path (empty clears it -> auto-detect); returns the
-    new status. Nothing is saved when validation fails."""
-    text = value.strip().strip('"').strip()
-    if len(text) > settings.MAX_VALUE_LENGTH or "\x00" in text:
-        raise PdfToolError(NOT_FOUND_MESSAGE)
-    if text:
-        path = Path(text)
-        if sys.platform == "darwin" and path.suffix == ".app" and path.is_dir():
-            path = path / "Contents" / "MacOS" / "soffice"
-        if not path.is_absolute() or not path.is_file():
-            raise PdfToolError(NOT_FOUND_MESSAGE)
-        if not _allowed_name(path):
-            raise PdfToolError(BAD_PATH_MESSAGE)
-        if _probe(str(path)) is None:
-            raise PdfToolError(NOT_RUNNABLE_MESSAGE)
-        text = str(path)
-    try:
-        settings.set_value(SETTING_KEY, text or None)
-    except OSError as exc:
-        raise PdfToolError(NOT_SAVED_MESSAGE) from exc
-    return office_status(refresh=True)
 
 
 # ───────────── Input checks ─────────────
