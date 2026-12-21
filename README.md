@@ -89,8 +89,8 @@
 
 **Desktop experience**
 
-- Its own minimal window frame on Windows (move, resize from every edge, Snap layouts, maximize),
-  built on the operating system's web engine (Windows: WebView2, macOS: WebKit, Linux: Qt WebEngine)
+- Its own minimal window frame on Windows: opens centred at a fixed size, Snap layouts and
+  maximize (the taskbar stays visible), built on the operating system's web engine (Windows: WebView2, macOS: WebKit, Linux: Qt WebEngine)
 - **Home screen** with a drop area, favourite tools and your recent operations; a **Recent** page
   lists the last 30 (names and tools only, stored on this computer)
 - **Command search** (`Ctrl/⌘ + K`) for every tool and for commands such as theme or settings
@@ -103,12 +103,20 @@
 - Light / dark / system theme, drop files anywhere in the window
 - Smart output names: `Report.pdf` → `Report-merged.pdf`, `Report.docx` …
 - "Open with" support: `papirus file.pdf` or the Linux desktop entry loads files straight away
-- **Settings window** (`Ctrl/⌘ + ,`): theme, interface language and update checks in one place, ready for more system preferences
+- **Settings window** (`Ctrl/⌘ + ,`): theme, interface language and the status of the external
+  programs in one place
+- **Missing programs install themselves:** LibreOffice (Office → PDF), Ghostscript (PDF/A), a
+  Chromium-based browser (HTML → PDF) and Tesseract (OCR, when running from source) are installed
+  automatically with the system's package manager (winget, Homebrew, apt/dnf) and a notification
+  shows the progress. No paths to set; a failed install can be retried from Settings or the tool
+- **About window:** version, license, platform, developer (NidusByte) and updates in one place
 - **Turkish, English and German interface**; error messages and output file names follow the selected language.
   More languages come as **language packs** (Settings → Language packs): import a `.json` pack, or
   download the translation template, translate it and import it. Texts a pack lacks are shown in English
-- **Update notifications:** when a new version is released, a download link appears in the sidebar;
-  you can also check by hand under **Settings → Updates**
+- **One-click updates:** when a new version is released, a notice appears in the sidebar and in
+  **About → Updates**. After you confirm, the package is downloaded, checked against the release's
+  `SHA256SUMS.txt` and installed; the app restarts on the new version (Windows installer, macOS
+  `.dmg` and Linux AppImage; portable copies open the release page)
 
 **Keyboard shortcuts**
 
@@ -132,8 +140,9 @@
   OCR's temporary page images are deleted as soon as it finishes
 - Excel output is protected against formula injection
 - No external fonts, CDNs, analytics or telemetry
-- The only network request is the optional update check: it reads the latest version number from
-  GitHub and sends no documents or personal data. Turn it off under **Settings → Updates**.
+- Network access only for: the optional update check (reads the latest version number from GitHub;
+  turn it off under **About → Updates**), an update you confirmed, and installing a missing external
+  program through the system's package manager. No documents or personal data are ever sent.
   Details: [Privacy Policy](PRIVACY.md)
 - Every package ships the licenses of all bundled third-party software
   ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)); the app lists them, with links, under
@@ -155,6 +164,15 @@ page. Python is not required.
 
 Every release includes a `SHA256SUMS.txt` file.
 
+### External programs
+
+Office → PDF, PDF/A and HTML → PDF use LibreOffice, Ghostscript and a Chromium-based browser that
+Papirus does not ship. When one is missing, the app installs it on first start with the system's
+package manager (Windows: winget, macOS: Homebrew, Linux: apt/dnf through `pkexec`) and shows a
+notification; the operating system may ask for permission. Ghostscript on Windows comes from
+Artifex's official installer, verified against its published SHA-256. A failed install is retried
+at most once a day; you can retry at any time under **Settings → External programs**.
+
 ### Windows
 
 Run the installer. While packages are unsigned, SmartScreen may show *"Windows protected your PC"*:
@@ -166,7 +184,8 @@ Windows 10/11; if it is missing, the installer offers the download page.
 The Tesseract OCR engine and its English + Turkish language data are **included in every package**
 (Windows, macOS, Linux), so there is nothing extra to install.
 
-Only when running from source (`uv run papirus`) does Tesseract need to be installed on the system:
+Only when running from source (`uv run papirus`) does Tesseract need to be on the system; the app
+installs it automatically, or you can do it yourself:
 
 ```bash
 winget install UB-Mannheim.TesseractOCR                   # Windows
@@ -334,15 +353,11 @@ such as `de`) to get error messages and file names in that language (Turkish is 
 | `POST` | `/api/attachments/extract` | `file` or `document_id`, `names` (JSON list of ids) or `all` | The file (`application/octet-stream`, sanitised name) or a ZIP (`…-ekler.zip` / `…-attachments.zip`) |
 | `POST` | `/api/images-to-pdf` | `files`, `page_size`, `orientation`, `margin` | PDF from images |
 | `POST` | `/api/convert/office` | `files`, `merge` | Word / Excel / PowerPoint / OpenDocument / RTF / CSV to PDF with the installed LibreOffice: a PDF for one file, a ZIP of PDFs for several, one PDF with `merge=true` (max 30 files, 256 MB each) |
-| `GET` | `/api/office/status?refresh=` | — | LibreOffice status: `available`, `version`, `path`, `source` (`settings`, `env` or `auto`) |
-| `GET` | `/api/settings/office` | — | Same status plus `configured_path` (the path saved in Settings) |
+| `GET` | `/api/office/status?refresh=` | — | LibreOffice status: `available`, `version`, `path`, `source` (`env` or `auto`) |
 | `POST` | `/api/convert/html` | `files` (`.html`, `.htm`, `.zip`; max 30, 64 MB per page / 256 MB per ZIP), `entry` (page inside a ZIP), `paper` (`a4` default, `letter`, `a3`, `legal`), `orientation` (`portrait`, `landscape`), `margins` (`none`, `narrow`, `normal`), `background` (default true), `scale` (25–200, default 100), `javascript` (default false), `merge` | Local HTML to PDF with the installed Chromium-based browser, network blocked: a PDF for one input, a ZIP of PDFs for several, one PDF with `merge=true`. A ZIP with several pages and no `entry` answers `409` with `{detail, candidates[]}` |
-| `GET` | `/api/html/status?refresh=` | — | Browser status: `available`, `version`, `path`, `source` (`settings`, `env` or `auto`) |
-| `GET` / `POST` | `/api/settings/browser` | `path` (POST; empty = auto-detect) | Status plus `configured_path`; saved only if the file is a working Chromium-based browser (112+) |
+| `GET` | `/api/html/status?refresh=` | — | Browser status: `available`, `version`, `path`, `source` (`env` or `auto`) |
 | `GET` | `/api/pdfa/status?refresh=` | — | Ghostscript status: `available`, `version`, `path`, `source`, `too_old` (version of an installed Ghostscript older than 9.55), `min_version` |
-| `GET` / `POST` | `/api/settings/ghostscript` | `path` (POST; empty = auto-detect) | Status plus `configured_path`; saved only if the file is a working Ghostscript 9.55+ |
 | `POST` | `/api/pdfa` | `file`, `level` (`2b` default, `3b`, `1b`) | PDF/A with the installed Ghostscript (`…-pdfa.pdf`); header `X-Papirus-Pdfa` = JSON self-check (`label`, `part`, `conformance`, `output_intent`, `encrypted`, `javascript`, `unembedded_fonts`, `pages`, `gs_version`) |
-| `POST` | `/api/settings/office` | `path` | Saves the path of `soffice` after checking that it runs (empty clears it and goes back to auto-detection) |
 | `POST` | `/api/ocr` | `file`, `languages`, `mode` | Searchable PDF (`tur+eng`, `skip-text`/`all`) |
 | `POST` | `/api/repair` | `file` | Rebuilt PDF; the `X-Papirus-Repair` header carries a JSON report (`pages`, `recovered`, `warning_count`, `warnings`) |
 | `POST` | `/api/extract` | `file`, `mode`, `layout`, `pages` | `mode` is `text` (TXT), `images` (ZIP) or `tables` (ZIP of CSV); `layout` keeps the page layout (text only); `pages` e.g. `1-3,5` |
@@ -384,7 +399,11 @@ such as `de`) to get error messages and file names in that language (Turkish is 
 | `GET` | `/api/ocr/languages` | — | The downloadable OCR languages with `installed`, `state` (`idle`/`downloading`/`installed`/`error`), `progress`, `size`, `error` |
 | `POST` | `/api/ocr/languages/{code}` | — | Start the background download of one language (202); size and SHA-256 are verified against the pinned catalog |
 | `DELETE` | `/api/ocr/languages/{code}` | — | Remove a downloaded language or cancel its download (bundled ones cannot be removed) |
-| `GET` | `/api/update-check` | — | Compares with the latest GitHub release |
+| `GET` | `/api/update-check` | — | Compares with the latest GitHub release (`can_install` when this copy can update itself) |
+| `POST` | `/api/update/install` | — | Desktop app only: download, verify and install the latest release (202) |
+| `GET` | `/api/update/status` | — | Update job: `state` (`idle`/`downloading`/`verifying`/`installing`/`failed`), `progress`, `error` |
+| `GET` | `/api/dependencies` | — | External programs: `installer` (winget/brew/apt/dnf or none), `running`, per program `state` and `error` |
+| `POST` | `/api/dependencies/install` | `ids` (optional; default: every missing one) | Install missing external programs in the background (202) |
 
 ```bash
 papirus --no-browser --port 8000 &
@@ -450,10 +469,11 @@ papirus/
 │   ├── ocr.py                               # Searchable PDFs with Tesseract
 │   ├── ocr_languages.py                     # Pinned catalog + verified opt-in OCR language downloads
 │   ├── ghostscript.py                       # PDF/A through the user's own Ghostscript
+│   ├── dependencies.py                      # Automatic installation of LibreOffice, Ghostscript, browser, Tesseract
 │   ├── browser.py                           # Finding an installed Edge / Chrome / Chromium
 │   ├── html_service.py                      # Local HTML / ZIP -> PDF with that browser, network blocked
 │   ├── preview.py                           # Page thumbnails (PDFium)
-│   ├── updates.py                           # GitHub release check
+│   ├── updates.py                           # GitHub release check, verified download and self-update
 │   ├── i18n.py                              # English API messages
 │   ├── fonts.py                             # Unicode font lookup for stamps
 │   ├── spool.py                             # Large-file spooling: RAM below 64 MB, private temp files above
@@ -486,11 +506,11 @@ uv run papirus --browser       # inspect the UI with browser dev tools
 | Numbers, watermark, images → PDF | ReportLab |
 | Digital signatures | pyHanko, pyhanko-certvalidator (MIT); trust roots from certifi (Mozilla, MPL 2.0) |
 | Text recognition | Tesseract OCR (Apache 2.0, bundled) |
-| PDF/A | Your own Ghostscript installation (AGPL; used if present, never bundled or downloaded) with the ICC sRGB2014 profile (free distribution) |
-| HTML → PDF | Your own Edge, Chrome or Chromium installation (used if present, never bundled or downloaded) |
+| PDF/A | Ghostscript on your computer (AGPL; not bundled: installed on demand from Artifex's official installer / package manager) with the ICC sRGB2014 profile (free distribution) |
+| HTML → PDF | Edge, Chrome or Chromium on your computer (not bundled; installed on demand through the package manager) |
 | OCR language packs | `tessdata_fast` models (Apache 2.0), downloaded on request from the official repository and checksum-verified |
 | Scan clean-up | NumPy (BSD) and Pillow; no OpenCV |
-| Office → PDF | Your own LibreOffice installation (MPL 2.0; used if present, not distributed with Papirus) |
+| Office → PDF | LibreOffice on your computer (MPL 2.0; not bundled: installed on demand through the package manager) |
 | Word / Excel | python-docx, openpyxl |
 | Packaging | PyInstaller, Inno Setup, hdiutil, appimagetool |
 
@@ -507,7 +527,7 @@ uv run papirus --browser       # inspect the UI with browser dev tools
   upload twice over as before. Merging two 500 MB files therefore still needs about 1 GB of free memory.
 - Word and Excel conversion don't run OCR themselves: pages without a text layer become images.
   Run **Text recognition (OCR)** first for scanned documents.
-- Office → PDF needs LibreOffice installed on your computer (it is not included). Layout comes from
+- Office → PDF needs LibreOffice on your computer (installed automatically when missing). Layout comes from
   LibreOffice, so complex Word or PowerPoint documents can look slightly different from Microsoft
   Office, and missing fonts are replaced. Excel prints **every sheet** with the page setup stored in the
   spreadsheet (orientation, scaling, print area). Documents are converted one at a time, up to 256 MB
@@ -518,8 +538,8 @@ uv run papirus --browser       # inspect the UI with browser dev tools
 - Other tools reject password-protected PDFs; remove the password with **Remove password** first.
 - **Clean up scan** re-renders only pages that consist of a single large image (and have no text or annotations) and only when deskew or enhancement is on; the image is re-created with PDFium at the chosen resolution, so a scan's own invisible OCR layer is dropped (run OCR again afterwards) and a very old, low-resolution scan is not upscaled beyond its "original" setting. Blank detection ignores a 5 % margin band and clusters smaller than a few pixels on a 50 dpi render; pages that carry only a tiny mark (under about 3 mm) count as blank at medium sensitivity, which is why "report only" and the preview exist. Orientation of scanned pages needs Tesseract with its `osd` data (bundled on Windows; pages with a text layer do not need it), is only applied when its confidence is at least 5, and fails quietly on pages with very little text. Deskew searches ±10° on projection profiles, so pages dominated by photos or tables of diagonal lines may be left alone. The encoded images of all re-rendered pages are held in memory until the file is saved (the source is read page by page from disk); every other page is copied untouched.
 - Complex columns, vector drawings and nested tables may not be reproduced exactly in editable conversions.
-- **PDF/A** needs Ghostscript 9.55+ installed on your computer (it is not included; older versions have known PDF/A and security problems). The built-in check after conversion confirms the PDF/A identification, the sRGB output intent, no encryption and no JavaScript; it is **not** a full PDF/A validation, so use a validator such as veraPDF when compliance matters. Colors are converted to RGB, fonts that cannot be embedded are substituted by Ghostscript (the result reports how many descriptors still lack a font file), transparency is flattened for PDF/A-1b, and interactive elements and attachments may be dropped. Files are converted one at a time.
-- **HTML → PDF** needs an installed Chromium-based browser (112+; the Windows built-in Edge qualifies). Only local files are converted and the browser runs with its network blocked, so remote resources (web fonts, CDN CSS / JS, `http(s)` images) are not loaded: put what the page needs into a ZIP. JavaScript is off by default; with *Run JavaScript* a script still cannot reach the network. The page is served to the browser from a throw-away local web server (127.0.0.1, random port and secret path, running only for that conversion) that exposes nothing but the uploaded HTML / ZIP contents, so a page can only use files inside what you uploaded: `file:///…` images, frames, objects or CSS pointing at other files on your disk (or `../` escapes) do not load. References such as `//host/x` and `\\host\share` are neutralised so that a page cannot reach a network share. Layout is the browser's print layout: use `@media print` and `@page` in your CSS for fine control (paper size, orientation and margins chosen in the tool override the page's own `@page`). A browser installed as a Snap or Flatpak package may not be allowed to read Papirus's temporary folder; use a regular Chrome / Chromium / Edge install. Running as root (some containers) adds `--no-sandbox`, because Chromium refuses to start otherwise.
+- **PDF/A** needs Ghostscript 9.55+ on your computer (installed automatically when missing; older versions have known PDF/A and security problems). The built-in check after conversion confirms the PDF/A identification, the sRGB output intent, no encryption and no JavaScript; it is **not** a full PDF/A validation, so use a validator such as veraPDF when compliance matters. Colors are converted to RGB, fonts that cannot be embedded are substituted by Ghostscript (the result reports how many descriptors still lack a font file), transparency is flattened for PDF/A-1b, and interactive elements and attachments may be dropped. Files are converted one at a time.
+- **HTML → PDF** needs a Chromium-based browser (112+; the Windows built-in Edge qualifies, otherwise one is installed automatically). Only local files are converted and the browser runs with its network blocked, so remote resources (web fonts, CDN CSS / JS, `http(s)` images) are not loaded: put what the page needs into a ZIP. JavaScript is off by default; with *Run JavaScript* a script still cannot reach the network. The page is served to the browser from a throw-away local web server (127.0.0.1, random port and secret path, running only for that conversion) that exposes nothing but the uploaded HTML / ZIP contents, so a page can only use files inside what you uploaded: `file:///…` images, frames, objects or CSS pointing at other files on your disk (or `../` escapes) do not load. References such as `//host/x` and `\\host\share` are neutralised so that a page cannot reach a network share. Layout is the browser's print layout: use `@media print` and `@page` in your CSS for fine control (paper size, orientation and margins chosen in the tool override the page's own `@page`). A browser installed as a Snap or Flatpak package may not be allowed to read Papirus's temporary folder; use a regular Chrome / Chromium / Edge install. Running as root (some containers) adds `--no-sandbox`, because Chromium refuses to start otherwise.
 - **OCR language packs** need an internet connection once per language (see PRIVACY.md); `tessdata_fast` models are smaller and slightly less accurate than the `best` models. At most four languages can be combined per run.
 - **Forms.** Only AcroForms are filled; XFA-only (dynamic) forms are refused, and in hybrid forms the XFA data is dropped. JavaScript calculations and formats of the form are not run (values are written as typed), rich-text fields lose their formatting when edited, and fields that need a font Papirus cannot find on the computer fall back to its Latin letters. Saving or flattening re-writes the file, which invalidates existing digital signatures (you must confirm first). Whole file in memory: 256 MB.
 - **PDF → PowerPoint** needs no PowerPoint or LibreOffice. *Editable* slides are approximate: text boxes are placed from the PDF's text positions and PowerPoint substitutes fonts it does not have, so lines can wrap or measure a little differently; vector graphics with curves, shadings or form XObjects become a background picture; scanned pages, pages with sideways text and text inside form XObjects become a single picture (the text goes to the notes if requested). Page sizes follow the first page (other sizes are scaled to fit). 256 MB per file.
