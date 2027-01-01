@@ -255,41 +255,6 @@
                   </select></label>
                 </div>
               </section>
-              <!-- Workflow (#38): several operations chained per file; workflow.js -->
-              <section id="workflow" class="section workflow" data-tools="batch" hidden>
-                <div class="section-head"><div><h2 data-i18n="workflow.title"></h2><p data-i18n="workflow.help"></p></div></div>
-                <div class="workflow-card card">
-                  <div class="workflow-presets">
-                    <div><h3 data-i18n="presets.title"></h3><p class="muted" data-i18n="presets.help"></p></div>
-                    <div id="preset-list" class="preset-list" aria-live="polite"></div>
-                  </div>
-                  <ol id="workflow-steps" class="workflow-steps"></ol>
-                  <p id="workflow-empty" class="muted workflow-empty" data-i18n="workflow.empty"></p>
-                  <div class="workflow-row">
-                    <button id="workflow-add" type="button" class="ghost-button"><svg class="i"><use href="#i-plus" /></svg><span id="workflow-add-label"></span></button>
-                    <button id="workflow-clear" type="button" class="ghost-button danger" hidden><svg class="i"><use href="#i-trash" /></svg><span data-i18n="workflow.clear"></span></button>
-                  </div>
-                  <p id="workflow-active" class="notice neutral batch-hint" hidden><svg class="i"><use href="#i-info" /></svg><span data-i18n="workflow.active"></span></p>
-                  <details class="workflow-library">
-                    <summary data-i18n="workflow.library"></summary>
-                    <div class="workflow-row">
-                      <label class="field workflow-grow"><span data-i18n="workflow.saved"></span><select id="workflow-saved"></select></label>
-                      <button id="workflow-load" type="button" class="ghost-button"><svg class="i"><use href="#i-open" /></svg><span data-i18n="workflow.load"></span></button>
-                      <button id="workflow-delete" type="button" class="ghost-button danger"><svg class="i"><use href="#i-trash" /></svg><span data-i18n="workflow.delete"></span></button>
-                    </div>
-                    <div class="workflow-row">
-                      <label class="field workflow-grow"><span data-i18n="workflow.name"></span><input id="workflow-name" type="text" maxlength="80" autocomplete="off" /></label>
-                      <button id="workflow-save" type="button" class="ghost-button"><svg class="i"><use href="#i-check" /></svg><span data-i18n="workflow.save"></span></button>
-                    </div>
-                    <div class="workflow-row">
-                      <button id="workflow-export" type="button" class="ghost-button"><svg class="i"><use href="#i-download" /></svg><span data-i18n="workflow.export"></span></button>
-                      <button id="workflow-import" type="button" class="ghost-button"><svg class="i"><use href="#i-upload" /></svg><span data-i18n="workflow.import"></span></button>
-                      <input id="workflow-file" type="file" accept=".json,application/json" hidden />
-                    </div>
-                    <p class="muted" data-i18n="workflow.passwordNote"></p>
-                  </details>
-                </div>
-              </section>
               <section class="section" data-tools="batch-rotate" hidden>
                 <div class="section-head"><div><h2 data-i18n="batch.rotate.title"></h2><p data-i18n="batch.rotate.help"></p></div></div>
                 <div class="segmented compact" data-setting="batchRotate">
@@ -575,7 +540,7 @@
               <section class="section" data-tools="digisign" hidden>
                 <div class="section-head"><div><h2 data-i18n="digisign.cert"></h2></div></div>
                 <div class="form-grid card">
-                  <label class="field wide"><span data-i18n="digisign.certFile"></span><input id="dsig-cert" type="file" accept=".p12,.pfx,application/x-pkcs12" /><small data-i18n="digisign.certHelp"></small></label>
+                  <label class="field wide"><span data-i18n="digisign.certFile"></span><span class="file-pick"><input id="dsig-cert" type="file" accept=".p12,.pfx,application/x-pkcs12" /><span class="file-pick-button" aria-hidden="true"><svg class="i"><use href="#i-upload" /></svg><span data-i18n="file.choose"></span></span><span class="file-pick-name"></span><span class="file-pick-empty" data-i18n="file.none"></span></span><small data-i18n="digisign.certHelp"></small></label>
                   <label class="field wide"><span data-i18n="digisign.password"></span><span class="pw-wrap"><input id="dsig-password" type="password" maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false" /><button type="button" class="icon-button" data-toggle-password="dsig-password" aria-pressed="false" data-i18n-aria="pw.show" data-i18n-title="pw.show"><svg class="i"><use href="#i-eye" /></svg></button></span></label>
                   <label class="field wide"><span data-i18n="digisign.reason"></span><input id="dsig-reason" type="text" maxlength="200" autocomplete="off" data-i18n-placeholder="digisign.reasonPlaceholder" /></label>
                   <label class="field"><span data-i18n="digisign.location"></span><input id="dsig-location" type="text" maxlength="200" autocomplete="off" /></label>
@@ -653,6 +618,42 @@
                     <div class="segmented compact" data-setting="pptxDpi"><button type="button" class="segment" data-value="100"><b>100</b></button><button type="button" class="segment" data-value="150"><b>150</b></button><button type="button" class="segment" data-value="200"><b>200</b></button></div></div>
                   <label class="field"><span data-i18n="powerpoint.pages"></span><input id="pptx-pages" type="text" data-i18n-placeholder="powerpoint.pagesPlaceholder" autocomplete="off" /></label>
                   <label class="check-row wide"><input id="pptx-notes" type="checkbox" /><span data-i18n="powerpoint.notes"></span></label>
+                </div>
+              </section>
+              <!-- Workflow (#38): several operations chained per file; workflow.js -->
+              <section id="workflow" class="section workflow" data-tools="batch" hidden>
+                <div class="section-head"><div><h2 data-i18n="workflow.title"></h2><p data-i18n="workflow.help"></p></div></div>
+                <div class="workflow-card card">
+                  <ol id="workflow-steps" class="workflow-steps"></ol>
+                  <p id="workflow-empty" class="muted workflow-empty" data-i18n="workflow.empty"></p>
+                  <div class="workflow-row">
+                    <button id="workflow-add" type="button" class="ghost-button"><svg class="i"><use href="#i-plus" /></svg><span id="workflow-add-label"></span></button>
+                    <button id="workflow-clear" type="button" class="ghost-button danger" hidden><svg class="i"><use href="#i-trash" /></svg><span data-i18n="workflow.clear"></span></button>
+                  </div>
+                  <p id="workflow-active" class="notice neutral batch-hint" hidden><svg class="i"><use href="#i-info" /></svg><span data-i18n="workflow.active"></span></p>
+                  <details id="workflow-presets" class="workflow-fold">
+                    <summary data-i18n="presets.title"></summary>
+                    <p class="muted" data-i18n="presets.help"></p>
+                    <div id="preset-list" class="preset-list" aria-live="polite"></div>
+                  </details>
+                  <details class="workflow-fold workflow-library">
+                    <summary data-i18n="workflow.library"></summary>
+                    <div class="workflow-row">
+                      <label class="field workflow-grow"><span data-i18n="workflow.saved"></span><select id="workflow-saved"></select></label>
+                      <button id="workflow-load" type="button" class="ghost-button"><svg class="i"><use href="#i-open" /></svg><span data-i18n="workflow.load"></span></button>
+                      <button id="workflow-delete" type="button" class="ghost-button danger"><svg class="i"><use href="#i-trash" /></svg><span data-i18n="workflow.delete"></span></button>
+                    </div>
+                    <div class="workflow-row">
+                      <label class="field workflow-grow"><span data-i18n="workflow.name"></span><input id="workflow-name" type="text" maxlength="80" autocomplete="off" /></label>
+                      <button id="workflow-save" type="button" class="ghost-button"><svg class="i"><use href="#i-check" /></svg><span data-i18n="workflow.save"></span></button>
+                    </div>
+                    <div class="workflow-row">
+                      <button id="workflow-export" type="button" class="ghost-button"><svg class="i"><use href="#i-download" /></svg><span data-i18n="workflow.export"></span></button>
+                      <button id="workflow-import" type="button" class="ghost-button"><svg class="i"><use href="#i-upload" /></svg><span data-i18n="workflow.import"></span></button>
+                      <input id="workflow-file" type="file" accept=".json,application/json" hidden />
+                    </div>
+                    <p class="muted" data-i18n="workflow.passwordNote"></p>
+                  </details>
                 </div>
               </section>
             </div>
@@ -921,7 +922,7 @@
                   </div>
                 </div>
                 <div class="sig-pane" data-sig-source="upload" hidden>
-                  <label class="field"><span data-i18n="sigmaker.file"></span><input id="sig-upload" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" /><small data-i18n="sigmaker.fileHelp"></small></label>
+                  <label class="field"><span data-i18n="sigmaker.file"></span><span class="file-pick"><input id="sig-upload" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" /><span class="file-pick-button" aria-hidden="true"><svg class="i"><use href="#i-upload" /></svg><span data-i18n="file.choose"></span></span><span class="file-pick-name"></span><span class="file-pick-empty" data-i18n="file.none"></span></span><small data-i18n="sigmaker.fileHelp"></small></label>
                 </div>
                 <div class="sig-preview-row">
                   <figure class="sig-preview" id="sig-preview-box"><img id="sig-preview" alt="" hidden /><figcaption class="muted" id="sig-status" role="status" aria-live="polite"></figcaption></figure>

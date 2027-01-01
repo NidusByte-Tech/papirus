@@ -1,5 +1,5 @@
 /* Workflow (#38, workflow.js): the step list and the saved-workflow library in the batch tool. */
-.workflow-card { padding: 16px; display: grid; gap: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.workflow-card { padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .workflow-steps { margin: 0; padding: 0; display: grid; gap: 6px; list-style: none; counter-reset: workflow-step; }
 .workflow-steps:empty { display: none; }
 .workflow-step { padding: 8px 8px 8px 10px; display: grid; grid-template-columns: 26px 1fr auto; gap: 4px 10px; align-items: center; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); counter-increment: workflow-step; }
@@ -15,18 +15,17 @@
 .workflow-secrets input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
 .workflow-empty { margin: 0; font-size: 13px; }
 .workflow-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
-.workflow-row .ghost-button { height: 38px; }
+.workflow-row .ghost-button { max-width: 100%; height: auto; min-height: 38px; padding-block: 6px; text-align: left; white-space: normal; }
+#workflow-add, #workflow-clear { flex: 1 1 auto; justify-content: center; text-align: center; }
 .workflow-grow { flex: 1 1 220px; display: grid; gap: 6px; }
-.workflow-library { border-top: 1px solid var(--border); padding-top: 10px; }
-.workflow-library summary { cursor: pointer; font-weight: 600; font-size: 13.5px; }
-.workflow-library[open] summary { margin-bottom: 10px; }
+.workflow-fold { min-width: 0; border-top: 1px solid var(--border); padding-top: 12px; }
+.workflow-fold summary { cursor: pointer; font-weight: 600; font-size: 13.5px; }
+.workflow-fold[open] summary { margin-bottom: 10px; }
 .workflow-library > .workflow-row + .workflow-row { margin-top: 10px; }
 .workflow-library p { margin: 10px 0 0; font-size: 12.5px; }
+#workflow-presets > p { margin: 0 0 10px; font-size: 12.5px; }
 
 /* Ready-made presets (#39) */
-.workflow-presets { display: grid; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
-.workflow-presets h3 { margin: 0; font-size: 14px; }
-.workflow-presets p { margin: 2px 0 0; font-size: 12.5px; }
 .preset-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
 .preset-card { padding: 10px 12px; display: grid; gap: 3px; align-content: start; text-align: left; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); background: var(--surface-2); font: inherit; cursor: pointer; }
 .preset-card:hover:not(:disabled) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }

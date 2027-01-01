@@ -1,6 +1,8 @@
 """Workflows (#38): several batch operations chained per file."""
 
+import re
 from io import BytesIO
+from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
@@ -204,3 +206,15 @@ def test_nothing_to_do_as_first_and_only_real_step(client):
 def test_a_single_flatten_still_reports_nothing_to_do(client):
     _job_id, status = run(client, "pipeline", [("A.pdf", make_pdf(1))], steps(("flatten", {})))
     assert status["failed"] == 1
+
+
+def test_step_summary_controls_exist_in_the_page():
+    """Step summaries take their labels from the form: a renamed control would show raw names."""
+    static = Path(batch_service.__file__).parent / "static"
+    script = (static / "workflow.js").read_text(encoding="utf-8")
+    page = (static / "index.html").read_text(encoding="utf-8")
+    table = script.split("const WORKFLOW_CONTROLS = {", 1)[1].split("\n};", 1)[0]
+    controls = re.findall(r'\w+: "([^"]+)"', table)
+    assert len(controls) > 50
+    markup = [f'id="{c[1:]}"' if c.startswith("#") else f'data-setting="{c}"' for c in controls]
+    assert [attribute for attribute in markup if attribute not in page] == []

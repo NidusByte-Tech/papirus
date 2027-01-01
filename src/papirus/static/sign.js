@@ -615,7 +615,10 @@ function signClearSecrets(withFile = true) {
   const password = $("#dsig-password");
   password.value = "";
   password.type = "password";
-  if (withFile) $("#dsig-cert").value = "";
+  if (withFile) {
+    $("#dsig-cert").value = "";
+    syncFilePick($("#dsig-cert"));
+  }
   updateSubmitState();
 }
 

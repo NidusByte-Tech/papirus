@@ -5,7 +5,7 @@
 Object.assign(MESSAGES.tr, {
   "workflow.title": "İş akışı (birden çok adım)",
   "workflow.help": "İşlemleri sırayla zincirle: her adımın çıktısı bir sonrakinin girdisi olur. Örneğin Onar → Sıkıştır → Numara ekle → Parola koy.",
-  "workflow.empty": "Henüz adım yok. Yukarıdan bir işlem seç, ayarlarını aşağıda yap ve adım olarak ekle.",
+  "workflow.empty": "Henüz adım yok. Yukarıdan bir işlem seçip ayarlarını yap, sonra adım olarak ekle.",
   "workflow.add": "“{name}” adımını ekle",
   "workflow.clear": "Adımları temizle",
   "workflow.active": "Başlat düğmesi bu adımları sırayla her dosyaya uygular. Yukarıdaki seçim yalnızca yeni adım eklemek içindir.",
@@ -56,7 +56,7 @@ Object.assign(MESSAGES.tr, {
 Object.assign(MESSAGES.en, {
   "workflow.title": "Workflow (several steps)",
   "workflow.help": "Chain operations: the output of each step is the input of the next. For example Repair → Compress → Add numbers → Add password.",
-  "workflow.empty": "No steps yet. Pick an operation above, set its options below and add it as a step.",
+  "workflow.empty": "No steps yet. Pick an operation and set its options above, then add it as a step.",
   "workflow.add": "Add “{name}” as a step",
   "workflow.clear": "Clear steps",
   "workflow.active": "Start applies these steps to every file, in order. The picker above is only for adding new steps.",

@@ -592,6 +592,17 @@ function selectTool(tool) {
   renderAll();
 }
 
+/* ───────────── File fields ───────────── */
+// The browser's own file control ignores the theme and the app language, so .file-pick draws it instead.
+// A script that clears the input has to call this too: that fires no change event.
+function syncFilePick(input) {
+  const name = input.files[0]?.name || "";
+  const label = input.parentElement.querySelector(".file-pick-name");
+  label.textContent = name;
+  label.title = name;
+}
+document.querySelectorAll(".file-pick input").forEach((input) => input.addEventListener("change", () => syncFilePick(input)));
+
 /* ───────────── File intake ───────────── */
 fileInput.addEventListener("change", () => {
   addFiles([...fileInput.files]);

@@ -43,15 +43,67 @@ function workflowStripSecrets(step) {
   return { operation: step.operation, options };
 }
 
-// A short, language-neutral description of a step's options ("level: strong · dpi: 150").
+// The form control behind every option a step can hold ("#id" or a data-setting group). Its label and
+// choices are already translated, so the summary reads like the form the step was made with.
+const WORKFLOW_CONTROLS = {
+  compress: { level: "compressionLevel", quality: "#compress-quality", dpi: "#compress-dpi", grayscale: "#compress-gray", lossless: "#compress-lossless", strip_metadata: "#compress-strip-metadata", strip_extras: "#compress-strip-extras" },
+  protect: { allow_print: "#protect-print", allow_copy: "#protect-copy", allow_modify: "#protect-modify" },
+  scan: { remove_blank: "#scan-blank", blank_sensitivity: "#scan-sensitivity", blank_report_only: "#scan-report-only", auto_rotate: "#scan-rotate", deskew: "#scan-deskew", enhance: "#scan-enhance", mode: "#scan-mode", dpi: "#scan-dpi", sharpen: "#scan-sharpen" },
+  crop: { mode: "cropMode", top: "#crop-top", right: "#crop-right", bottom: "#crop-bottom", left: "#crop-left", padding: "#crop-padding", permanent: "#crop-permanent" },
+  stamp: { page_numbers: "#stamp-numbers", position: "#stamp-position", number_format: "#stamp-format", start_number: "#stamp-start", font_size: "#stamp-size", skip_first: "#stamp-skip-first", watermark: "#stamp-watermark", watermark_color: "#watermark-color", watermark_opacity: "#watermark-opacity", watermark_size: "#watermark-size", watermark_angle: "#watermark-angle" },
+  metadata: { title: "#meta-title", author: "#meta-author", subject: "#meta-subject", keywords: "#meta-keywords", creator: "#meta-creator" },
+  rotate: { angle: "batchRotate" },
+  images: { format: "imageFormat", dpi: "imageDpi", color_mode: "imageColor", threshold: "#img-threshold", quality: "#img-quality", lossless: "#img-lossless", compression: "#img-compression", multipage: "#img-multipage" },
+  extract: { mode: "extractMode", layout: "#extract-layout" },
+  ocr: { mode: "ocrMode" },
+  html: { paper: "#html-paper", orientation: "#html-orientation", margins: "#html-margins", background: "#html-background", scale: "#html-scale", javascript: "#html-javascript" },
+  powerpoint: { mode: "pptxMode", dpi: "pptxDpi", notes: "#pptx-notes" },
+  flatten: { flatten_all: "#bflat-all", allow_breaking_signatures: "#bflat-sig" },
+  "bookmarks-auto": { max_levels: "#bbm-levels", replace: "#bbm-replace", show_on_open: "#bbm-show", allow_breaking_signatures: "#bbm-sig" },
+  "bookmarks-remove": { allow_breaking_signatures: "#bbmr-sig" },
+  "attachments-remove": { allow_breaking_signatures: "#batt-sig" },
+};
+
+// "tur" -> "Türkçe"; Tesseract's own codes ("chi_sim") have no name and stay as they are.
+function workflowLanguageName(code) {
+  try {
+    return new Intl.DisplayNames([I18N.lang], { type: "language" }).of(code) || code;
+  } catch {
+    return code;
+  }
+}
+
+// One option in the interface language ("Dengeli", "Çözünürlük: 200 dpi").
+function workflowOptionText(operation, key, value) {
+  const text = (node) => node?.textContent.trim().replace(/\s*\([^)]{5,}\)$/, "") || ""; // no "(explanation)", but keep "(mm)"
+  const short = (shown) => (shown.length > 40 ? `${shown.slice(0, 39)}…` : shown);
+  const raw = Array.isArray(value) ? value.join("+") : String(value);
+  if (key === "pages") return t("workflow.sum.pages", { value: short(raw) });
+  if (operation === "pdfa" && key === "level") return text(document.querySelector(`[data-pdfa-level="${CSS.escape(raw)}"] b`)) || raw;
+  if (operation === "ocr" && key === "languages") return raw.split("+").map(workflowLanguageName).join(" + ");
+  const control = WORKFLOW_CONTROLS[operation]?.[key];
+  if (control && !control.startsWith("#")) {
+    const choice = text(document.querySelector(`[data-setting="${control}"] [data-value="${CSS.escape(raw)}"] b`)) || raw;
+    if (key === "level") return t("workflow.sum.level", { value: choice });
+    return key === "dpi" ? `${choice} dpi` : choice;
+  }
+  const input = control && $(control);
+  // An imported workflow can hold an option this version does not know: shown as it is.
+  const label = text(input?.closest("label")?.querySelector("[data-i18n]")) || key.replace(/_/g, " ");
+  if (value === true) return label;
+  const option = input?.tagName === "SELECT" && [...input.options].find((node) => node.value === raw);
+  const shown = option ? text(option) : key === "watermark_opacity" ? `${Math.round(value * 100)}%` : raw;
+  return `${label}: ${short(shown)}`;
+}
+
+// A short description of a step's options ("Seviye: Güçlü · Görselleri gri tonlamaya çevir").
 function workflowSummary(step) {
   const secrets = new Set((WORKFLOW_SECRETS[step.operation] || []).map(([key]) => key));
   const parts = [];
   Object.entries(step.options || {}).forEach(([key, value]) => {
     if (secrets.has(key) || value === "" || value === false || value === null || value === undefined) return;
     if (key === "pages" && value === "all") return;
-    const shown = value === true ? "✓" : Array.isArray(value) ? value.join("+") : String(value);
-    parts.push(`${key.replace(/_/g, " ")}: ${shown.length > 40 ? `${shown.slice(0, 39)}…` : shown}`);
+    parts.push(workflowOptionText(step.operation, key, value));
   });
   if (secrets.size) parts.push(t("workflow.sum.secret"));
   return parts.join(" · ");
@@ -367,6 +419,8 @@ function presetsRender() {
     card.addEventListener("click", () => {
       hideMessage();
       workflowUse({ name: preset.name, steps: preset.steps.map(workflowStripSecrets) });
+      $("#workflow-presets").open = false; // the loaded steps are above the list
+      $("#workflow-steps").scrollIntoView({ block: "nearest" });
     });
     return card;
   }));
