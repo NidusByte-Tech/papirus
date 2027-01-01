@@ -298,8 +298,8 @@ To publish a release:
 
 ```bash
 # bump __version__ in src/papirus/__init__.py first
-git tag v1.2.0
-git push origin v1.2.0
+git tag v1.2.1
+git push origin v1.2.1
 ```
 
 ### Code signing (optional)
