@@ -69,7 +69,7 @@
       <p align="center"><b>Collapse the sidebar for more room.</b><br />Light, dark or follow the system.</p>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/batch.png" alt="Batch tool with ready-made presets" />
+      <img src="docs/screenshots/batch.png" alt="Batch tool with the compression options of the chosen operation" />
       <p align="center"><b>Up to 200 files in one go.</b><br />Chain steps into workflows or start from a preset.</p>
     </td>
   </tr>
