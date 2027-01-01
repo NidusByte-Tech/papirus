@@ -10,7 +10,7 @@ import test_batch
 from pypdf import PdfReader
 from test_batch import make_pdf, result_zip, run, start, three
 
-from papirus import batch_service, i18n, spool
+from papirus import batch_service, browser, i18n, office, spool
 from papirus.batch_service import OPERATIONS, Operation, Produced
 from papirus.errors import PdfToolError
 from papirus.spool import Blob
@@ -95,7 +95,10 @@ def test_a_failing_step_fails_only_that_file_and_names_the_step(client):
          "Step 2: This conversion can only be the first step."),
     ],
 )
-def test_invalid_workflows_are_refused_before_upload(client, options, message):
+def test_invalid_workflows_are_refused_before_upload(client, monkeypatch, options, message):
+    # A missing program is reported before a wrong order: act as if both are installed.
+    monkeypatch.setattr(office, "find_soffice", lambda refresh=False: object())
+    monkeypatch.setattr(browser, "find_browser", lambda refresh=False: object())
     response = start(client, "pipeline", [("A.pdf", make_pdf(1))], options, lang="en")
     assert response.status_code == 422, response.text
     assert response.json()["detail"] == message
