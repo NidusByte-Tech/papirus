@@ -62,6 +62,8 @@ def tiny_spool(monkeypatch):
 @pytest.fixture
 def client(tiny_spool):
     app.state.desktop = False
+    results.clear()
+    documents.clear()  # other test modules may leave some open
     with TestClient(app) as test_client:
         yield test_client
     app.state.desktop = False
@@ -429,9 +431,13 @@ def test_stale_cleanup_only_touches_our_folders(tmp_path):
     assert plain_file.read_bytes() == b"not a folder"
 
 
-def test_stale_cleanup_never_removes_the_current_run(tiny_spool, tmp_path):
-    mine = spool.spool_dir()
-    spool.remove_stale(mine.parent, alive=lambda pid: False)
+def test_stale_cleanup_never_removes_the_current_run(monkeypatch, tmp_path):
+    """Never in the real temp folder: "no process is alive" would delete the files of every
+    other Papirus running on this computer."""
+    mine = make_run_folder(tmp_path, "papirus-4000006-abcd1234")
+    other = make_run_folder(tmp_path, "papirus-4000007-abcd1234")
+    monkeypatch.setattr(spool, "_dir", mine)
+    assert spool.remove_stale(tmp_path, alive=lambda pid: False) == [other]
     assert mine.is_dir()
 
 

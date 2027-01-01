@@ -119,7 +119,7 @@ def fake(tmp_path, monkeypatch):
     office.find_soffice(refresh=True)
     spool.cleanup()
     yield launcher
-    office.find_soffice(refresh=True)
+    office._found = office._UNSET  # the fakes are still patched in here: look again later
 
 
 @pytest.fixture
@@ -129,7 +129,7 @@ def nothing(tmp_path, monkeypatch):
     monkeypatch.delenv("PAPIRUS_SOFFICE", raising=False)
     office.find_soffice(refresh=True)
     yield
-    office.find_soffice(refresh=True)
+    office._found = office._UNSET
 
 
 @pytest.fixture

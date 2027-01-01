@@ -132,7 +132,7 @@ def fake(tmp_path, monkeypatch):
     browser.find_browser(refresh=True)
     spool.cleanup()
     yield launcher
-    browser.find_browser(refresh=True)
+    browser._found = browser._UNSET  # the fakes are still patched in here: look again later
 
 
 @pytest.fixture
@@ -142,7 +142,7 @@ def nothing(tmp_path, monkeypatch):
     monkeypatch.delenv("PAPIRUS_BROWSER", raising=False)
     browser.find_browser(refresh=True)
     yield
-    browser.find_browser(refresh=True)
+    browser._found = browser._UNSET
 
 
 @pytest.fixture

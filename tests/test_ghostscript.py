@@ -118,7 +118,7 @@ def fake(tmp_path, monkeypatch):
     ghostscript.find_ghostscript(refresh=True)
     spool.cleanup()
     yield launcher
-    ghostscript.find_ghostscript(refresh=True)
+    ghostscript._found = ghostscript._UNSET  # the fakes are still patched in here: look again later
 
 
 @pytest.fixture
@@ -127,7 +127,7 @@ def nothing(tmp_path, monkeypatch):
     monkeypatch.delenv("PAPIRUS_GHOSTSCRIPT", raising=False)
     ghostscript.find_ghostscript(refresh=True)
     yield
-    ghostscript.find_ghostscript(refresh=True)
+    ghostscript._found = ghostscript._UNSET
 
 
 @pytest.fixture
